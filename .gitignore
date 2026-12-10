@@ -21,6 +21,8 @@ evidence-private/
 
 # Machine-local tooling: absolute paths, local indexes, agent state
 .repowise/
+# the index's post-commit hook: core.hooksPath puts it here, and it holds the tool's local path
+/.githooks/post-commit
 .mcp.json
 .claude/settings.local.json
 .claude/CLAUDE.md
