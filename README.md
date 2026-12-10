@@ -5,7 +5,20 @@ SharePoint, how it is shared and how it is labelled, for one tenant.
 
 Status: v1 built and checked on invented demo data; not yet run against a live tenant.
 
-## Quick start
+## Install
+On the target machine, with Node.js 26 or newer installed, run in a PowerShell window:
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/jgt87/M365-Governance/main/install.ps1 | iex"
+```
+- The tool goes to `%LOCALAPPDATA%\Programs\M365 Governance` (no admin rights), with a shortcut
+  on the desktop and in the Start menu. The download is checked against the release's `SHA256SUMS`.
+- Settings and run data go to `%LOCALAPPDATA%\M365 Governance` (`settings.env`, `data\`), which
+  updates never touch. Fill in the two IDs in `settings.env` (see Configuration).
+- Each start takes the latest release first. `update.cmd` updates now; `update.cmd -To v0.1.3`
+  goes back to a release. Turn automatic updates off with `"autoUpdate": false` in `update.json`.
+- Demo without sign-in: `"Start M365 Governance.cmd" --demo` in the app folder.
+
+## Quick start (source)
 ```bash
 npm install
 npm run build
@@ -21,8 +34,13 @@ port 5231 sends `/api` to the server on port 5230.
 - File labels: labelled and unlabelled files per site, counted by SharePoint search.
 - Broad access: sites open to "Everyone", "Everyone except external users" or large groups.
 - A risk level (high, medium, low) with its reason for each finding.
-- Snapshots: each run is kept in `data/snapshots/`; pick one in the header.
-- Filters, sorting, a site detail panel and CSV export in every view.
+- Large tenants: the usage report scores every site; the detailed scan takes the highest-risk
+  sites first, up to a limit per run. Quiet sites keep their earlier results. A stopped run continues.
+- Scan sites: paste site addresses or import a CSV (at most 5,000), or "Scan this site again".
+- Runs: each run is one SQLite file in `data/runs/` (an install: `%LOCALAPPDATA%\M365 Governance\data\runs`); pick one in the header.
+- Findings, Sharing links and Broad access show one row per site with a tag per kind of finding; expand a site to see where each one is.
+- Filters, sorting, a site detail panel and CSV export in every view; tables load one page at a
+  time from the server and fill the window.
 
 ## Commands
 | Command | What it does |
@@ -33,10 +51,15 @@ port 5231 sends `/api` to the server on port 5230.
 | `npm run icons` | Rebuilds `src/styles/kit/kit-icons.js` from the icons the code uses |
 | `npm test` · `npm run lint` · `npm run build` · `npm run smoke` | Checks |
 
+Before an install on a managed machine, run `validation/Check-TargetMachine.ps1` there; see
+`docs/runbooks/target-machine-check.md`.
+
 ## Configuration
 Copy `.env.example` to `.env`. Every key has a working default; optional keys switch features
-off instead of crashing. The tool needs one Entra ID app registration (public client) with
-delegated, read-only permissions and admin consent:
+off instead of crashing. The tool needs one Entra ID app registration (public client, platform
+"Mobile and desktop applications" with the redirect URI `http://localhost`) with delegated,
+read-only permissions and admin consent. **Sign in** opens the Microsoft sign-in page in your
+browser; you enter your password and MFA there, never in the tool.
 
 | API | Permission | Used for |
 |---|---|---|
@@ -50,17 +73,34 @@ delegated, read-only permissions and admin consent:
 
 The account must hold the SharePoint Administrator or Reports Reader role. Delegated access
 shows only what this account can open: other sites appear as "Not readable" (D-005). The tool
-asks for no permission that can write (D-006).
+asks for no permission that can write and sends only GET requests (D-006); `tests/readOnly.test.ts`
+fails when code could write.
+
+Limits for large tenants (D-007), all optional:
+
+| Key | Default | Meaning |
+|---|---|---|
+| `M365GOV_SITES_PER_RUN` | 5000 | Sites scanned in detail per run, highest risk first; the rest wait for the next run |
+| `M365GOV_LINK_ITEMS_PER_SITE` | 500 | Shared items per site whose links are read; a site over it is marked "Partly read" |
+| `M365GOV_PARALLEL_SITES` | 8 | Sites scanned at once; requests slow down together when Microsoft asks |
+| `M365GOV_DEMO_SITES` | 20 | Sites in the demo tenant |
+| `M365GOV_MODULES` | `sharepoint` | Modules a run reads, comma-separated; sign-in asks only for their permissions |
 
 ## Privacy
 Tenant data stays on this machine, in `data/` (never committed). The tool calls only Microsoft
-sign-in and Microsoft Graph, and only reads. The token cache is encrypted for the Windows user.
+sign-in and Microsoft Graph, and only reads. Sign-in tokens stay in memory only and are gone
+when the tool closes, so you sign in at each start (D-009). The data folder is encrypted for
+your Windows user with EFS; the server does not start when that fails (D-010). CSV exports are
+saved where you choose and are not encrypted by the tool.
 
 ## Project layout
 ```
-server/          Node server: sign-in, collectors, snapshot store, API
-shared/          snapshot model, risk model, demo snapshot (used by server and UI)
+server/          Node server: sign-in, run, run store (SQLite), API
+server/modules   one collector per module (sharepoint: usage report, site scan)
+shared/          common model, findings, table rows, CSV (used by server and UI)
+shared/modules   per module: model, risk rules, rows, views, demo tenant
 src/components   UI components
+src/modules      per module: view icons, item panel facts, module panels
 src/lib          pure logic + co-located *.test.ts
 src/styles       tokens.css, base.css (split by purpose)
 scripts/         smoke and tooling

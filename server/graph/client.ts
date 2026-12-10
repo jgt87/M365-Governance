@@ -3,6 +3,8 @@
 // GET is idempotent, so transport errors, 429 and 5xx are retried with backoff and a capped
 // Retry-After. fetch, sleep and random are injected so tests run offline.
 
+import type { Throttle } from "./throttle";
+
 export type Resource = "graph" | "sharepoint";
 
 /** Microsoft Graph root; collectors add the version and path. */
@@ -14,7 +16,14 @@ export interface ClientDeps {
   sleep?: (ms: number) => Promise<void>;
   random?: () => number;
   maxTries?: number;
+  /** Shared by every request of a run: on 429/503 all requests wait (D-007). */
+  throttle?: Throttle;
+  /** Names the tool to Microsoft, as its throttling guidance asks ("NONISV|<company>|<app>/<version>"). */
+  userAgent?: string;
 }
+
+/** Answers that mean "slow down": every worker waits, not only the one that got it. */
+const THROTTLE_STATUS = new Set([429, 503]);
 
 export class HttpError extends Error {
   constructor(
@@ -55,18 +64,33 @@ export class ReadOnlyClient {
   async get<T>(resource: Resource, url: string, headers: Record<string, string> = {}): Promise<T> {
     for (let attempt = 0; ; attempt++) {
       const last = attempt + 1 >= this.maxTries;
-      let res: Response;
-      try {
-        res = await this.deps.fetch(url, { method: "GET", headers: await this.headers(resource, headers) });
-      } catch (err) {
-        if (last) throw err;
+      const res = await this.send(resource, url, headers, attempt);
+      if (res instanceof Error) {
+        if (last) throw res;
         await this.sleep(retryDelay(attempt, null, this.random));
         continue;
       }
       if (res.ok) return (await res.json()) as T;
       const body = await res.text();
       if (last || !RETRY_STATUS.has(res.status)) throw new HttpError(res.status, errorText(res.status, body));
-      await this.sleep(retryDelay(attempt, res.headers.get("retry-after"), this.random));
+      // With a throttle, a 429/503 pause is already waited for in acquire(), by every worker.
+      if (!(this.deps.throttle && THROTTLE_STATUS.has(res.status))) await this.sleep(retryDelay(attempt, res.headers.get("retry-after"), this.random));
+    }
+  }
+
+  /** One request through the throttle; a transport error is returned, not thrown. */
+  private async send(resource: Resource, url: string, headers: Record<string, string>, attempt: number): Promise<Response | Error> {
+    const t = this.deps.throttle;
+    await t?.acquire();
+    let throttled: number | null = null;
+    try {
+      const res = await this.deps.fetch(url, { method: "GET", headers: await this.headers(resource, headers) });
+      if (THROTTLE_STATUS.has(res.status)) throttled = retryDelay(attempt, res.headers.get("retry-after"), this.random);
+      return res;
+    } catch (err) {
+      return err instanceof Error ? err : new Error(String(err));
+    } finally {
+      t?.release(throttled);
     }
   }
 
@@ -84,7 +108,8 @@ export class ReadOnlyClient {
 
   private async headers(resource: Resource, extra: Record<string, string>): Promise<Record<string, string>> {
     const accept = resource === "sharepoint" ? "application/json;odata=nometadata" : "application/json";
-    return { Accept: accept, ...extra, Authorization: `Bearer ${await this.deps.token(resource)}` };
+    const agent: Record<string, string> = this.deps.userAgent ? { "User-Agent": this.deps.userAgent } : {};
+    return { Accept: accept, ...agent, ...extra, Authorization: `Bearer ${await this.deps.token(resource)}` };
   }
 }
 

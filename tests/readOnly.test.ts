@@ -1,0 +1,59 @@
+// Rule test (D-006): the tool only reads the tenant. It reads the server source and fails when
+// code could write: a network call outside the read-only client, a method other than GET, a
+// write-capable scope, or one of the calls D-006 leaves out.
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { MODULE_IDS } from "../shared/model";
+import { sharePointScope } from "../server/auth/signin";
+import { ReadOnlyClient } from "../server/graph/client";
+import { COLLECTORS, scopesFor } from "../server/modules/registry";
+
+const ROOT = path.resolve(import.meta.dirname, "..");
+const CLIENT = "server/graph/client.ts";
+
+function sources(dir: string): string[] {
+  return readdirSync(path.join(ROOT, dir), { withFileTypes: true, recursive: true })
+    .filter((e) => e.isFile() && /\.ts$/.test(e.name) && !/\.test\.ts$/.test(e.name))
+    .map((e) => path.relative(ROOT, path.join(e.parentPath, e.name)).replace(/\\/g, "/"));
+}
+
+/** Source without comments, line numbers kept, so a failure names file:line. */
+function code(file: string): string[] {
+  const text = readFileSync(path.join(ROOT, file), "utf8").replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, " "));
+  return text.split("\n").map((l) => l.replace(/(^|[^:"'`])\/\/.*$/, "$1"));
+}
+
+function hits(files: string[], re: RegExp): string[] {
+  return files.flatMap((f) => code(f).flatMap((l, i) => (re.test(l) ? [`${f}:${i + 1}`] : [])));
+}
+
+const server = sources("server");
+
+describe("read-only toward the tenant (D-006)", () => {
+  it("calls the network only from the read-only client", () => {
+    expect(hits(server.filter((f) => f !== CLIENT), /\bfetch\s*\(/)).toEqual([]);
+  });
+
+  it("the client sends GET and nothing else", () => {
+    const methods = code(CLIENT).join("\n").match(/method:\s*"[A-Z]+"/g) ?? [];
+    expect(methods.length).toBeGreaterThan(0);
+    expect(new Set(methods)).toEqual(new Set(['method: "GET"']));
+    const names = Object.getOwnPropertyNames(ReadOnlyClient.prototype);
+    expect(names.filter((n) => /^(post|put|patch|delete|send[A-Z]|write|update|create)/i.test(n))).toEqual([]);
+  });
+
+  it("asks only for read permissions, in every module", () => {
+    for (const m of MODULE_IDS) expect(COLLECTORS[m].graphScopes.length, m).toBeGreaterThan(0);
+    for (const s of [...scopesFor(MODULE_IDS), sharePointScope("contoso.sharepoint.com")]) expect(s, s).toMatch(/\.Read(\.All)?$/);
+  });
+
+  it("asks only for the scopes of the modules that are on", () => {
+    expect(scopesFor([])).toEqual([]);
+    expect(scopesFor(["sharepoint", "sharepoint"])).toEqual([...new Set(COLLECTORS.sharepoint.graphScopes)].sort());
+  });
+
+  it("never names the calls D-006 leaves out", () => {
+    expect(hits(server, /extractSensitivityLabels|deltashowsharingchanges|FullControl|\.ReadWrite/)).toEqual([]);
+  });
+});

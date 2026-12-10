@@ -200,14 +200,40 @@ html:has(> body.kit-page) { scrollbar-width: thin; scrollbar-color: var(--kit-sc
 }
 .kit-segmented button[aria-pressed="true"] { background: var(--kit-accent-soft); color: var(--kit-text); font-weight: 600; }
 
-/* Side navigation */
-.kit-nav { display: flex; flex-direction: column; gap: 2px; }
+/* Side navigation. Rows share one inline padding and a 16px icon column, so every label starts at
+   --kit-nav-indent; a section's links indent by that much, which puts their icons under the section's
+   label (one level, as nav patterns with categories do). */
+.kit-nav { --kit-nav-indent: calc(var(--kit-space-3) + 16px + var(--kit-space-2)); display: flex; flex-direction: column; gap: 2px; }
 .kit-nav__item {
-  display: block; padding: var(--kit-space-2) var(--kit-space-3); border-radius: var(--kit-radius);
-  color: var(--kit-text-muted); text-decoration: none; font-size: var(--kit-text-sm);
+  display: flex; align-items: center; gap: var(--kit-space-2); min-width: 0; padding: var(--kit-space-2) var(--kit-space-3); border-radius: var(--kit-radius);
+  color: var(--kit-text-muted); text-decoration: none; font-size: var(--kit-text-sm); white-space: nowrap;
 }
-@media (hover: hover) and (pointer: fine) { .kit-nav__item:hover { background: var(--kit-surface-2); color: var(--kit-text); } }
+.kit-nav__item > span:first-child:not(:only-child), .kit-nav__heading > span:first-child { flex: 0 0 16px; display: inline-flex; }
+.kit-nav__item svg, .kit-nav__heading svg { width: 16px; height: 16px; }
+@media (hover: hover) and (pointer: fine) { .kit-nav__item:hover:not([aria-current="page"]) { background: var(--kit-surface-2); color: var(--kit-text); } }
 .kit-nav__item[aria-current="page"] { background: var(--kit-accent-soft); color: var(--kit-text); font-weight: 600; }
+/* Sections: a row like a link (icon, label, chevron at the end) that folds its links; a divider and
+   12px above each section, more than the 2px between rows, so a section reads as one group. */
+.kit-nav__section { display: flex; flex-direction: column; gap: 2px; margin-top: var(--kit-space-2); padding-top: var(--kit-space-2); border-top: 1px solid var(--kit-border); }
+.kit-nav__heading {
+  display: flex; align-items: center; gap: var(--kit-space-2); width: 100%; padding: var(--kit-space-2) var(--kit-space-3);
+  border: 0; border-radius: var(--kit-radius); background: transparent; color: var(--kit-text);
+  font: inherit; font-size: var(--kit-text-sm); font-weight: 600; text-align: left; white-space: nowrap; cursor: pointer;
+}
+.kit-nav__chevron { display: inline-flex; margin-left: auto; color: var(--kit-text-muted); transition: transform 120ms ease-out; }
+.kit-nav__chevron svg { width: 14px; height: 14px; }
+.kit-nav__heading[aria-expanded="false"] .kit-nav__chevron { transform: rotate(-90deg); }
+@media (hover: hover) and (pointer: fine) { .kit-nav__heading:hover { background: var(--kit-surface-2); } }
+.kit-nav__heading:focus-visible { outline: none; box-shadow: inset var(--kit-focus); }
+.kit-nav__links { display: flex; flex-direction: column; gap: 2px; }
+.kit-nav__links[hidden] { display: none; }
+.kit-nav__part { display: flex; flex-direction: column; gap: 2px; }
+/* Group label: 11px muted, sentence case, on the links' icon edge; 8px above, 2px below. */
+.kit-nav__subheading {
+  margin: var(--kit-space-2) 0 0; padding: 2px var(--kit-space-3) 2px var(--kit-nav-indent);
+  color: var(--kit-text-muted); font-size: var(--kit-text-xs); font-weight: 600; white-space: nowrap;
+}
+.kit-nav__links .kit-nav__item { padding-left: var(--kit-nav-indent); }
 
 /* Table */
 .kit-table-wrap { overflow-x: auto; border: 1px solid var(--kit-border); border-radius: var(--kit-radius-lg); background: var(--kit-surface); }

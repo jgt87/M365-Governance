@@ -4,13 +4,18 @@ import { mkdtempSync, realpathSync, writeFileSync, mkdirSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createHandler } from "./app";
+import type { CollectRequest } from "../shared/registry";
+import { createHandler, parseCollect, parseRowQuery, type JobState } from "./app";
 import { buildStaticIndex } from "./http/static";
-import { demoSource } from "./runtime";
+import { demoRun } from "./store/demoRun";
+import { MemoryRunSource } from "./store/runStore";
 
 let server: Server;
 let base: string;
-let port: number;
+const run = demoRun();
+const runId = run.meta().id;
+const asked: CollectRequest[] = [];
+const IDLE: JobState = { status: "idle", phase: "", done: 0, total: 0, startedAt: null, runId: null, error: null };
 
 beforeAll(async () => {
   const dist = realpathSync(mkdtempSync(path.join(os.tmpdir(), "m365gov-dist-")));
@@ -20,26 +25,79 @@ beforeAll(async () => {
   const files = await buildStaticIndex(dist);
   server = createServer((req, res) => handler(req, res));
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
-  port = (server.address() as AddressInfo).port;
+  const port = (server.address() as AddressInfo).port;
   base = `http://127.0.0.1:${port}`;
   const refuse = async (): Promise<never> => { throw new Error("off"); };
   const handler = createHandler({
-    ports: [port], demo: true, snapshots: demoSource(), files, user: () => null,
-    job: () => ({ status: "idle", phase: "", done: 0, total: 0, startedAt: null, snapshotId: null, error: null }),
-    signIn: refuse, signOut: refuse, startCollect: () => { throw new Error("off"); },
+    ports: [port], demo: true, modules: ["sharepoint"], runs: new MemoryRunSource(run), files, user: () => null, job: () => IDLE, resumable: () => false,
+    signIn: refuse, signOut: refuse, startCollect: (r) => { asked.push(r); return IDLE; },
   });
 });
 
 afterAll(async () => {
   await new Promise((r) => server.close(r));
+  run.close();
 });
 
+const post = (url: string, body: unknown) => fetch(`${base}${url}`, { method: "POST", headers: { "X-M365Gov": "1", Origin: base, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+
 describe("app routes", () => {
-  it("serves status and the demo snapshot", async () => {
-    expect(await (await fetch(`${base}/api/status`)).json()).toMatchObject({ demo: true, user: null });
-    const list = (await (await fetch(`${base}/api/snapshots`)).json()) as { items: { id: string }[] };
-    const snap = (await (await fetch(`${base}/api/snapshots/${list.items[0]!.id}`)).json()) as { sites: unknown[] };
-    expect(snap.sites.length).toBeGreaterThan(0);
+  it("serves status, the run list, a run and one page of rows", async () => {
+    expect(await (await fetch(`${base}/api/status`)).json()).toMatchObject({ demo: true, modules: ["sharepoint"], user: null, resumable: false });
+    const list = (await (await fetch(`${base}/api/runs`)).json()) as { items: { id: string }[] };
+    expect(list.items.map((r) => r.id)).toEqual([runId]);
+    const detail = (await (await fetch(`${base}/api/runs/${runId}`)).json()) as { coverage: { sharepoint: { total: number } } };
+    expect(detail.coverage.sharepoint.total).toBe(20);
+    const page = (await (await fetch(`${base}/api/runs/${runId}/rows?view=sharepoint/sites&limit=5&sort=site&dir=asc`)).json()) as { total: number; rows: unknown[] };
+    expect(page.total).toBe(20);
+    expect(page.rows).toHaveLength(5);
+    const groups = (await (await fetch(`${base}/api/runs/${runId}/groups?view=findings&limit=5`)).json()) as { total: number; groups: { itemId: string; rows: number }[] };
+    expect(groups.groups).toHaveLength(5);
+    const one = groups.groups[0]!;
+    const rows = (await (await fetch(`${base}/api/runs/${runId}/rows?view=findings&module=sharepoint&item=${encodeURIComponent(one.itemId)}`)).json()) as { total: number };
+    expect(rows.total).toBe(one.rows);
+    expect((await fetch(`${base}/api/runs/${runId}/groups?view=sharepoint/sites`)).status).toBe(400);
+  });
+
+  it("refuses a sort key that is not a column, and bad parameters", async () => {
+    expect((await fetch(`${base}/api/runs/${runId}/rows?view=sharepoint/sites&sort=cells`)).status).toBe(400);
+    expect((await fetch(`${base}/api/runs/${runId}/rows?view=nope`)).status).toBe(400);
+    expect((await fetch(`${base}/api/runs/${runId}/rows?view=sharepoint/sites&levels=critical`)).status).toBe(400);
+    expect((await fetch(`${base}/api/runs/2026-01-01T000000Z/rows?view=sharepoint/sites`)).status).toBe(404);
+  });
+
+  it("exports the matching rows as formula-safe CSV", async () => {
+    const r = await fetch(`${base}/api/runs/${runId}/export?view=sharepoint/sites&q=finance`);
+    expect(r.headers.get("content-type")).toContain("text/csv");
+    expect(r.headers.get("content-disposition")).toContain(`Sites-${runId}.csv`);
+    const lines = (await r.text()).trim().split("\r\n");
+    expect(lines).toHaveLength(2);
+    expect(lines[1]).toContain('"Finance"');
+  });
+
+  it("returns one item with its findings, and 404 for an unknown item or module", async () => {
+    const d = (await (await fetch(`${base}/api/runs/${runId}/items/sharepoint/site-01`)).json()) as { module: string; bundle: { site: { id: string } }; findings: unknown[] };
+    expect(d.module).toBe("sharepoint");
+    expect(d.bundle.site.id).toBe("site-01");
+    expect((await fetch(`${base}/api/runs/${runId}/items/sharepoint/nope`)).status).toBe(404);
+    expect((await fetch(`${base}/api/runs/${runId}/items/teams/site-01`)).status).toBe(404);
+  });
+
+  it("starts a scan of selected sites only with valid SharePoint addresses", async () => {
+    const finance = { selected: { sharepoint: ["https://contoso.sharepoint.com/sites/finance"] } };
+    expect((await post("/api/collect", finance)).status).toBe(202);
+    expect(asked.at(-1)).toEqual(finance);
+    for (const bad of [["http://contoso.sharepoint.com/sites/a"], ["https://evil.example/sites/a"], ["javascript:alert(1)"], []]) {
+      expect((await post("/api/collect", { selected: { sharepoint: bad } })).status, String(bad)).toBe(400);
+    }
+    expect((await post("/api/collect", {})).status).toBe(202);
+  });
+
+  it("refuses a module that is off or unknown", () => {
+    expect(() => parseCollect({ modules: ["sharepoint"] }, [])).toThrow(/off: sharepoint/);
+    expect(() => parseCollect({ selected: { sharepoint: ["https://contoso.sharepoint.com/sites/a"] } }, [])).toThrow(/off/);
+    expect(() => parseCollect({ modules: ["teams"] }, ["sharepoint"])).toThrow();
+    expect(parseCollect({}, ["sharepoint"])).toEqual({});
   });
 
   it("refuses POST without the app header or from another origin", async () => {
@@ -61,5 +119,23 @@ describe("app routes", () => {
     expect(r.status).toBe(404);
     expect(r.headers.get("content-security-policy")).toContain("default-src 'self'");
     expect(r.headers.get("x-content-type-options")).toBe("nosniff");
+  });
+});
+
+describe("parseRowQuery", () => {
+  it("fills defaults and keeps hostile text as data", () => {
+    const q = parseRowQuery(new URLSearchParams({ view: "sharepoint/links", q: "'; DROP TABLE rows; --" }));
+    expect(q).toMatchObject({ view: "sharepoint/links", text: "'; DROP TABLE rows; --", sort: "risk", dir: "desc", offset: 0, limit: 100, levels: [] });
+    expect(run.rows(q).total).toBe(0);
+    expect(run.detail().totals["sharepoint/links"]).toBeGreaterThan(0);
+  });
+
+  it("takes group sort keys only for group rows, and module with item only together", () => {
+    expect(parseRowQuery(new URLSearchParams({ view: "findings", sort: "rows" }), true).sort).toBe("rows");
+    expect(() => parseRowQuery(new URLSearchParams({ view: "findings", sort: "rows" }))).toThrow(/sort/);
+    expect(() => parseRowQuery(new URLSearchParams({ view: "findings", sort: "target" }), true)).toThrow(/sort/);
+    expect(() => parseRowQuery(new URLSearchParams({ view: "sharepoint/sites" }), true)).toThrow(/sort/);
+    expect(parseRowQuery(new URLSearchParams({ view: "findings", module: "sharepoint", item: "site-01" })).item).toEqual({ module: "sharepoint", id: "site-01" });
+    expect(() => parseRowQuery(new URLSearchParams({ view: "findings", item: "site-01" }))).toThrow(/together/);
   });
 });

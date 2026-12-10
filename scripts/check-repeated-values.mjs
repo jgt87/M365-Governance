@@ -40,6 +40,8 @@ const CONFIG = {
     'scripts/check-repeated-values.mjs', 'scripts/repeatedValuesModel.mjs', 'scripts/repeatedValuesReader.mjs',
     'scripts/check-code-size.mjs', 'scripts/code-size-reader.mjs', 'scripts/check-repowise-size.mjs',
     'scripts/repowiseSizeModel.mjs', 'scripts/release.mjs', 'tools/design/',
+    // the shared UI kit copies: changed in CommonShared only, which checks them
+    'src/styles/kit/',
   ],
   platformWords: [],
   classPrefixes: [],

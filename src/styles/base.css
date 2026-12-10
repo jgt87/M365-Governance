@@ -10,12 +10,36 @@
 .kit-nav__item { display: flex; align-items: center; gap: var(--kit-space-2); }
 .kit-nav__item .kit-icon { width: 16px; height: 16px; }
 
-/* Views */
-.view__intro { margin: 0 0 var(--kit-space-2); max-width: 75ch; text-wrap: pretty; }
+/* Full window (todo item 9). design: the views are data tables, so main takes the whole width
+   beside the nav instead of the kit's 1200px page; every view and its table get the same width.
+   The page itself never scrolls on a desktop window, so no page scrollbar comes and goes between
+   views; the table scrolls inside and keeps its header row. Small or short windows scroll the
+   page as usual. */
+.kit-shell .kit-container { max-width: none; margin-inline: 0; }
+.view { display: flex; flex-direction: column; min-height: 0; }
+.view__table { min-height: 12rem; }
+@media (min-width: 900px) and (min-height: 560px) {
+  #root > .kit-shell { height: 100dvh; grid-template-rows: auto minmax(0, 1fr); }
+  .kit-shell__main { display: flex; flex-direction: column; min-height: 0; overflow: hidden; padding-block: var(--kit-space-4); }
+  .kit-shell__main > .view { flex: 1 1 auto; }
+  .view__table.kit-table-wrap--scroll { flex: 1 1 auto; max-height: none; }
+  .kit-shell__nav { align-self: stretch; overflow-y: auto; scrollbar-gutter: stable; }
+}
+
+/* Views. design: most screens are 1920×1080, often at 125% scale (1536×864, about 730px of
+   page): title and intro share one row and the banner sits close, so the table starts high and
+   shows more rows. */
+.kit-shell__main > .kit-notice { margin-bottom: var(--kit-space-3); }
+.view__head { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--kit-space-3); row-gap: var(--kit-space-1); }
+.view__head > .kit-h1 { margin: 0; }
+.view__intro { margin: 0; max-width: 75ch; text-wrap: pretty; }
 .view__filter { width: 16rem; max-width: 100%; }
 .view__count { font-variant-numeric: tabular-nums; }
 .view__export { margin-left: auto; }
-.kit-table-wrap--scroll { min-height: 12rem; }
+
+/* Scan sites panel */
+.scan-sites__text { width: 100%; font-family: var(--kit-font-mono); }
+.scan-sites__summary:empty { display: none; }
 /* Table headers never wrap (el-table); the wrapper scrolls sideways instead. */
 .kit-table th { white-space: nowrap; }
 
@@ -39,6 +63,29 @@
 .risk-badge--medium { background: var(--risk-medium-soft); color: var(--risk-medium); }
 .risk-badge--low { background: var(--risk-low-soft); color: var(--risk-low); }
 .risk-badge--unreadable { background: transparent; color: var(--risk-unreadable); outline: 1px dashed var(--risk-unreadable); outline-offset: -1px; }
+
+/* Grouped views (D-014): one row per site. The chevron column is fixed; the tags wrap inside their
+   cell, so a site with many kinds of rows grows taller, never wider. */
+.group-table__toggle { width: 2.5rem; padding-right: 0; }
+.group-table__chevron svg { width: 16px; height: 16px; transition: transform 120ms ease-out; }
+.group-table__chevron[aria-expanded="false"] svg { transform: rotate(-90deg); }
+.group-tags { display: flex; flex-wrap: wrap; gap: var(--kit-space-1); margin: 0; padding: 0; list-style: none; }
+/* A tag: neutral chip; its risk is the icon's shape and colour, and a word for screen readers. */
+.group-tag {
+  display: inline-flex; align-items: center; gap: var(--kit-space-1); padding: 2px var(--kit-space-2);
+  border-radius: var(--kit-radius); background: var(--kit-surface-2); color: var(--kit-text); font-size: var(--kit-text-xs); white-space: nowrap;
+}
+.group-tag svg { width: 12px; height: 12px; }
+.group-tag--high svg { color: var(--risk-high); }
+.group-tag--medium svg { color: var(--risk-medium); }
+.group-tag--low svg { color: var(--risk-low); }
+.group-tag__count { color: var(--kit-text-muted); font-variant-numeric: tabular-nums; }
+.group-tag__count::before { content: "×"; }
+/* The opened site's rows: indented under the site name, on the page surface, no second scroll box. */
+.group-table__detail > td { padding: 0 0 var(--kit-space-3) 2.5rem; background: var(--kit-surface-2); }
+.group-rows__table .kit-table { background: transparent; }
+.group-rows__table .kit-table th { position: static; background: transparent; }
+.group-rows__more { margin: var(--kit-space-2) 0 0 var(--kit-space-3); }
 
 /* Header controls */
 .run-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--kit-space-2); min-width: 0; }

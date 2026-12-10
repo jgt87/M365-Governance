@@ -1,4 +1,4 @@
-import type { RiskLevel } from "../../shared/riskModel";
+import type { RiskLevel } from "../../shared/model";
 import { Icon } from "../styles/kit/react/Icon";
 import { RISK_ICON, RISK_WORD } from "../lib/wording";
 

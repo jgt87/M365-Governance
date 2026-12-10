@@ -1,13 +1,15 @@
 import { useState } from "react";
-import { api, type ServerStatus, type SnapshotList } from "../lib/api";
+import { api, type RunList, type ServerStatus } from "../lib/api";
 import { formatDateTime } from "../lib/format";
+import { SCAN_ICON } from "../lib/wording";
 import { Icon } from "../styles/kit/react/Icon";
 import { Loading } from "../styles/kit/react/Loading";
+import { ScanSites } from "../modules/sharepoint/ScanSites";
 
 type ActionKind = "signin" | "signout" | "collect";
 
 /** One action at a time: blocks a second click, keeps the error to show. */
-function useAction(onChanged: () => Promise<void>) {
+export function useAction(onChanged: () => Promise<void>) {
   const [busy, setBusy] = useState<ActionKind | null>(null);
   const [error, setError] = useState<string | null>(null);
   const run = (kind: ActionKind, fn: () => Promise<unknown>) => async () => {
@@ -25,42 +27,43 @@ function useAction(onChanged: () => Promise<void>) {
   };
   return { busy, error, run };
 }
+export type Action = ReturnType<typeof useAction>;
 
 interface Props {
   status: ServerStatus;
-  list: SnapshotList | null;
+  list: RunList | null;
   selected: string | null;
   onSelect: (id: string) => void;
-  onChanged: () => Promise<void>;
+  action: Action;
 }
 
-/** Snapshot choice, sign-in and the one primary action: run a collection. */
-export function RunControls({ status, list, selected, onSelect, onChanged }: Props) {
-  const action = useAction(onChanged);
+/** Run choice, sign-in and the one primary action: run (or continue) a collection. */
+export function RunControls({ status, list, selected, onSelect, action }: Props) {
   return (
     <div className="run-controls">
-      <SnapshotSelect list={list} onSelect={onSelect} selected={selected} />
+      <RunSelect list={list} onSelect={onSelect} selected={selected} />
       {status.demo ? null : <Account action={action} status={status} />}
       <JobLine error={action.error} job={status.job} />
     </div>
   );
 }
 
-function SnapshotSelect({ list, selected, onSelect }: Pick<Props, "list" | "selected" | "onSelect">) {
+function RunSelect({ list, selected, onSelect }: Pick<Props, "list" | "selected" | "onSelect">) {
   if (!list || list.items.length === 0) return null;
   return (
-    <select aria-label="Snapshot" className="kit-select" onChange={(e) => onSelect(e.target.value)} value={selected ?? ""}>
+    <select aria-label="Run" className="kit-select" onChange={(e) => onSelect(e.target.value)} value={selected ?? ""}>
       {list.items.map((s) => (
         <option key={s.id} value={s.id}>
-          {formatDateTime(s.startedAt)}{s.demo ? " (demo)" : ""}
+          {formatDateTime(s.startedAt)}{s.demo ? " (demo)" : ""}{s.scope === "selected" ? " (selected items)" : ""}{s.state === "stopped" ? " (stopped)" : ""}
         </option>
       ))}
     </select>
   );
 }
 
-function Account({ status, action }: { status: ServerStatus; action: ReturnType<typeof useAction> }) {
+function Account({ status, action }: { status: ServerStatus; action: Action }) {
   const { busy, run } = action;
+  const [scanOpen, setScanOpen] = useState(false);
   if (!status.user) {
     return (
       <button aria-disabled={busy !== null || undefined} className="kit-btn kit-btn--primary" onClick={run("signin", api.signIn)} type="button">
@@ -75,9 +78,20 @@ function Account({ status, action }: { status: ServerStatus; action: ReturnType<
       <button className="kit-btn" onClick={run("signout", api.signOut)} type="button">
         <Icon name="log-out" /> Sign out
       </button>
-      <button aria-disabled={blocked || undefined} className="kit-btn kit-btn--primary" onClick={blocked ? undefined : run("collect", api.collect)} type="button">
-        <Icon name="refresh-cw" /> Run collection
+      {status.modules.includes("sharepoint") ? (
+        <button className="kit-btn" onClick={() => setScanOpen(true)} type="button">
+          <Icon name={SCAN_ICON} /> Scan sites
+        </button>
+      ) : null}
+      <button aria-disabled={blocked || undefined} className="kit-btn kit-btn--primary" onClick={blocked ? undefined : run("collect", () => api.collect())} type="button">
+        <Icon name="refresh-cw" /> {status.resumable ? "Continue collection" : "Run collection"}
       </button>
+      <ScanSites
+        blocked={blocked}
+        onClose={() => setScanOpen(false)}
+        onScan={(sites) => { setScanOpen(false); void run("collect", () => api.collect({ sharepoint: sites }))(); }}
+        open={scanOpen}
+      />
     </>
   );
 }

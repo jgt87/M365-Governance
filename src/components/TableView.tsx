@@ -1,66 +1,164 @@
-import { useMemo, useState } from "react";
-import type { Snapshot } from "../../shared/model";
-import { RISK_LEVELS, type Finding, type RiskLevel } from "../../shared/riskModel";
-import { csvFileName, toCsv } from "../lib/csv";
-import { formatCount } from "../lib/format";
-import { filterRows, type Row } from "../lib/tableModel";
-import { RISK_WORD, type ViewId } from "../lib/wording";
+import { useState } from "react";
+import { RISK_LEVELS, type RiskLevel } from "../../shared/model";
+import { isColumn, VIEW_DEFS, type ViewId } from "../../shared/registry";
+import { RISK_KEY } from "../../shared/viewDefs";
+import type { Load } from "../hooks/useAppData";
+import { PAGE_SIZE, useGroups, useRows, type RowFilter } from "../hooks/useRows";
+import { api } from "../lib/api";
+import { formatCount, formatNumber } from "../lib/format";
+import { RISK_WORD } from "../lib/wording";
 import { Icon } from "../styles/kit/react/Icon";
 import { MultiSelect } from "../styles/kit/react/MultiSelect";
-import { DataTable } from "./DataTable";
-import { csvValue, VIEW_TABLES } from "./viewTables";
+import { DataTable, type Sort } from "./DataTable";
+import { GroupTable } from "./GroupTable";
+import type { ItemRef } from "./ItemPanel";
+import { VIEW_COLUMNS } from "./viewTables";
 
 const LEVEL_OPTIONS = RISK_LEVELS.map((l) => ({ value: l, label: RISK_WORD[l] }));
+const START: RowFilter = { text: "", levels: [], sort: RISK_KEY, dir: "desc", page: 0 };
 
-function download(name: string, text: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  a.click();
-  URL.revokeObjectURL(url);
+interface ViewProps {
+  runId: string;
+  view: ViewId;
+  onOpenItem: (item: ItemRef) => void;
 }
 
-/** One view: filter bar, the table, and CSV export of the rows that are shown. */
-export function TableView({ view, snapshot, findings, onOpenSite }: { view: ViewId; snapshot: Snapshot; findings: Finding[]; onOpenSite: (siteId: string) => void }) {
-  const def = VIEW_TABLES[view];
-  const [query, setQuery] = useState("");
-  const [levels, setLevels] = useState<string[]>([]);
-  const all = useMemo(() => def.rows(snapshot, findings), [def, snapshot, findings]);
-  const rows = useMemo(() => filterRows(all, query, levels.length ? (levels as RiskLevel[]) : null), [all, query, levels]);
-  const exportCsv = () => {
-    const header = def.columns.map((c) => c.label);
-    download(csvFileName(def.title, snapshot.id), toCsv(header, rows.map((r: Row) => def.columns.map((c) => csvValue(r, c.key)))));
-  };
-  const filtered = rows.length !== all.length;
+/** What the view parts share: the filter, its setter and a retry counter. */
+function useViewState() {
+  const [f, setF] = useState<RowFilter>(START);
+  const [attempt, setAttempt] = useState(0);
+  const set = (patch: Partial<RowFilter>) => setF((o) => ({ ...o, page: 0, ...patch }));
+  return { f, set, setPage: (page: number) => setF((o) => ({ ...o, page })), attempt, retry: () => setAttempt((n) => n + 1) };
+}
+
+/** One view: filter bar, one page from the server, pager, and CSV export of every matching row. A
+ *  grouped view shows one row per item; its export still has one line per row. */
+export function TableView(p: ViewProps) {
+  return VIEW_DEFS[p.view]!.group ? <GroupedView {...p} /> : <FlatView {...p} />;
+}
+
+function ViewHead({ view }: { view: ViewId }) {
+  const def = VIEW_DEFS[view]!;
   return (
-    <section aria-labelledby={`${view}-title`} className="view">
+    <div className="view__head">
       <h1 className="kit-h1" id={`${view}-title`}>{def.title}</h1>
       <p className="kit-muted view__intro">{def.intro}</p>
-      <div className="kit-toolbar">
-        <input aria-label={`Filter ${def.title.toLowerCase()}`} className="kit-input view__filter" onChange={(e) => setQuery(e.target.value)} placeholder="Filter" type="search" value={query} />
-        <MultiSelect label="Risk" onChange={setLevels} options={LEVEL_OPTIONS} value={levels} />
-        <span className="kit-muted view__count" role="status">
-          {filtered ? `${rows.length} of ${formatCount(all.length, def.noun)}` : formatCount(all.length, def.noun)}
-        </span>
-        <button aria-disabled={rows.length === 0 || undefined} className="kit-btn view__export" onClick={() => rows.length > 0 && exportCsv()} type="button">
-          <Icon name="download" />
-          Export CSV
-        </button>
-      </div>
+    </div>
+  );
+}
+
+function FlatView({ runId, view, onOpenItem }: ViewProps) {
+  const def = VIEW_DEFS[view]!;
+  const s = useViewState();
+  const { page } = useRows(runId, view, s.f, s.attempt);
+  const ready = page.state === "ready" ? page.value : null;
+  return (
+    <section aria-labelledby={`${view}-title`} className="view">
+      <ViewHead view={view} />
+      <Toolbar count={ready ? formatCount(ready.total, def.noun) : ""} f={s.f} rows={ready?.total ?? null} runId={runId} set={s.set} view={view} />
+      <LoadError page={page} onRetry={s.retry} />
       <DataTable
+        busy={page.state === "loading"}
         caption={def.title}
-        columns={def.columns}
-        empty={<EmptyRows filtered={filtered} onClear={() => { setQuery(""); setLevels([]); }} />}
-        onOpen={(r) => onOpenSite(r.siteId)}
-        rows={rows}
+        columns={VIEW_COLUMNS[view]}
+        empty={<EmptyRows f={s.f} loading={page.state === "loading"} onClear={() => s.set({ text: "", levels: [] })} />}
+        onOpen={(r) => onOpenItem({ module: r.module, itemId: r.itemId })}
+        onSort={(x: Sort) => s.set({ sort: x.key, dir: x.dir })}
+        rows={ready?.rows ?? []}
+        sort={{ key: s.f.sort, dir: s.f.dir }}
       />
+      <Pager onPage={s.setPage} page={s.f.page} total={ready?.total ?? 0} />
     </section>
   );
 }
 
-function EmptyRows({ filtered, onClear }: { filtered: boolean; onClear: () => void }) {
-  if (!filtered) return <p className="kit-empty">Nothing found in this snapshot.</p>;
+function GroupedView({ runId, view, onOpenItem }: ViewProps) {
+  const def = VIEW_DEFS[view]!;
+  const s = useViewState();
+  const { page, req } = useGroups(runId, view, s.f, s.attempt);
+  const ready = page.state === "ready" ? page.value : null;
+  const count = ready ? `${formatCount(ready.total, def.group!.noun)} · ${formatCount(ready.rows, def.noun)}` : "";
+  return (
+    <section aria-labelledby={`${view}-title`} className="view">
+      <ViewHead view={view} />
+      <Toolbar count={count} f={s.f} rows={ready?.rows ?? null} runId={runId} set={s.set} view={view} />
+      <LoadError page={page} onRetry={s.retry} />
+      <GroupTable
+        busy={page.state === "loading"}
+        empty={<EmptyRows f={s.f} loading={page.state === "loading"} onClear={() => s.set({ text: "", levels: [] })} />}
+        groups={ready?.groups ?? []}
+        onOpen={(g) => onOpenItem({ module: g.module, itemId: g.itemId })}
+        onSort={(x: Sort) => s.set({ sort: x.key, dir: x.dir })}
+        req={req}
+        runId={runId}
+        sort={{ key: s.f.sort, dir: s.f.dir }}
+      />
+      <Pager onPage={s.setPage} page={s.f.page} total={ready?.total ?? 0} />
+    </section>
+  );
+}
+
+function LoadError({ page, onRetry }: { page: Load<unknown>; onRetry: () => void }) {
+  return page.state === "error" ? <RowsError message={page.message} onRetry={onRetry} /> : null;
+}
+
+/** The export sorts by a column of the rows; a group sort key (the count) sorts it by risk. */
+function exportSort(view: ViewId, sort: string): string {
+  return isColumn(view, sort) ? sort : RISK_KEY;
+}
+
+function Toolbar({ view, runId, f, set, count, rows }: { view: ViewId; runId: string; f: RowFilter; set: (p: Partial<RowFilter>) => void; count: string; rows: number | null }) {
+  const def = VIEW_DEFS[view]!;
+  const href = rows ? api.exportUrl(runId, { view, text: f.text, levels: f.levels, sort: exportSort(view, f.sort), dir: f.dir }) : undefined;
+  return (
+    <div className="kit-toolbar">
+      <input aria-label={`Filter ${def.title.toLowerCase()}`} className="kit-input view__filter" onChange={(e) => set({ text: e.target.value })} placeholder="Filter" type="search" value={f.text} />
+      <MultiSelect label="Risk" onChange={(v) => set({ levels: v as RiskLevel[] })} options={LEVEL_OPTIONS} value={f.levels} />
+      <span className="kit-muted view__count" role="status">{count}</span>
+      <a aria-disabled={!href || undefined} className="kit-btn view__export" download href={href}>
+        <Icon name="download" />
+        Export CSV
+      </a>
+    </div>
+  );
+}
+
+function RowsError({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <div className="kit-notice kit-notice--error" role="alert">
+      <div>
+        <p className="kit-notice__title">Could not load the rows</p>
+        <p>{message}</p>
+      </div>
+      <div className="kit-notice__actions">
+        <button className="kit-btn" onClick={onRetry} type="button">Retry</button>
+      </div>
+    </div>
+  );
+}
+
+function Pager({ total, page, onPage }: { total: number; page: number; onPage: (p: number) => void }) {
+  if (total <= PAGE_SIZE) return null;
+  const last = Math.ceil(total / PAGE_SIZE) - 1;
+  const from = page * PAGE_SIZE + 1;
+  const to = Math.min(total, from + PAGE_SIZE - 1);
+  return (
+    <nav aria-label="Pages" className="kit-pager">
+      <span aria-live="polite" className="kit-pager__info">{`${formatNumber(from)}–${formatNumber(to)} of ${formatNumber(total)}`}</span>
+      <button aria-disabled={page === 0 || undefined} className="kit-btn kit-btn--sm" onClick={() => page > 0 && onPage(page - 1)} type="button">
+        <Icon name="chevron-left" /> Previous
+      </button>
+      <button aria-disabled={page >= last || undefined} className="kit-btn kit-btn--sm" onClick={() => page < last && onPage(page + 1)} type="button">
+        Next <Icon name="chevron-right" />
+      </button>
+    </nav>
+  );
+}
+
+function EmptyRows({ f, loading, onClear }: { f: RowFilter; loading: boolean; onClear: () => void }) {
+  const filtered = f.text !== "" || f.levels.length > 0;
+  if (loading) return <p className="kit-empty" role="status">Loading…</p>;
+  if (!filtered) return <p className="kit-empty">Nothing found in this run.</p>;
   return (
     <div className="kit-empty">
       <p className="kit-empty__title">No rows match the filter.</p>

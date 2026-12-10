@@ -38,7 +38,7 @@ const CONFIG = {
   // Shared kit copies (held by the kit's own checks) and the generated icon file.
   exclude: [
     'src/styles/kit/kit-icons.js',
-    ...['AppShell', 'Drawer', 'Icon', 'Loading', 'MultiSelect', 'SearchBox', 'Tabs', 'Toast', 'Tooltip'].map((p) => `src/styles/kit/react/${p}.tsx`),
+    ...['AppShell', 'Drawer', 'DropZone', 'Icon', 'Loading', 'MultiSelect', 'SearchBox', 'Tabs', 'Toast', 'Tooltip'].map((p) => `src/styles/kit/react/${p}.tsx`),
   ],
 };
 const GLOBS = CONFIG.globs;

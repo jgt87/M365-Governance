@@ -56,3 +56,60 @@ Format and checks: CommonShared docs/09 §8, `templates/scripts/decisions.mjs`.
 - Intent: the tool can never change tenant data, even by a side effect.
 - Decision: request only read scopes. Leave out three calls: `GET /sites/{id}/permissions` and delta with `deltashowsharingchanges` (both need Sites.FullControl.All), and `extractSensitivityLabels` (a POST that can update file metadata). File labels are counted with SharePoint search (managed property `InformationProtectionLabelId`, a read-only query).
 - Revisit when: the label column proves incomplete in the live run (step 10).
+- Amended by: D-012 (PowerShell `Get-` reads, for policies Graph does not show).
+
+## D-007 Large tenants: delegated sign-in with two layers — active
+- Date: 2026-12-10
+- By: operator
+- Intent: a tenant of 120,000 sites and millions of files gets a complete risk overview without broader access than the administrator has.
+- Decision: keep delegated sign-in (D-002). The usage report scores every site; the detailed scan takes the highest-risk readable sites first, within a limit per run, and later runs scan again only sites with new activity. Runs are stored in SQLite, read through paged server queries, and continue after a stop. No app-only access and no Graph Data Connect.
+- Revisit when: the share of "Not readable" sites in the live run is too high to act on.
+
+## D-008 Install and automatic update from the private repo with the GitHub CLI — superseded by D-013
+- Date: 2026-12-10
+- By: operator
+- Intent: one command installs the tool, and each start takes the newest release, while the repo stays private.
+- Decision: the installer and the updater download releases with `gh release download`; each machine signs in to `gh` once. The installer checks for Node 26 and stops with instructions when it is missing; the release does not ship Node.
+- Revisit when: the repo becomes public, or a machine cannot run `gh`.
+
+## D-009 Sign-in tokens in memory only — active
+- Date: 2026-12-10
+- By: operator
+- Intent: no token for an administrator account is ever on disk, where a copied disk, profile, backup or malware running as the user could take it.
+- Decision: MSAL keeps its token cache in the server's memory only; the tool writes no cache file and removes one an earlier version left in the data folder. The operator signs in at each start; during a run the access token is renewed in memory. A run stopped by a closed tool continues after a new sign-in ("Continue collection").
+- Revisit when: signing in at each start blocks unattended runs.
+
+## D-010 Run files encrypted for the Windows user with EFS — active
+- Date: 2026-12-10
+- By: operator (chose "encrypt each run file for the Windows user"; the agent chose EFS as the means)
+- Intent: run files hold real names, e-mail addresses and links; a copied disk, profile, backup or a file moved off the machine must not be readable.
+- Decision: at start the server encrypts the whole data folder and every file in it with Windows EFS (`cipher.exe /e`), whose keys DPAPI protects, then checks the Encrypted attribute of each item. SQLite works on the files as usual; its temporary data stays in memory, so nothing spills to `%TEMP%`. If encryption fails, the server does not start and says why. Not covered: malware running as the same Windows user, and CSV exports, which the browser saves where the operator chooses.
+- Revisit when: a target machine has no EFS (Windows Home, or turned off by IT).
+
+## D-011 Modules: one run reads the modules that are on — active
+- Date: 2026-12-10
+- By: operator (chose 1a build the structure now, 2a one run file, 3a scopes per enabled module; plan OneDrive, Teams, Exchange, Entra ID, Power Platform)
+- Intent: new Microsoft 365 areas plug in without changing the SharePoint code, and the tool never asks for permissions it does not use.
+- Decision: a module is a folder in `shared/modules/`, `server/modules/` and `src/modules/` plus one entry in each registry, total over `ModuleId`. `M365GOV_MODULES` lists the modules that are on; sign-in asks only for their read scopes (D-006). One run reads every module that is on into one run file (D-007); rows, errors and coverage carry the module. The findings view lists all modules.
+- Revisit when: a module needs a sign-in other than the delegated one (D-002).
+
+## D-012 Policy reads with PowerShell Get- commands, Graph read scopes first — active
+- Date: 2026-12-10
+- By: operator (chose 1a with 1b where available, order 2c then 2b then 2a, build after the install script and the design checks)
+- Intent: read tenant policies and settings that only PowerShell shows, and store them in the run file, without any way to change the tenant.
+- Decision: where a Microsoft Graph endpoint with a `.Read` scope gives the setting, the module uses it (D-006 holds there); which settings that covers is tested first. For the rest, the module runs PowerShell `Get-` commands from a fixed list in the code, never script text from a user, file or page; a rule test fails on any other command. PowerShell starts with an argument list and no shell, and gets the signed-in token on standard input. The PowerShell permissions of Exchange Online and Purview are wider than read: this decision accepts them for the PowerShell part only, and the README advises a view-only administrator role. Order: SharePoint tenant settings, then Teams policies, then Exchange Online and Purview policies.
+- Revisit when: Microsoft offers a read-only permission for these PowerShell modules, or a target machine cannot install them.
+
+## D-013 Public repo; install and update from public releases — active
+- Date: 2026-12-10
+- By: operator ("make the repo public and use the same install method")
+- Intent: one command installs the tool, and each start takes the newest release, the same way as the operator's other Windows tools, with no GitHub sign-in on the target machine.
+- Decision: the repo is public. A one-line bootstrap (`install.ps1`, `irm | iex`) downloads `tools/install-main.ps1`, which checks Node 26 and Full Language mode, downloads the latest release zip, checks it against `SHA256SUMS` and mirrors it into `%LOCALAPPDATA%\Programs\M365 Governance`. Data and settings live in `%LOCALAPPDATA%\M365 Governance`, outside the mirrored folder. The package is the server bundled into one `server.mjs` with `dist/`; it needs Node, not `node_modules`. Node is not shipped. Supersedes D-008.
+- Revisit when: a target machine blocks raw.githubusercontent.com or GitHub release downloads.
+
+## D-014 One row per site in Findings, Sharing links and Broad access — active
+- Date: 2026-12-10
+- By: operator ("Keep one row for the overall site and show each applicable tag on that row"; 1a, 2a)
+- Intent: a site with many links or folders fills one row, not many, and its details open on request.
+- Decision: these views show one row per item (site) with its top risk, name, a tag per kind of row with its count, and the number of rows; a row expands to the item's own rows, with the table's filter and sort. The stored rows do not change: the server groups them per query. The CSV export keeps one line per row.
+- Revisit when: a view needs a grouping other than per item.

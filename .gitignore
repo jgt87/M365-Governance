@@ -48,3 +48,5 @@ test-results/
 playwright-report/
 *.tsbuildinfo
 /release/
+# The install package, built by scripts/package.mjs and zipped by the release
+/package/

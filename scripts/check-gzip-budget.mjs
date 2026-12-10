@@ -4,12 +4,13 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
+import { DIST_DIR } from "./paths.mjs";
 
 const KIB = 1024;
 // Chunk name prefix -> gzip budget in KiB; DEFAULT for any chunk not named here.
 const BUDGETS = { DEFAULT: 150 };
 
-const dir = path.join("dist", "assets");
+const dir = path.join(DIST_DIR, "assets");
 const chunks = readdirSync(dir).filter((f) => /\.(js|css)$/.test(f));
 if (!chunks.length) {
   console.error(`gzip budget: no .js or .css chunk in ${dir}; run vite build first`);

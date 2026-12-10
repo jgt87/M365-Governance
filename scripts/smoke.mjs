@@ -1,5 +1,6 @@
-// Smoke check of the built app, end to end without a browser: start the server in demo mode on
-// its own test port, then check the page, the API and the guard. Stops the server it started.
+// Smoke check of the install package (package/, from `npm run build`), end to end without a
+// browser: start its bundled server.mjs in demo mode on its own test port, from the package folder
+// as an install runs it, then check the page, the API and the guard. Stops the server it started.
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 
@@ -37,20 +38,31 @@ async function checks() {
   await pageChecks();
   const status = await (await fetch(`${BASE}/api/status`)).json();
   if (status.demo !== true) fail("server is not in demo mode");
-  const list = await (await fetch(`${BASE}/api/snapshots`)).json();
-  const snap = await (await fetch(`${BASE}/api/snapshots/${list.items[0].id}`)).json();
-  if (!(snap.sites.length > 0)) fail("demo snapshot has no sites");
+  const list = await (await fetch(`${BASE}/api/runs`)).json();
+  const id = list.items[0].id;
+  const run = await (await fetch(`${BASE}/api/runs/${id}`)).json();
+  const sites = Number(Object(run.coverage.sharepoint).total);
+  if (!(sites > 0)) fail("demo run has no sites");
+  const page = await (await fetch(`${BASE}/api/runs/${id}/rows?view=findings&limit=10`)).json();
+  if (!(page.total > 0 && page.rows.length > 0)) fail("demo run has no findings");
+  const groups = await (await fetch(`${BASE}/api/runs/${id}/groups?view=findings&limit=10`)).json();
+  if (!(groups.total > 0 && groups.groups[0]?.tags.length > 0)) fail("findings were not grouped per site");
+  const csv = await fetch(`${BASE}/api/runs/${id}/export?view=sharepoint%2Fsites`);
+  if (!(csv.headers.get("content-type") ?? "").includes("text/csv")) fail("CSV export did not answer");
   if ((await fetch(`${BASE}/api/collect`, { method: "POST" })).status !== 403) fail("POST without the app header was not refused");
+  const item = await fetch(`${BASE}/api/runs/${id}/items/sharepoint/${encodeURIComponent(page.rows[0].itemId)}`);
+  if (item.status !== 200) fail("item detail did not answer");
   if ((await fetch(`${BASE}/..%2Fpackage.json`)).status !== 404) fail("a path outside dist/ was served");
-  return snap.sites.length;
+  return sites;
 }
 
-if (!existsSync("dist/index.html")) {
-  fail("dist/index.html missing — run `npm run build` first");
-} else if (!/<script[^>]+src="[^"]+\.js"/.test(readFileSync("dist/index.html", "utf8"))) {
-  fail("no script bundle referenced in dist/index.html");
+if (!existsSync("package/server.mjs") || !existsSync("package/dist/index.html")) {
+  fail("package/ missing — run `npm run build` first");
+} else if (!/<script[^>]+src="[^"]+\.js"/.test(readFileSync("package/dist/index.html", "utf8"))) {
+  fail("no script bundle referenced in package/dist/index.html");
 } else {
-  const child = spawn(process.execPath, ["--import", "tsx", "server/index.ts", "--demo"], {
+  const child = spawn(process.execPath, ["server.mjs", "--demo"], {
+    cwd: "package",
     env: { ...process.env, M365GOV_PORT: String(PORT) },
     stdio: ["ignore", "ignore", "pipe"],
   });

@@ -1,0 +1,323 @@
+// One run in one SQLite file (node:sqlite, D-007), for every module. An item (a site, a team, a
+// mailbox …) and everything read for it is stored as one bundle; the table rows of every view
+// are built from it when it is stored, so the dashboard pages through 120,000 items and millions
+// of rows without loading them. The rows are built again when any module's rules change
+// (RULES_VERSION), so a changed rule applies to old runs too. Only the module named in a call
+// reads its bundles; this file never looks inside one.
+import { DatabaseSync, type SQLInputValue } from "node:sqlite";
+import type { ItemFinding } from "../../shared/findings";
+import type { CollectError, Coverage, GroupRow, GroupsPage, GroupTag, ModuleId, RunDetail, RunState, RunSummary } from "../../shared/model";
+import { FINDINGS_VIEW, moduleDef, RULES_VERSION, VIEW_DEFS, viewId, VIEW_IDS, type ViewId } from "../../shared/registry";
+import { findingRows, levelRank, rankLevel, searchText, type Row } from "../../shared/rows";
+import { GROUP_ROWS_KEY, MODULE_KEY, RISK_KEY } from "../../shared/viewDefs";
+import { NO_VALUE, TAG_JOIN } from "../../shared/words";
+
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS items (module TEXT NOT NULL, id TEXT NOT NULL, ord INTEGER NOT NULL,
+  readability TEXT NOT NULL, priority INTEGER NOT NULL, scanned_at TEXT, bundle TEXT NOT NULL,
+  PRIMARY KEY (module, id));
+CREATE INDEX IF NOT EXISTS items_pending ON items (module, readability, priority DESC, ord);
+CREATE TABLE IF NOT EXISTS errors (module TEXT NOT NULL, item_id TEXT, step TEXT NOT NULL, message TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS rows (view TEXT NOT NULL, key TEXT NOT NULL, module TEXT NOT NULL, item_id TEXT NOT NULL,
+  level INTEGER NOT NULL, cells TEXT NOT NULL, search TEXT NOT NULL, PRIMARY KEY (view, key));
+CREATE INDEX IF NOT EXISTS rows_view_level ON rows (view, level);
+CREATE INDEX IF NOT EXISTS rows_item ON rows (module, item_id);
+CREATE INDEX IF NOT EXISTS rows_view_item ON rows (view, module, item_id, level);
+`;
+
+/** Sorts and indexes never spill to %TEMP%, which is outside the encrypted data folder (D-010). */
+const TEMP_IN_MEMORY = "PRAGMA temp_store = MEMORY;";
+
+export interface RunMeta {
+  id: string;
+  demo: boolean;
+  tenantId: string;
+  tenantDomain: string;
+  startedAt: string;
+  finishedAt: string | null;
+  state: RunState;
+  scope: RunSummary["scope"];
+  /** The modules this run reads. */
+  modules: ModuleId[];
+  /** Items named per module for a scan of only those (keys as the module stores them). */
+  selected: Partial<Record<ModuleId, string[]>>;
+  /** Module values a continued run needs again (SharePoint: its host). */
+  context: Partial<Record<ModuleId, Record<string, string>>>;
+}
+
+export interface RowQuery {
+  view: ViewId;
+  text: string;
+  levels: RowLevel[];
+  sort: string;
+  dir: "asc" | "desc";
+  offset: number;
+  limit: number;
+  /** Only the rows of this item: a group row opened in a grouped view. */
+  item?: { module: ModuleId; id: string };
+}
+type RowLevel = NonNullable<Row["level"]>;
+
+/** A stored item: its bundle as the module wrote it, and when it was scanned. */
+export interface Stored<B = unknown> {
+  bundle: B;
+  scannedAt: string | null;
+}
+
+/** `LIKE` pattern for a text, with its own wildcards escaped. */
+export function likePattern(text: string): string {
+  return `%${text.toLowerCase().replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+}
+
+type RowRecord = { key: string; module: string; item_id: string; level: number; cells: string };
+
+function toRow(r: RowRecord): Row {
+  return { key: r.key, module: r.module as ModuleId, itemId: r.item_id, level: rankLevel(Number(r.level)), cells: JSON.parse(r.cells) as Row["cells"] };
+}
+
+export class RunDb {
+  private constructor(private readonly db: DatabaseSync) {}
+
+  /** A new run file (or ":memory:"); refuses an existing run. */
+  static create(file: string, meta: RunMeta): RunDb {
+    const run = new RunDb(new DatabaseSync(file));
+    run.db.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;");
+    run.db.exec(TEMP_IN_MEMORY);
+    run.db.exec(SCHEMA);
+    if (run.db.prepare("SELECT count(*) AS n FROM meta").get()!.n !== 0) {
+      run.close();
+      throw new Error(`Run ${meta.id} exists already.`);
+    }
+    run.setMeta({ ...meta });
+    run.setValue("rulesVersion", RULES_VERSION);
+    return run;
+  }
+
+  static open(file: string): RunDb {
+    const run = new RunDb(new DatabaseSync(file));
+    run.db.exec(TEMP_IN_MEMORY);
+    run.db.exec(SCHEMA);
+    run.meta();
+    return run;
+  }
+
+  close(): void {
+    this.db.close();
+  }
+
+  private setValue(key: string, value: unknown): void {
+    this.db.prepare("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)").run(key, JSON.stringify(value));
+  }
+
+  setMeta(patch: Partial<RunMeta>): void {
+    this.transaction(() => {
+      for (const [k, v] of Object.entries(patch)) this.setValue(k, v);
+    });
+  }
+
+  meta(): RunMeta {
+    const all = this.db.prepare("SELECT key, value FROM meta").all() as { key: string; value: string }[];
+    const m = Object.fromEntries(all.map((r) => [r.key, JSON.parse(r.value) as unknown]));
+    if (typeof m.id !== "string" || !Array.isArray(m.modules)) throw new Error("This run file has no run data, or comes from an older version.");
+    return m as unknown as RunMeta;
+  }
+
+  private transaction(fn: () => void): void {
+    this.db.exec("BEGIN");
+    try {
+      fn();
+      this.db.exec("COMMIT");
+    } catch (err) {
+      this.db.exec("ROLLBACK");
+      throw err;
+    }
+  }
+
+  private now(): number {
+    return Date.parse(this.meta().startedAt);
+  }
+
+  /** Stores a module's items with their records, replacing what was stored for them; rows follow. */
+  putItems(module: ModuleId, bundles: unknown[], scannedAt: string | null): void {
+    const now = this.now();
+    const ord = Number(this.db.prepare("SELECT coalesce(max(ord), -1) AS n FROM items").get()!.n) + 1;
+    this.transaction(() => bundles.forEach((b, i) => this.putOne(module, b, scannedAt, ord + i, now)));
+  }
+
+  private putOne(module: ModuleId, bundle: unknown, scannedAt: string | null, ord: number, now: number): void {
+    const item = moduleDef(module).item(bundle);
+    this.db
+      .prepare(`INSERT INTO items (module, id, ord, readability, priority, scanned_at, bundle) VALUES (?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(module, id) DO UPDATE SET readability = excluded.readability, priority = excluded.priority,
+        scanned_at = excluded.scanned_at, bundle = excluded.bundle`)
+      .run(module, item.id, ord, item.readability, item.priority, scannedAt, JSON.stringify(bundle));
+    this.putRows(module, bundle, now);
+  }
+
+  private putRows(module: ModuleId, bundle: unknown, now: number): void {
+    const def = moduleDef(module);
+    const item = def.item(bundle);
+    this.db.prepare("DELETE FROM rows WHERE module = ? AND item_id = ?").run(module, item.id);
+    const insert = this.db.prepare("INSERT OR REPLACE INTO rows (view, key, module, item_id, level, cells, search) VALUES (?, ?, ?, ?, ?, ?, ?)");
+    const put = (view: ViewId, r: Row) => insert.run(view, r.key, r.module, r.itemId, levelRank(r.level), JSON.stringify(r.cells), searchText(r));
+    const { findings, rows } = def.rowsFor(bundle, now);
+    for (const r of findingRows(module, findings, item.title, def.rules)) put(FINDINGS_VIEW, r);
+    for (const [key, list] of Object.entries(rows)) for (const r of list) put(viewId(module, key), r);
+  }
+
+  addErrors(errors: CollectError[]): void {
+    const insert = this.db.prepare("INSERT INTO errors (module, item_id, step, message) VALUES (?, ?, ?, ?)");
+    this.transaction(() => errors.forEach((e) => insert.run(e.module, e.itemId, e.step, e.message)));
+  }
+
+  /** Removes the recorded errors of one item (it is scanned again). */
+  clearErrors(module: ModuleId, itemId: string): void {
+    this.db.prepare("DELETE FROM errors WHERE module = ? AND item_id = ?").run(module, itemId);
+  }
+
+  /** One stored item, its bundle checked with the module's schema (code rules: persistence). */
+  item(module: ModuleId, id: string): Stored | null {
+    const r = this.db.prepare("SELECT bundle, scanned_at FROM items WHERE module = ? AND id = ?").get(module, id) as { bundle: string; scanned_at: string | null } | undefined;
+    if (!r) return null;
+    return { bundle: moduleDef(module).bundleSchema.parse(JSON.parse(r.bundle)), scannedAt: r.scanned_at };
+  }
+
+  /** A module's items the detailed scan has not reached, highest priority first. */
+  pending(module: ModuleId, limit: number): unknown[] {
+    const rows = this.db.prepare("SELECT bundle FROM items WHERE module = ? AND readability = 'pending' ORDER BY priority DESC, ord LIMIT ?").all(module, limit) as { bundle: string }[];
+    return rows.map((r) => moduleDef(module).bundleSchema.parse(JSON.parse(r.bundle)));
+  }
+
+  itemCount(): number {
+    return Number(this.db.prepare("SELECT count(*) AS n FROM items").get()!.n);
+  }
+
+  summary(): RunSummary {
+    const m = this.meta();
+    return { id: m.id, demo: m.demo, tenantDomain: m.tenantDomain, startedAt: m.startedAt, finishedAt: m.finishedAt, state: m.state, modules: m.modules, scope: m.scope, items: this.itemCount() };
+  }
+
+  coverage(module: ModuleId): Coverage {
+    const by = this.db.prepare("SELECT readability AS r, count(*) AS n FROM items WHERE module = ? GROUP BY readability").all(module) as { r: string; n: number }[];
+    const c: Coverage = { total: 0, full: 0, partial: 0, none: 0, pending: 0, errors: 0 };
+    for (const { r, n } of by) if (r in c) c[r as keyof Coverage] = Number(n);
+    c.total = c.full + c.partial + c.none + c.pending;
+    c.errors = Number(this.db.prepare("SELECT count(*) AS n FROM errors WHERE module = ?").get(module)!.n);
+    return c;
+  }
+
+  detail(): RunDetail {
+    const m = this.meta();
+    const totals = Object.fromEntries(VIEW_IDS.map((v) => [v, 0])) as Record<string, number>;
+    for (const r of this.db.prepare("SELECT view, count(*) AS n FROM rows GROUP BY view").all() as { view: string; n: number }[]) totals[r.view] = Number(r.n);
+    const coverage = Object.fromEntries(m.modules.map((mod) => [mod, this.coverage(mod)]));
+    return { ...this.summary(), tenantId: m.tenantId, coverage, totals };
+  }
+
+  /** WHERE clause and parameters for a row query; the sort key is checked by the caller. */
+  private where(q: Pick<RowQuery, "view" | "text" | "levels" | "item">): { sql: string; params: SQLInputValue[] } {
+    const parts = ["view = ?"];
+    const params: SQLInputValue[] = [q.view];
+    if (q.item) {
+      parts.push("module = ? AND item_id = ?");
+      params.push(q.item.module, q.item.id);
+    }
+    if (q.levels.length) {
+      parts.push(`level IN (${q.levels.map(() => "?").join(", ")})`);
+      params.push(...q.levels.map(levelRank));
+    }
+    if (q.text.trim()) {
+      parts.push("search LIKE ? ESCAPE '\\'");
+      params.push(likePattern(q.text.trim()));
+    }
+    return { sql: parts.join(" AND "), params };
+  }
+
+  private orderBy(q: Pick<RowQuery, "sort" | "dir">): { sql: string; params: SQLInputValue[] } {
+    const dir = q.dir === "asc" ? "ASC" : "DESC";
+    if (q.sort === RISK_KEY) return { sql: `level ${dir}, key`, params: [] };
+    if (q.sort === MODULE_KEY) return { sql: `module ${dir}, level DESC, key`, params: [] };
+    // Empty values last in both directions; text without case; equal values keep a fixed order.
+    const v = "json_extract(cells, ?)";
+    return { sql: `(${v} IS NULL), ${v} COLLATE NOCASE ${dir}, key`, params: [`$."${q.sort}"`, `$."${q.sort}"`] };
+  }
+
+  rows(q: RowQuery): { total: number; offset: number; rows: Row[] } {
+    const w = this.where(q);
+    const total = Number(this.db.prepare(`SELECT count(*) AS n FROM rows WHERE ${w.sql}`).get(...w.params)!.n);
+    const o = this.orderBy(q);
+    const sql = `SELECT key, module, item_id, level, cells FROM rows WHERE ${w.sql} ORDER BY ${o.sql} LIMIT ? OFFSET ?`;
+    const found = this.db.prepare(sql).all(...w.params, ...o.params, q.limit, q.offset) as RowRecord[];
+    return { total, offset: q.offset, rows: found.map(toRow) };
+  }
+
+  /**
+   * A grouped view (its ViewDef has `group`): one row per item over the rows that match the query,
+   * with its top risk, name, number of rows and tags; the sort key is checked by the caller.
+   */
+  groups(q: RowQuery): GroupsPage {
+    const g = VIEW_DEFS[q.view]?.group;
+    if (!g) throw new Error(`View ${q.view} is not grouped.`);
+    const w = this.where(q);
+    const counts = this.db.prepare(`SELECT count(*) AS n, count(DISTINCT module || ':' || item_id) AS g FROM rows WHERE ${w.sql}`).get(...w.params)!;
+    const title = `$."${g.title}"`;
+    const dir = q.dir === "asc" ? "ASC" : "DESC";
+    const ORDER: Record<string, string> = {
+      [RISK_KEY]: `level ${dir}, title COLLATE NOCASE, module, item_id`,
+      [GROUP_ROWS_KEY]: `n ${dir}, level DESC, title COLLATE NOCASE, module, item_id`,
+      [g.title]: `title COLLATE NOCASE ${dir}, module, item_id`,
+    };
+    const sql = `SELECT module, item_id, max(level) AS level, count(*) AS n, max(json_extract(cells, ?)) AS title FROM rows WHERE ${w.sql}
+      GROUP BY module, item_id ORDER BY ${ORDER[q.sort] ?? ORDER[RISK_KEY]} LIMIT ? OFFSET ?`;
+    const found = this.db.prepare(sql).all(title, ...w.params, q.limit, q.offset) as { module: ModuleId; item_id: string; level: number; n: number; title: string | null }[];
+    const groups = found.map((r): GroupRow => ({
+      key: `${r.module}:${r.item_id}`, module: r.module, itemId: r.item_id, level: rankLevel(Number(r.level)), title: r.title ?? r.item_id, rows: Number(r.n),
+      tags: this.groupTags({ ...q, item: { module: r.module, id: r.item_id } }, g.tag),
+    }));
+    return { total: Number(counts.g), rows: Number(counts.n), offset: q.offset, groups };
+  }
+
+  /** The tags of one group: each value of the tag cells, most rows first, with count and top risk. */
+  private groupTags(q: RowQuery, cells: string[]): GroupTag[] {
+    const w = this.where(q);
+    const cols = cells.map((_, i) => `json_extract(cells, ?) AS t${i}`).join(", ");
+    const by = cells.map((_, i) => `t${i}`).join(", ");
+    const sql = `SELECT ${cols}, max(level) AS level, count(*) AS n FROM rows WHERE ${w.sql} GROUP BY ${by} ORDER BY level DESC, n DESC`;
+    const found = this.db.prepare(sql).all(...cells.map((c) => `$."${c}"`), ...w.params) as Record<string, SQLInputValue>[];
+    return found.map((r) => ({
+      value: cells.map((_, i) => r[`t${i}`]).filter((v) => v !== null && v !== "").map(String).join(TAG_JOIN) || NO_VALUE,
+      level: rankLevel(Number(r.level)),
+      count: Number(r.n),
+    }));
+  }
+
+  /** Every matching row, in order, for an export; read one at a time. */
+  *eachRow(q: Omit<RowQuery, "offset" | "limit">): Generator<Row> {
+    const w = this.where(q);
+    const o = this.orderBy(q);
+    const it = this.db.prepare(`SELECT key, module, item_id, level, cells FROM rows WHERE ${w.sql} ORDER BY ${o.sql}`).iterate(...w.params, ...o.params);
+    for (const r of it) yield toRow(r as RowRecord);
+  }
+
+  /** One item for its panel: the bundle, its findings and when it was scanned. */
+  itemDetail(module: ModuleId, id: string): { module: ModuleId; bundle: unknown; findings: ItemFinding[]; scannedAt: string | null } | null {
+    const s = this.item(module, id);
+    if (!s) return null;
+    const { findings } = moduleDef(module).rowsFor(s.bundle, this.now());
+    return { module, bundle: s.bundle, findings: findings.map((f) => ({ ...f, module })), scannedAt: s.scannedAt };
+  }
+
+  /** Builds every row again when the risk rules changed since the rows were stored. */
+  rebuildIfStale(): boolean {
+    const stored = this.db.prepare("SELECT value FROM meta WHERE key = 'rulesVersion'").get() as { value: string } | undefined;
+    if (stored && JSON.parse(stored.value) === RULES_VERSION) return false;
+    const now = this.now();
+    const ids = this.db.prepare("SELECT module, id FROM items ORDER BY ord").all() as { module: ModuleId; id: string }[];
+    this.transaction(() => {
+      for (const { module, id } of ids) this.putRows(module, this.item(module, id)!.bundle, now);
+      this.setValue("rulesVersion", RULES_VERSION);
+    });
+    return true;
+  }
+}

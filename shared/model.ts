@@ -1,21 +1,23 @@
-// Snapshot data model, shared by the server (writes it) and the dashboard (reads it).
-// Findings are not stored: the dashboard derives them with riskModel.ts, so a changed rule
-// applies to old snapshots too.
+// The common data model, shared by the server and the dashboard: risk levels, readability, run
+// and table shapes. Each module (shared/modules/<id>/model.ts) holds its own record types.
+// Findings are not stored: they are derived from what a module read, so a changed rule applies
+// to old runs too.
 import { z } from "zod";
 
-export const SNAPSHOT_SCHEMA = 1;
+export const RISK_LEVELS = ["high", "medium", "low"] as const;
+export type RiskLevel = (typeof RISK_LEVELS)[number];
 
-/** Whether the signed-in account could read a site's details (D-002, D-005). */
-export const READABILITY = ["full", "partial", "none"] as const;
+/** The modules that exist, in navigation order. A module is added here and in shared/modules.ts
+ *  (planned: onedrive, teams, exchange, entra, powerplatform; tasks/todo.md). */
+export const MODULE_IDS = ["sharepoint"] as const;
+export type ModuleId = (typeof MODULE_IDS)[number];
+
+/** Whether the signed-in account could read an item's details (D-002, D-005); "pending": the
+ *  detailed scan has not reached the item yet (D-007), so only the first layer speaks for it. */
+export const READABILITY = ["full", "partial", "none", "pending"] as const;
 export type Readability = (typeof READABILITY)[number];
 
-export const LINK_SCOPES = ["anonymous", "organization", "users"] as const;
-export type LinkScope = (typeof LINK_SCOPES)[number];
-
-export const BROAD_PRINCIPALS = ["everyone", "everyoneExceptExternal", "largeGroup"] as const;
-export type BroadPrincipal = (typeof BROAD_PRINCIPALS)[number];
-
-const isoDate = z.string().min(10).max(40);
+export const isoDate = z.string().min(10).max(40);
 
 export const personSchema = z.object({
   name: z.string().max(256),
@@ -23,111 +25,87 @@ export const personSchema = z.object({
 });
 export type Person = z.infer<typeof personSchema>;
 
-export const siteSchema = z.object({
-  id: z.string().min(1).max(512),
-  url: z.string().max(2048),
-  title: z.string().max(512),
-  template: z.string().max(64).nullable(),
-  owners: z.array(personSchema).max(500),
-  lastActivity: isoDate.nullable(),
-  storageBytes: z.number().nonnegative().nullable(),
-  fileCount: z.number().int().nonnegative().nullable(),
-  label: z.object({ id: z.string().max(64), name: z.string().max(256) }).nullable(),
-  groupId: z.string().max(64).nullable(),
-  isTeam: z.boolean(),
-  readability: z.enum(READABILITY),
-  readError: z.string().max(500).nullable(),
-  /** Link counts from the usage report: known for every site, also when not readable (D-005). */
-  reportLinks: z
-    .object({
-      anonymous: z.number().int().nonnegative(),
-      organization: z.number().int().nonnegative(),
-      guest: z.number().int().nonnegative(),
-      member: z.number().int().nonnegative(),
-    })
-    .nullable(),
-  externalSharing: z.string().max(64).nullable(),
-});
-export type Site = z.infer<typeof siteSchema>;
-
-export const sharingLinkSchema = z.object({
-  id: z.string().max(256),
-  siteId: z.string().max(512),
-  itemId: z.string().max(256),
-  itemPath: z.string().max(2048),
-  isFolder: z.boolean(),
-  scope: z.enum(LINK_SCOPES),
-  type: z.string().max(32),
-  expires: isoDate.nullable(),
-  hasPassword: z.boolean(),
-  recipients: z.number().int().nonnegative(),
-});
-export type SharingLink = z.infer<typeof sharingLinkSchema>;
-
-export const libraryLabelsSchema = z.object({
-  siteId: z.string().max(512),
-  driveId: z.string().max(256),
-  library: z.string().max(256),
-  files: z.number().int().nonnegative(),
-  labelled: z.number().int().nonnegative(),
-  byLabel: z.record(z.string().max(256), z.number().int().nonnegative()),
-  complete: z.boolean(),
-});
-export type LibraryLabels = z.infer<typeof libraryLabelsSchema>;
-
-export const broadGrantSchema = z.object({
-  siteId: z.string().max(512),
-  principal: z.enum(BROAD_PRINCIPALS),
-  principalName: z.string().max(256),
-  memberCount: z.number().int().nonnegative().nullable(),
-  role: z.string().max(128),
-  path: z.string().max(2048),
-});
-export type BroadGrant = z.infer<typeof broadGrantSchema>;
-
-/** The steps of a collection run that can fail on their own. */
-export const COLLECT_STEPS = ["label names", "groups", "owners", "links", "broad", "labels"] as const;
-export type CollectStep = (typeof COLLECT_STEPS)[number];
-
+/** A step of a scan that failed on its own; the item is then "partial" (D-005). */
 export const collectErrorSchema = z.object({
-  siteId: z.string().max(512).nullable(),
-  step: z.enum(COLLECT_STEPS),
+  module: z.enum(MODULE_IDS),
+  itemId: z.string().max(512).nullable(),
+  step: z.string().max(64),
   message: z.string().max(1000),
 });
 export type CollectError = z.infer<typeof collectErrorSchema>;
 
-export const snapshotSchema = z.object({
-  schema: z.literal(SNAPSHOT_SCHEMA),
-  id: z.string().regex(/^[0-9TZ-]{15,32}$/),
-  demo: z.boolean(),
-  tenant: z.object({ id: z.string().max(64), domain: z.string().max(256) }),
-  startedAt: isoDate,
-  finishedAt: isoDate.nullable(),
-  sites: z.array(siteSchema),
-  links: z.array(sharingLinkSchema),
-  labels: z.array(libraryLabelsSchema),
-  broad: z.array(broadGrantSchema),
-  errors: z.array(collectErrorSchema),
-});
-export type Snapshot = z.infer<typeof snapshotSchema>;
+// ---- API shapes (server answers, checked again by the dashboard) ----
 
-export const snapshotSummarySchema = z.object({
+export const RUN_STATES = ["running", "stopped", "done"] as const;
+export type RunState = (typeof RUN_STATES)[number];
+
+export const runSummarySchema = z.object({
   id: z.string(),
   demo: z.boolean(),
   tenantDomain: z.string(),
   startedAt: isoDate,
   finishedAt: isoDate.nullable(),
-  sites: z.number().int().nonnegative(),
+  state: z.enum(RUN_STATES),
+  /** The modules this run read (D-007, modules item 3). */
+  modules: z.array(z.enum(MODULE_IDS)),
+  /** What started the run: every item, or the items an operator asked for. */
+  scope: z.enum(["all", "selected"]),
+  items: z.number().int().nonnegative(),
 });
-export type SnapshotSummary = z.infer<typeof snapshotSummarySchema>;
+export type RunSummary = z.infer<typeof runSummarySchema>;
 
-export function summarize(s: Snapshot): SnapshotSummary {
-  return {
-    id: s.id,
-    demo: s.demo,
-    tenantDomain: s.tenant.domain,
-    startedAt: s.startedAt,
-    finishedAt: s.finishedAt,
-    sites: s.sites.length,
-  };
-}
+export const coverageSchema = z.object({
+  total: z.number().int().nonnegative(),
+  full: z.number().int().nonnegative(),
+  partial: z.number().int().nonnegative(),
+  none: z.number().int().nonnegative(),
+  pending: z.number().int().nonnegative(),
+  errors: z.number().int().nonnegative(),
+});
+export type Coverage = z.infer<typeof coverageSchema>;
+
+export const runDetailSchema = runSummarySchema.extend({
+  tenantId: z.string(),
+  /** Coverage per module that the run read. */
+  coverage: z.partialRecord(z.enum(MODULE_IDS), coverageSchema),
+  totals: z.record(z.string(), z.number().int().nonnegative()),
+});
+export type RunDetail = z.infer<typeof runDetailSchema>;
+
+export const sortValueSchema = z.union([z.string(), z.number(), z.null()]);
+
+export const rowSchema = z.object({
+  key: z.string(),
+  module: z.enum(MODULE_IDS),
+  itemId: z.string(),
+  level: z.enum(RISK_LEVELS).nullable(),
+  cells: z.record(z.string(), sortValueSchema),
+});
+
+export const rowsPageSchema = z.object({ total: z.number().int().nonnegative(), offset: z.number().int().nonnegative(), rows: z.array(rowSchema) });
+export type RowsPage = z.infer<typeof rowsPageSchema>;
+
+/** One value of a group's tag cells, with how many of the group's rows have it and their top risk. */
+export const groupTagSchema = z.object({ value: z.string(), level: z.enum(RISK_LEVELS).nullable(), count: z.number().int().nonnegative() });
+export type GroupTag = z.infer<typeof groupTagSchema>;
+
+/** One item (site) of a grouped view: its rows that match the query, summed up. */
+export const groupRowSchema = z.object({
+  key: z.string(),
+  module: z.enum(MODULE_IDS),
+  itemId: z.string(),
+  level: z.enum(RISK_LEVELS).nullable(),
+  title: z.string(),
+  rows: z.number().int().nonnegative(),
+  tags: z.array(groupTagSchema),
+});
+export type GroupRow = z.infer<typeof groupRowSchema>;
+
+/** A page of group rows; `rows` counts every matching row of every group. */
+export const groupsPageSchema = z.object({
+  total: z.number().int().nonnegative(),
+  rows: z.number().int().nonnegative(),
+  offset: z.number().int().nonnegative(),
+  groups: z.array(groupRowSchema),
+});
+export type GroupsPage = z.infer<typeof groupsPageSchema>;

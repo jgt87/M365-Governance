@@ -44,22 +44,76 @@ Plan agreed by the operator 2026-12-10. Coverage: D-005. Read-only: D-006.
    `design-check.json`), CommonShared audit, light theme and narrow widths in the browser.
 10. [ ] Live run on the tenant (operator signs in); results go only to `/data/`.
 
-## Proposed: install script and automatic update (not agreed yet, 2026-12-10)
-Same behaviour as the operator's other Windows tools: one-line install, update at each start.
-1. [ ] Release package: built `dist/`, `server/`, `shared/`, `package.json`, production
-   `node_modules` (tsx becomes a runtime dependency), `version.txt`, `manifest.json`.
-2. [ ] Data folder outside the app folder: `%LOCALAPPDATA%\M365 Governance\data` for an
-   install, because the update mirrors the app folder and would delete `data\`.
-3. [ ] `install.ps1` (one-line bootstrap) + `tools/install-main.ps1`: check Node, download the
-   latest release, check `SHA256SUMS`, mirror into `%LOCALAPPDATA%\Programs\M365 Governance`,
-   Start menu and desktop shortcuts.
-4. [ ] `tools/update.ps1`: git clone → `pull --ff-only`; install → compare `version.txt` with the
-   latest release; backup and undo on a failed copy; `-To vX.Y.Z` to go back; `"autoUpdate":
-   false` in `config\m365gov.local.json`; never fails the start.
-5. [ ] `Start M365 Governance.cmd` (update, start the server, open the browser) and `update.cmd`.
-6. [ ] Pester tests for the bootstrap and the updater; README, CHANGELOG, DECISIONS entry.
-Open: how a machine downloads from the private repo; Node installed or shipped.
+## Large tenants (120,000 sites, millions of files; agreed 2026-12-10, D-007)
+1. [x] Store each run in SQLite (`node:sqlite`, built into Node 26) with indexes, not one JSON file.
+2. [x] Paged API: filter, sort and counts on the server; the UI loads one page of rows at a time.
+3. [x] Resumable run: a checkpoint per site, so a stopped run continues where it stopped.
+4. [x] Throttling: one shared back-off for all workers on 429/503, `Retry-After`, a
+   User-Agent that names the tool; concurrency adapts to the answers.
+5. [x] Two layers: the usage report scores every site in minutes; the detail scan takes the
+   sites with the highest report risk first, within a limit per run.
+6. [x] Incremental runs: scan again only sites with activity since the last run.
+7. [x] Coverage at this size: delegated with two layers (D-007).
+8. [x] On-demand scan: "Scan sites" panel (paste addresses or import a CSV, at most 5,000) and
+   "Scan this site again" in the site panel; a new run keeps the earlier results of other sites.
+9. [x] Use the full screen width: tables fill the window and scroll inside, header row stays;
+   the content and table of every view have the same width; laid out for 1920×1080, also at
+   125% scale (1536×864).
+10. [x] Read-only rule test (`tests/readOnly.test.ts`): GET only, one client, read scopes only.
+Not checked live: a run against a real tenant (item 9 of the status file).
+
+## Install and automatic update (agreed 2026-12-10, D-013)
+1. [x] Package: `server.mjs` bundle (no `node_modules`), `dist/`, `package.json`, start files.
+2. [x] Data and settings in `%LOCALAPPDATA%\M365 Governance`, outside the mirrored app folder.
+3. [x] `install.ps1` one-line bootstrap + `tools/install-main.ps1`: Node 26 and language-mode
+   checks, latest release, `SHA256SUMS`, mirror, shortcuts, `settings.env` template.
+4. [x] `tools/update.ps1`: latest release at each start, backup and undo on a failed copy,
+   `-To vX.Y.Z`, `"autoUpdate": false` in `update.json`; never fails the start.
+5. [x] `Start M365 Governance.cmd` and `update.cmd`.
+6. [x] Pester tests (`npm run test:ps`); README, CHANGELOG, DECISIONS.
+7. [ ] Repo public after the history check (operator), first release, install run from it.
+
+## Modules (agreed 2026-12-10: 1a now, 2a one run file, 3a scopes per module; D-011)
+SharePoint is the first module; others come later. A new module adds files and does not change
+the SharePoint code.
+1. [x] Module registry, total over `ModuleId`: `shared/registry.ts` (views, rules, item facts),
+   `server/modules/registry.ts` (collectors, scopes), `src/modules/registry.ts` (icons, item panel).
+2. [x] Folders per module: `shared/modules/sharepoint/`, `server/modules/sharepoint/`,
+   `src/modules/sharepoint/`; the run, store, API, CSV, table and item panel stay common.
+3. [x] Run store: `items`, `rows` and `errors` carry a `module` column; a run records its modules;
+   coverage per module.
+4. [x] API and UI: views addressed as `<module>/<view>`; item detail at
+   `/api/runs/:id/items/:module/:itemId`; the findings view lists every module (a Module column
+   appears when there is more than one).
+5. [x] Scopes per module, asked only for the modules in `M365GOV_MODULES`; `tests/readOnly.test.ts`
+   checks every module's scopes.
+6. [x] Golden tests before the move (rows, findings, demo hashes) give the same output after.
+7. [x] Navigation grouped by module: a section per module, subsections per module (kit AppShell sections).
+8. [ ] Next modules, in this order unless the operator says otherwise: OneDrive, Teams, Exchange,
+   Entra ID, Power Platform.
 
 ## Not in v1
 OneDrive, Teams chat files, external users report, scheduled runs, multi-tenant, any
 remediation (changing links or permissions).
+
+## Policy reads with PowerShell (agreed 2026-12-10, D-012; after the install script and design checks)
+1. [ ] Test which settings Graph gives with `.Read` scopes (SharePoint tenant settings, Teams,
+   Exchange, Purview); list each setting with its source: Graph read scope or PowerShell.
+2. [ ] PowerShell runner: `Get-` allow-list in code, argument list, no shell, token on stdin,
+   output as JSON checked with a schema; rule test for the allow-list; works in Constrained
+   Language mode or says why not.
+3. [ ] Module names, versions and token sign-in support checked on powershellgallery.com.
+4. [ ] SharePoint tenant settings module (first), then Teams policies, then Exchange Online and
+   Purview policies; each stored in the run file with its own risk rules.
+5. [ ] Machine check script: PowerShell modules present; README: view-only admin role advice.
+
+## One row per site, expandable (agreed 2026-12-10: 1a all three views, 2a CSV per row; D-014)
+Today the Findings and Sharing links views show a row per link or folder, so one site fills many rows.
+1. [x] Findings view: one row per site: highest risk, site, a tag per finding kind with its count
+   ("Anyone link that can edit ×3", "No site label"), number of findings. Built when the site is stored.
+2. [x] Expand a row: its findings below it (kind, folder or file, risk), loaded from the rows API
+   only when opened; keyboard: the row's expand button, `aria-expanded`.
+3. [x] Filter and search still find a site by a folder or file name inside it; sort by the site row.
+4. [x] Same grouping in Sharing links and Broad access.
+5. [x] CSV export: one line per finding, as today.
+6. [x] Tests: groups per site, tags, item rows; stored rows and golden hashes unchanged (grouped per query).

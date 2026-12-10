@@ -6,11 +6,17 @@ Updated: 2026-12-10. Status values: `todo` / `done (code)` / `verified` / `unver
 |---|---|---|---|
 | 1 | Scaffold builds and tests pass | verified | typecheck, lint, test, build, smoke pass |
 | 2 | Project docs and v1 plan (`tasks/todo.md`) | done (code) | AGENTS, README, PRODUCT, DESIGN, DECISIONS D-001..D-006 |
-| 3 | Server: guard, static allow-list, API, snapshot store | verified | server tests; smoke (403 without header, `..%2F` 404) |
-| 4 | Sign-in (MSAL, DPAPI cache) | unverified live | code only; needs the app registration |
+| 3 | Server: guard, static allow-list, paged API, run store (SQLite), CSV export | verified | server tests; smoke (rows, export, 403 without header, `..%2F` 404) |
+| 4 | Sign-in (MSAL, tokens in memory only, D-009) | unverified live | code only; needs the app registration |
 | 5 | Collectors: sites, links, labels, broad access | unverified live | parser tests on invented fixtures; no tenant run yet |
-| 6 | Risk model and demo snapshot | verified | risk model tests, golden hashes over 3 seeds |
-| 7 | Dashboard: 5 views, drawer, CSV export | verified (demo, dark) | browser check on port 5230 in demo mode; light theme and narrow widths not checked |
+| 6 | Risk model and demo tenant | verified | SharePoint rules tests, golden hashes over 3 seeds |
+| 7 | Dashboard: 5 views, pager, drawer, CSV export, Scan sites | verified (demo, dark) | browser check, demo with 2,000 sites: every view 1,632 px wide at 1920×1080, 1,248 px at 1536×864, no page or sideways scroll; light theme, phone widths and the Scan sites panel not checked in a browser |
+| 7a | Large tenants: two layers, carry-over, resume, throttle, site limit (D-007) | done (code) | runDb, throttle, collect and app tests; 120,000-site demo store probe; no tenant run yet |
+| 7c | Data folder encrypted with EFS (D-010) | verified (this machine) | dataProtection tests; live probe: folder, earlier file and new run file encrypted in 1.1 s; check script "Folder encryption (EFS): OK" |
+| 7b | Read-only rule test | verified | `tests/readOnly.test.ts`; fails on a planted `fetch` POST and a `ReadWrite` scope |
+| 7d | Modules: registry, folders, run store and API per module, scopes per module (D-011) | done (code) | golden hashes over 3 seeds unchanged; collect, registry, runDb, app and read-only tests; smoke |
+| 7f | One row per site in grouped views (D-014) | done | `npm test` (groups in runDb and API tests), smoke checks the groups route |
+| 7e | Install and update from public releases (D-013) | done (code) | `npm run test:ps` 21 Pester tests; bundled server checked by smoke; installer not yet run from a published release |
 | 8 | Design checks and CommonShared audit | todo | `design-check.json` needs API stubs |
 | 9 | Live run on the tenant | todo | operator: app registration, role, concealed names off |
 

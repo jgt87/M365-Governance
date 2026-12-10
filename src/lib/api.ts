@@ -1,6 +1,7 @@
 // Calls to the local server. Responses are checked with the shared schemas before use.
 import { z } from "zod";
-import { snapshotSchema, snapshotSummarySchema, type Snapshot } from "../../shared/model";
+import { groupsPageSchema, MODULE_IDS, RISK_LEVELS, runDetailSchema, runSummarySchema, rowsPageSchema, type ModuleId, type RiskLevel } from "../../shared/model";
+import type { CollectRequest, ViewId } from "../../shared/registry";
 
 const jobSchema = z.object({
   status: z.enum(["idle", "running", "done", "failed"]),
@@ -8,19 +9,47 @@ const jobSchema = z.object({
   done: z.number(),
   total: z.number(),
   startedAt: z.string().nullable(),
-  snapshotId: z.string().nullable(),
+  runId: z.string().nullable(),
   error: z.string().nullable(),
 });
 export type Job = z.infer<typeof jobSchema>;
 
-const statusSchema = z.object({ demo: z.boolean(), user: z.string().nullable(), job: jobSchema });
+const statusSchema = z.object({ demo: z.boolean(), modules: z.array(z.enum(MODULE_IDS)), user: z.string().nullable(), job: jobSchema, resumable: z.boolean() });
 export type ServerStatus = z.infer<typeof statusSchema>;
 
-const listSchema = z.object({ items: z.array(snapshotSummarySchema), unreadable: z.array(z.string()) });
-export type SnapshotList = z.infer<typeof listSchema>;
+const listSchema = z.object({ items: z.array(runSummarySchema), unreadable: z.array(z.string()) });
+export type RunList = z.infer<typeof listSchema>;
+
+const findingSchema = z.object({ id: z.string(), kind: z.string(), level: z.enum(RISK_LEVELS), module: z.enum(MODULE_IDS), itemId: z.string(), target: z.string(), count: z.number() });
+/** One item for its panel; the module checks `bundle` with its own schema. */
+const itemDetailSchema = z.object({ module: z.enum(MODULE_IDS), bundle: z.unknown(), findings: z.array(findingSchema), scannedAt: z.string().nullable() });
+export type ItemDetail = z.infer<typeof itemDetailSchema>;
+
+/** What one table page asks for. */
+export interface RowRequest {
+  view: ViewId;
+  text: string;
+  levels: RiskLevel[];
+  sort: string;
+  dir: "asc" | "desc";
+  offset: number;
+  limit: number;
+  /** Only this item's rows: a group row opened in a grouped view. */
+  item?: { module: ModuleId; id: string };
+}
+
+export function rowParams(r: Omit<RowRequest, "offset" | "limit"> & Partial<Pick<RowRequest, "offset" | "limit">>): string {
+  const p = new URLSearchParams({ view: r.view, q: r.text, levels: r.levels.join(","), sort: r.sort, dir: r.dir });
+  if (r.offset !== undefined) p.set("offset", String(r.offset));
+  if (r.limit !== undefined) p.set("limit", String(r.limit));
+  // The names match the server's query schema keys (server/app.ts).
+  const item = r.item ? { module: r.item.module, item: r.item.id } : {};
+  for (const [k, v] of Object.entries(item)) p.set(k, v);
+  return p.toString();
+}
 
 /** The header the server needs on every state-changing request. */
-const APP_HEADERS = { "X-M365Gov": "1" };
+const APP_HEADERS = { "X-M365Gov": "1", "Content-Type": "application/json" };
 
 async function call<T>(schema: z.ZodType<T>, url: string, init?: RequestInit): Promise<T> {
   let res: Response;
@@ -37,13 +66,20 @@ async function call<T>(schema: z.ZodType<T>, url: string, init?: RequestInit): P
   return schema.parse(body);
 }
 
-const post = { method: "POST", headers: APP_HEADERS };
+const post = (body: unknown = {}): RequestInit => ({ method: "POST", headers: APP_HEADERS, body: JSON.stringify(body) });
+const run = (id: string) => `/api/runs/${encodeURIComponent(id)}`;
 
 export const api = {
   status: () => call(statusSchema, "/api/status"),
-  snapshots: () => call(listSchema, "/api/snapshots"),
-  snapshot: (id: string): Promise<Snapshot> => call(snapshotSchema, `/api/snapshots/${encodeURIComponent(id)}`),
-  signIn: () => call(z.object({ user: z.string().nullable() }), "/api/signin", post),
-  signOut: () => call(z.object({ user: z.null() }), "/api/signout", post),
-  collect: () => call(jobSchema, "/api/collect", post),
+  runs: () => call(listSchema, "/api/runs"),
+  run: (id: string) => call(runDetailSchema, run(id)),
+  rows: (id: string, r: RowRequest) => call(rowsPageSchema, `${run(id)}/rows?${rowParams(r)}`),
+  /** A grouped view's page: one row per item over the rows that match. */
+  groups: (id: string, r: RowRequest) => call(groupsPageSchema, `${run(id)}/groups?${rowParams(r)}`),
+  item: (id: string, module: ModuleId, itemId: string) => call(itemDetailSchema, `${run(id)}/items/${module}/${encodeURIComponent(itemId)}`),
+  exportUrl: (id: string, r: Omit<RowRequest, "offset" | "limit">) => `${run(id)}/export?${rowParams(r)}`,
+  signIn: () => call(z.object({ user: z.string().nullable() }), "/api/signin", post()),
+  signOut: () => call(z.object({ user: z.null() }), "/api/signout", post()),
+  /** Every item of the modules that are on (or continue a stopped run), or only the named items. */
+  collect: (selected?: CollectRequest["selected"]) => call(jobSchema, "/api/collect", post(selected ? { selected } : {})),
 };

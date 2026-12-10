@@ -1,10 +1,17 @@
 // HTTP routes. Every request passes the guard; state-changing routes need the app header and a
-// loopback Origin. The API returns JSON only; static files come from the dist/ allow-list.
+// loopback Origin. The API returns JSON (CSV for an export); static files come from the dist/
+// allow-list. Query values are checked with schemas; sort keys only from the view's columns.
 import { promises as fs } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import type { Snapshot, SnapshotSummary } from "../shared/model";
+import { z } from "zod";
+import { csvFileName, csvHeader, csvLine } from "../shared/csv";
+import { MODULE_IDS, RISK_LEVELS, type ModuleId } from "../shared/model";
+import { collectRequestSchema, isColumn, isGroupSort, VIEW_DEFS, VIEW_IDS, type CollectRequest } from "../shared/registry";
+import { RISK_KEY } from "../shared/viewDefs";
 import { APP_HEADER, refuseReason } from "./http/guard";
 import type { StaticFile } from "./http/static";
+import type { RowQuery } from "./store/runDb";
+import { UnknownRunError, type RunSource } from "./store/runStore";
 
 export interface JobState {
   status: "idle" | "running" | "done" | "failed";
@@ -12,7 +19,7 @@ export interface JobState {
   done: number;
   total: number;
   startedAt: string | null;
-  snapshotId: string | null;
+  runId: string | null;
   error: string | null;
 }
 
@@ -21,21 +28,20 @@ export interface StaticLookup {
   get(urlPath: string): StaticFile | undefined | Promise<StaticFile | undefined>;
 }
 
-export interface SnapshotSource {
-  list(): Promise<{ items: SnapshotSummary[]; unreadable: string[] }>;
-  read(id: string): Promise<Snapshot>;
-}
-
 export interface AppDeps {
   ports: number[];
   demo: boolean;
-  snapshots: SnapshotSource;
+  /** The modules that are on (M365GOV_MODULES). */
+  modules: ModuleId[];
+  runs: RunSource;
   files: StaticLookup;
   user: () => string | null;
   job: () => JobState;
+  /** True when the newest run stopped before its end; a new collection continues it. */
+  resumable: () => boolean;
   signIn: () => Promise<string>;
   signOut: () => Promise<void>;
-  startCollect: () => JobState;
+  startCollect: (request: CollectRequest) => JobState;
 }
 
 const SECURITY_HEADERS = {
@@ -50,18 +56,110 @@ function send(res: ServerResponse, status: number, body: unknown): void {
   res.end(JSON.stringify(body));
 }
 
-const SNAPSHOT_RE = /^\/api\/snapshots\/([0-9TZ-]{15,32})$/;
+const MAX_BODY = 1_000_000;
 
-type Handler = (deps: AppDeps, res: ServerResponse, match: RegExpExecArray) => Promise<void>;
+async function readJson(req: IncomingMessage): Promise<unknown> {
+  let size = 0;
+  const parts: Buffer[] = [];
+  for await (const chunk of req) {
+    size += (chunk as Buffer).length;
+    if (size > MAX_BODY) throw new HttpStatusError(413, "The request is too large.");
+    parts.push(chunk as Buffer);
+  }
+  const text = Buffer.concat(parts).toString("utf8").trim();
+  if (!text) return {};
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    throw new HttpStatusError(400, "The request is not valid JSON.");
+  }
+}
 
-const ROUTES: { method: string; re: RegExp; run: Handler }[] = [
-  { method: "GET", re: /^\/api\/status$/, run: async (d, res) => send(res, 200, { demo: d.demo, user: d.user(), job: d.job() }) },
-  { method: "GET", re: /^\/api\/snapshots$/, run: async (d, res) => send(res, 200, await d.snapshots.list()) },
-  { method: "GET", re: SNAPSHOT_RE, run: async (d, res, m) => send(res, 200, await d.snapshots.read(m[1]!)) },
-  { method: "POST", re: /^\/api\/signin$/, run: async (d, res) => send(res, 200, { user: await d.signIn() }) },
-  { method: "POST", re: /^\/api\/signout$/, run: async (d, res) => { await d.signOut(); send(res, 200, { user: null }); } },
-  { method: "POST", re: /^\/api\/collect$/, run: async (d, res) => send(res, 202, d.startCollect()) },
+const levelsParam = z
+  .string()
+  .default("")
+  .transform((s) => s.split(",").filter(Boolean))
+  .pipe(z.array(z.enum(RISK_LEVELS)).max(RISK_LEVELS.length));
+
+const querySchema = z.object({
+  view: z.enum(VIEW_IDS),
+  q: z.string().max(200).default(""),
+  levels: levelsParam,
+  sort: z.string().max(64).default(RISK_KEY),
+  dir: z.enum(["asc", "desc"]).default("desc"),
+  offset: z.coerce.number().int().min(0).max(10_000_000).default(0),
+  limit: z.coerce.number().int().min(1).max(500).default(100),
+  // One item's rows: a group row opened in a grouped view. Both or neither.
+  module: z.enum(MODULE_IDS).optional(),
+  item: z.string().min(1).max(1536).optional(),
+});
+
+/**
+ * A row query from URL parameters. The sort key must be a column of the view, or for group rows
+ * one of the group sort keys; anything else is refused (an allow-list).
+ */
+export function parseRowQuery(params: URLSearchParams, groups = false): RowQuery {
+  const p = querySchema.safeParse(Object.fromEntries(params));
+  if (!p.success) throw new HttpStatusError(400, `Invalid query: ${p.error.issues.map((i) => i.path.join(".")).join(", ")}.`);
+  const v = p.data;
+  if (groups ? !isGroupSort(v.view, v.sort) : !isColumn(v.view, v.sort)) throw new HttpStatusError(400, "Invalid query: sort.");
+  if ((v.module === undefined) !== (v.item === undefined)) throw new HttpStatusError(400, "Invalid query: module and item go together.");
+  const item = v.module !== undefined && v.item !== undefined ? { item: { module: v.module, id: v.item } } : {};
+  return { view: v.view, text: v.q, levels: v.levels, sort: v.sort, dir: v.dir, offset: v.offset, limit: v.limit, ...item };
+}
+
+function sendCsv(deps: AppDeps, res: ServerResponse, runId: string, q: RowQuery): void {
+  const run = deps.runs.get(runId);
+  const def = VIEW_DEFS[q.view]!;
+  res.writeHead(200, {
+    ...SECURITY_HEADERS,
+    "Content-Type": "text/csv; charset=utf-8",
+    "Content-Disposition": `attachment; filename="${csvFileName(def.title, runId)}"`,
+  });
+  res.write(csvHeader(def));
+  for (const row of run.eachRow(q)) res.write(csvLine(def, row));
+  res.end();
+}
+
+interface Ctx {
+  deps: AppDeps;
+  req: IncomingMessage;
+  res: ServerResponse;
+  m: RegExpExecArray;
+  url: URL;
+}
+
+const RUN = "([0-9TZ-]{15,32})";
+const MODULE = `(${MODULE_IDS.join("|")})`;
+
+const ROUTES: { method: string; re: RegExp; run: (c: Ctx) => Promise<void> | void }[] = [
+  { method: "GET", re: /^\/api\/status$/, run: ({ deps, res }) => send(res, 200, { demo: deps.demo, modules: deps.modules, user: deps.user(), job: deps.job(), resumable: deps.resumable() }) },
+  { method: "GET", re: /^\/api\/runs$/, run: ({ deps, res }) => send(res, 200, deps.runs.list()) },
+  { method: "GET", re: new RegExp(`^/api/runs/${RUN}$`), run: ({ deps, res, m }) => send(res, 200, deps.runs.get(m[1]!).detail()) },
+  { method: "GET", re: new RegExp(`^/api/runs/${RUN}/rows$`), run: ({ deps, res, m, url }) => send(res, 200, deps.runs.get(m[1]!).rows(parseRowQuery(url.searchParams))) },
+  { method: "GET", re: new RegExp(`^/api/runs/${RUN}/groups$`), run: ({ deps, res, m, url }) => send(res, 200, deps.runs.get(m[1]!).groups(parseRowQuery(url.searchParams, true))) },
+  { method: "GET", re: new RegExp(`^/api/runs/${RUN}/export$`), run: ({ deps, res, m, url }) => sendCsv(deps, res, m[1]!, { ...parseRowQuery(url.searchParams), offset: 0, limit: 0 }) },
+  { method: "GET", re: new RegExp(`^/api/runs/${RUN}/items/${MODULE}/([^/]{1,1536})$`), run: ({ deps, res, m }) => itemDetail(deps, res, m[1]!, m[2] as ModuleId, decodeURIComponent(m[3]!)) },
+  { method: "POST", re: /^\/api\/signin$/, run: async ({ deps, res }) => send(res, 200, { user: await deps.signIn() }) },
+  { method: "POST", re: /^\/api\/signout$/, run: async ({ deps, res }) => { await deps.signOut(); send(res, 200, { user: null }); } },
+  { method: "POST", re: /^\/api\/collect$/, run: async ({ deps, req, res }) => send(res, 202, deps.startCollect(parseCollect(await readJson(req), deps.modules))) },
 ];
+
+function itemDetail(deps: AppDeps, res: ServerResponse, runId: string, module: ModuleId, itemId: string): void {
+  const d = deps.runs.get(runId).itemDetail(module, itemId);
+  if (!d) throw new HttpStatusError(404, "No such item in this run.");
+  send(res, 200, d);
+}
+
+/** A collect request, for modules that are on only. */
+export function parseCollect(body: unknown, enabled: readonly ModuleId[]): CollectRequest {
+  const p = collectRequestSchema.safeParse(body);
+  if (!p.success) throw new HttpStatusError(400, p.error.issues[0]?.message ?? "Invalid request.");
+  const named = [...(p.data.modules ?? []), ...Object.keys(p.data.selected ?? {})] as ModuleId[];
+  const off = named.filter((m) => !enabled.includes(m));
+  if (off.length) throw new HttpStatusError(400, `This module is off: ${off.join(", ")}. Turn it on with M365GOV_MODULES.`);
+  return p.data;
+}
 
 async function serveFile(deps: AppDeps, path: string, res: ServerResponse): Promise<void> {
   const f = await deps.files.get(path);
@@ -71,32 +169,32 @@ async function serveFile(deps: AppDeps, path: string, res: ServerResponse): Prom
 }
 
 /** Runs the matching API route, else serves a static file. */
-async function route(deps: AppDeps, method: string, path: string, res: ServerResponse): Promise<void> {
+async function route(deps: AppDeps, req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
+  const method = req.method ?? "GET";
   for (const r of ROUTES) {
-    const m = r.re.exec(path);
-    if (m && r.method === method) return r.run(deps, res, m);
+    const m = r.re.exec(url.pathname);
+    if (m && r.method === method) return r.run({ deps, req, res, m, url });
   }
-  if (path.startsWith("/api/")) return send(res, 404, { error: "Unknown API route." });
+  if (url.pathname.startsWith("/api/")) return send(res, 404, { error: "Unknown API route." });
   if (method !== "GET") return send(res, 405, { error: "Method not allowed." });
-  return serveFile(deps, path, res);
+  return serveFile(deps, url.pathname, res);
 }
 
 export function createHandler(deps: AppDeps) {
   return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
-    const method = req.method ?? "GET";
-    const reason = refuseReason({ method, origin: req.headers.origin, host: req.headers.host, appHeader: req.headers[APP_HEADER] as string | undefined }, deps.ports);
+    const reason = refuseReason({ method: req.method ?? "GET", origin: req.headers.origin, host: req.headers.host, appHeader: req.headers[APP_HEADER] as string | undefined }, deps.ports);
     if (reason) return send(res, 403, { error: reason });
     try {
-      await route(deps, method, new URL(req.url ?? "/", "http://127.0.0.1").pathname, res);
+      await route(deps, req, res, new URL(req.url ?? "/", "http://127.0.0.1"));
     } catch (err) {
+      if (res.headersSent) return void res.end();
       send(res, statusFor(err), { error: err instanceof Error ? err.message : "Request failed." });
     }
   };
 }
 
 function statusFor(err: unknown): number {
-  const code = (err as { code?: string }).code;
-  if (code === "ENOENT") return 404;
+  if (err instanceof UnknownRunError) return 404;
   if (err instanceof HttpStatusError) return err.status;
   return 500;
 }

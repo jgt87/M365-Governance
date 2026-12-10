@@ -9,8 +9,8 @@ procedures into a skill and area-only rules into `.claude/rules/<area>.md`.
 M365 Governance: a local reporting tool for one Microsoft 365 tenant. It shows a tenant
 administrator which SharePoint sites exist, who can reach them, how content is shared and how
 files are labelled, with a risk level per finding. A Node server signs in as the administrator
-(delegated, D-002), reads Microsoft Graph and stores each run as a snapshot under `/data/`; a
-React dashboard on the same port shows the snapshots. It runs on the target machine only and
+(delegated, D-002), reads Microsoft Graph and stores each run as a SQLite file under
+`/data/runs/`; a React dashboard on the same port shows the runs, one page of rows at a time. It runs on the target machine only and
 never writes to the tenant. Plan and progress: `tasks/todo.md`, `docs/STATUS.md`.
 
 ## Commands
@@ -19,30 +19,34 @@ never writes to the tenant. Plan and progress: `tasks/todo.md`, `docs/STATUS.md`
 - Icons: `npm run icons` after adding a name to `src/lib/icons.ts`
 - Test all: `npm test` · one file: `npx vitest run src/lib/format.test.ts`
 - Typecheck: `npm run typecheck`
-- Build: `npm run build` · preview the build: `npm run preview -- --port <port>`
-- Smoke (built app): `npm run smoke`
+- Build: `npm run build` (also writes the install package in `package/`: `server.mjs` bundle, `dist/`, start files) · preview the build: `npm run preview -- --port <port>`
+- Smoke (install package from the build): `npm run smoke`
+- PowerShell tests (installer, updater; Windows PowerShell 5.1, Pester 3.4): `npm run test:ps`
 - Design checks (built app, headless Edge or Chrome): `npm run check:design`; views, elements, drag, zoom and context menus in `design-check.json`
 
 "Done" means the check commands above pass. Report the command and its output, not just "tests pass".
 
 ## Architecture
 D-001.
-- `server/` — Node server (`node --import tsx`), 127.0.0.1 only: sign-in, collectors, snapshot store, JSON API, static `dist/` (allow-list rebuilt when `dist/index.html` changes).
-- `shared/` — snapshot schema, risk model and demo snapshot; imported by server and UI.
-- `server/collectors/` — one module per report (sites, links, labels, broad access); `fetch` injected.
-- `src/` — React dashboard; `src/lib` holds pure logic (risk model, filters, CSV) with co-located tests.
+- `server/` — Node server (`node --import tsx`), 127.0.0.1 only: sign-in, run (`collect.ts`, two layers, D-007), site scan, run store (`node:sqlite`, `store/`), JSON API, static `dist/` (allow-list rebuilt when `dist/index.html` changes).
+- Modules (D-011): a module is `shared/modules/<id>/` (model, rules, rows, views, demo), `server/modules/<id>/` (collector: scopes, checks, list, scan) and `src/modules/<id>/` (icons, item panel facts), plus one entry in each registry (`shared/registry.ts`, `server/modules/registry.ts`, `src/modules/registry.ts`), all total over `ModuleId`. Common code never names a module.
+- `shared/` — common model, findings, table rows (`rows.ts`), column types (`viewDefs.ts`), CSV; imported by server and UI. Rows are built when an item is stored; the server filters, sorts and pages them.
+- `server/modules/sharepoint/collectors/` — one file per report (sites, links, labels, broad access); `fetch` injected; all requests go through `ReadOnlyClient` and the shared `Throttle`.
+- `src/` — React dashboard; `src/lib` holds pure logic (format, site list parser, coverage text) with co-located tests.
 - Ports: server 5230 (serves the built UI), Vite dev 5231 with `/api` proxied to 5230.
 
 ## Invariants (do not relax)
-- Read-only toward the tenant: request only `*.Read*` scopes, call only GET (and Graph POST endpoints that only read, each named in a comment) — a wrong write reaches other people's data.
-- Tenant data lives only in gitignored `/data/`; fixtures and demo data are invented, `.example` domains — snapshots hold real people and links.
-- Token cache sealed with DPAPI; never log tokens or auth codes — the cache is a credential.
+- Read-only toward the tenant: request only `*.Read*` scopes, send only GET, from `ReadOnlyClient` only; `tests/readOnly.test.ts` holds it — a wrong write reaches other people's data (operator, 2026-12-10).
+- The data folder is EFS-encrypted at start or the server stops (D-010, `server/store/dataProtection.ts`); SQLite temp data stays in memory — a run file outside it is readable by anyone with the disk.
+- Tenant data lives only in gitignored `/data/`; fixtures and demo data are invented, `.example` domains — runs hold real people and links.
+- Tokens in memory only: no MSAL cache plugin, no token file (D-009, `server/auth/signin.test.ts`); never log tokens or auth codes — a token is a credential for an administrator.
 - A site the account cannot read is shown as "not readable", never as "no findings" — silence would read as safe.
 
 ## Conventions & gotchas
 Each line: rule — reason (incident, YYYY-MM-DD). A later case rewords the line, never adds one.
 - Stop the server by the PID of its `node` process, not the `npm run` task — the npm wrapper stops and its node child keeps port 5230 (stale server, 2026-12-10).
-- The demo generator draws random numbers in a fixed order; keep the order in a refactor — golden hashes in `shared/riskModel.test.ts` fail otherwise (split, 2026-12-10).
+- Never name a non-UI module or folder `views`, `pages`, `components` or `screens` — the import-arrow rule in `tools/project-rules.check.mjs` reads it as UI (shared/views.ts, 2026-12-10).
+- The demo generator draws random numbers in a fixed order; keep the order in a refactor — golden hashes in `shared/modules/sharepoint/rules.test.ts` and `golden.test.ts` fail otherwise (split, modules, 2026-12-10).
 
 ## House rules
 - Every user-relevant change gets a line in `CHANGELOG.md` under `Unreleased`, in the same change.

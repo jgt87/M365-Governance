@@ -1,18 +1,20 @@
-import { useEffect, useMemo, useState } from "react";
-import { deriveFindings } from "../../shared/riskModel";
-import { useAppData } from "../hooks/useAppData";
-import { VIEWS, type ViewId } from "../lib/wording";
+import { useEffect, useState } from "react";
+import type { ModuleId, RunDetail } from "../../shared/model";
+import { FINDINGS_VIEW, type ViewId } from "../../shared/registry";
+import { useAppData, type AppData } from "../hooks/useAppData";
+import { api } from "../lib/api";
+import { VIEWS } from "../modules/registry";
 import { AppShell } from "../styles/kit/react/AppShell";
 import { Icon } from "../styles/kit/react/Icon";
 import { Loading } from "../styles/kit/react/Loading";
 import { CoverageNotice } from "./CoverageNotice";
-import { RunControls } from "./RunControls";
-import { SiteDrawer } from "./SiteDrawer";
+import { RunControls, useAction, type Action } from "./RunControls";
+import { ItemPanel, type ItemRef } from "./ItemPanel";
 import { TableView } from "./TableView";
 
 const viewFromHash = (): ViewId => {
-  const id = window.location.hash.slice(1);
-  return VIEWS.some((v) => v.id === id) ? (id as ViewId) : "findings";
+  const id = decodeURIComponent(window.location.hash.slice(1));
+  return VIEWS.some((v) => v.id === id) ? id : FINDINGS_VIEW;
 };
 
 function useHashView(): ViewId {
@@ -28,43 +30,47 @@ function useHashView(): ViewId {
 export function App() {
   const data = useAppData();
   const view = useHashView();
-  const [siteId, setSiteId] = useState<string | null>(null);
-  useEffect(() => setSiteId(null), [view]);
-  const snap = data.snapshot?.state === "ready" ? data.snapshot.value : null;
-  const findings = useMemo(() => (snap ? deriveFindings(snap) : []), [snap]);
-  const site = snap?.sites.find((s) => s.id === siteId) ?? null;
-  const links = VIEWS.map((v) => ({ href: `#${v.id}`, label: v.label, current: v.id === view, icon: <Icon name={v.icon} /> }));
+  const action = useAction(data.refreshStatus);
+  const run = data.run?.state === "ready" ? data.run.value : null;
+  const links = VIEWS.map((v) => ({ href: `#${v.id}`, label: v.label, current: v.id === view, icon: <Icon name={v.icon} />, section: v.section, sectionIcon: v.sectionIcon ? <Icon name={v.sectionIcon} /> : undefined, subsection: v.subsection }));
   const actions = data.status.state === "ready" ? (
-    <RunControls list={data.list.state === "ready" ? data.list.value : null} onChanged={data.refreshStatus} onSelect={data.setSelected} selected={data.selected} status={data.status.value} />
+    <RunControls action={action} list={data.list.state === "ready" ? data.list.value : null} onSelect={data.setSelected} selected={data.selected} status={data.status.value} />
   ) : null;
   return (
     <AppShell actions={actions} links={links} title="M365 Governance">
       <Body data={data} />
-      {snap ? (
-        <>
-          <CoverageNotice snapshot={snap} />
-          <TableView findings={findings} key={view} onOpenSite={setSiteId} snapshot={snap} view={view} />
-          <SiteDrawer findings={findings} onClose={() => setSiteId(null)} site={site} />
-        </>
-      ) : null}
+      {run ? <RunView action={action} data={data} run={run} view={view} /> : null}
     </AppShell>
   );
 }
 
-/** Loading, error and empty states before a snapshot is open. */
-function Body({ data }: { data: ReturnType<typeof useAppData> }) {
+function RunView({ run, view, data, action }: { run: RunDetail; view: ViewId; data: AppData; action: Action }) {
+  const [item, setItem] = useState<ItemRef | null>(null);
+  useEffect(() => setItem(null), [view, run.id]);
+  const status = data.status.state === "ready" ? data.status.value : null;
+  const canScan = status !== null && !status.demo && status.user !== null && status.job.status !== "running";
+  const rescan = (module: ModuleId, names: string[]) => {
+    setItem(null);
+    void action.run("collect", () => api.collect({ [module]: names }))();
+  };
+  return (
+    <>
+      <CoverageNotice run={run} />
+      <TableView key={`${run.id}:${view}`} onOpenItem={setItem} runId={run.id} view={view} />
+      <ItemPanel item={item} onClose={() => setItem(null)} onRescan={canScan ? rescan : undefined} runId={run.id} />
+    </>
+  );
+}
+
+/** Loading, error and empty states before a run is open. */
+function Body({ data }: { data: AppData }) {
   const { status, list } = data;
   if (status.state === "error") return <ErrorState message={status.message} onRetry={() => { void data.refreshStatus(); void data.refreshList(); }} />;
   if (list.state === "error") return <ErrorState message={list.message} onRetry={() => void data.refreshList()} />;
-  if (list.state === "loading" || status.state === "loading") return <Loading text="Loading snapshots…" />;
+  if (list.state === "loading" || status.state === "loading") return <Loading text="Loading runs…" />;
   if (list.value.items.length === 0) return <FirstRun signedIn={status.value.user !== null} />;
-  return <SnapshotState data={data} />;
-}
-
-function SnapshotState({ data }: { data: ReturnType<typeof useAppData> }) {
-  const snap = data.snapshot;
-  if (snap?.state === "loading") return <Loading text="Loading snapshot…" />;
-  if (snap?.state === "error") return <ErrorState message={snap.message} onRetry={data.retrySnapshot} />;
+  if (data.run?.state === "loading") return <Loading text="Loading run…" />;
+  if (data.run?.state === "error") return <ErrorState message={data.run.message} onRetry={data.retryRun} />;
   return null;
 }
 
@@ -85,7 +91,7 @@ function ErrorState({ message, onRetry }: { message: string; onRetry: () => void
 function FirstRun({ signedIn }: { signedIn: boolean }) {
   return (
     <div className="kit-empty">
-      <p className="kit-empty__title">No snapshots yet</p>
+      <p className="kit-empty__title">No runs yet</p>
       <p>{signedIn ? "Select Run collection to read the tenant." : "Sign in with an administrator account, then run a collection."} The tool only reads; it changes nothing in the tenant.</p>
     </div>
   );

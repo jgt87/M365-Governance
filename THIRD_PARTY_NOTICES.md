@@ -1,7 +1,7 @@
 # Third-party notices
 
 ## PnP script samples (method only, no code copied)
-The collection methods in `server/collectors/` follow these samples from
+The collection methods in `server/modules/sharepoint/collectors/` follow these samples from
 https://github.com/pnp/script-samples, licensed under the MIT License,
 Copyright (c) Microsoft Corporation and the PnP community:
 

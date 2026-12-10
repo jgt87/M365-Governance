@@ -1,25 +1,26 @@
-import type { Snapshot } from "../../shared/model";
-import { coverage } from "../lib/coverage";
-import { formatCount, formatDateTime } from "../lib/format";
-import { NOUN } from "../lib/wording";
+import type { Coverage, ModuleId, RunDetail } from "../../shared/model";
+import { MODULES } from "../../shared/registry";
+import { coverageText, hasGaps } from "../lib/coverageText";
+import { formatDateTime } from "../lib/format";
 
-/** One banner above the views: what this snapshot is, and what it could not read (D-005). */
-export function CoverageNotice({ snapshot }: { snapshot: Snapshot }) {
-  const c = coverage(snapshot);
-  const gaps = c.none + c.partial > 0;
+const STATE_TEXT: Record<RunDetail["state"], string> = { done: "", running: " (running)", stopped: " (stopped before the end)" };
+
+/** One banner above the views: what this run is, and what it could not read (D-005). */
+export function CoverageNotice({ run }: { run: RunDetail }) {
+  const parts = (Object.entries(run.coverage) as [ModuleId, Coverage][]).map(([m, c]) => ({ m, c }));
+  const gaps = parts.some((p) => hasGaps(p.c));
   return (
     <div className={`kit-notice${gaps ? " kit-notice--warn" : ""}`} role={gaps ? "status" : undefined}>
       <div>
         <p className="kit-notice__title">
-          {snapshot.demo ? "Demo data: a fictional tenant. " : ""}
-          {snapshot.tenant.domain}, {formatDateTime(snapshot.startedAt)}
+          {run.demo ? "Demo data: a fictional tenant. " : ""}
+          {run.tenantDomain}, {formatDateTime(run.startedAt)}
+          {run.scope === "selected" ? ", selected items" : ""}
+          {STATE_TEXT[run.state]}
         </p>
-        <p>
-          {formatCount(c.total, NOUN.site)}: {c.full} read in full
-          {c.partial ? `, ${c.partial} partly` : ""}
-          {c.none ? `, ${c.none} not readable. Sharing on sites that are not readable is unknown; this does not mean it is safe.` : "."}
-          {c.errors ? ` ${formatCount(c.errors, NOUN.readError)} recorded.` : ""}
-        </p>
+        {parts.map(({ m, c }) => (
+          <p key={m}>{parts.length > 1 ? `${MODULES[m].title}: ` : ""}{coverageText(c, MODULES[m].itemNoun)}</p>
+        ))}
       </div>
     </div>
   );
