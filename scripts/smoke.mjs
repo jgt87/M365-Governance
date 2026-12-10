@@ -46,7 +46,8 @@ async function checks() {
   const page = await (await fetch(`${BASE}/api/runs/${id}/rows?view=findings&limit=10`)).json();
   if (!(page.total > 0 && page.rows.length > 0)) fail("demo run has no findings");
   const groups = await (await fetch(`${BASE}/api/runs/${id}/groups?view=findings&limit=10`)).json();
-  if (!(groups.total > 0 && groups.groups[0]?.tags.length > 0)) fail("findings were not grouped per site");
+  const tags = Object(groups.groups[0]).tags;
+  if (!(groups.total > 0 && Array.isArray(tags) && tags.length > 0)) fail("findings were not grouped per site");
   const csv = await fetch(`${BASE}/api/runs/${id}/export?view=sharepoint%2Fsites`);
   if (!(csv.headers.get("content-type") ?? "").includes("text/csv")) fail("CSV export did not answer");
   if ((await fetch(`${BASE}/api/collect`, { method: "POST" })).status !== 403) fail("POST without the app header was not refused");
