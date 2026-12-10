@@ -5,6 +5,8 @@ versions follow [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-11
+
 ### Added
 - Install with one command from the public repo (`install.ps1`), and an update to the latest release at each start; `update.cmd -To vX.Y.Z` goes back. Each download is checked against `SHA256SUMS`. Settings and run data stay in `%LOCALAPPDATA%\M365 Governance`.
 - Local server on 127.0.0.1:5230 that serves the dashboard and a read-only JSON API; requests from other sites are refused.
@@ -24,3 +26,4 @@ versions follow [SemVer](https://semver.org/).
 - Demo mode (`npm run demo`, or `--demo` on the start file) with an invented tenant, so the dashboard works without sign-in.
 - A check script for a managed machine (`validation/Check-TargetMachine.ps1`): it tests whether the tool can run there, EFS included, and writes a log that is safe to send.
 - A test fails when the code could change the tenant: a network call outside the read-only client, a method other than GET, or a write permission.
+
