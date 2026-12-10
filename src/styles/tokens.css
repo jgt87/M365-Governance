@@ -1,0 +1,250 @@
+/*
+ * Starter design tokens (docs/01-visual-design.md). Structure only, no palette:
+ * colours are the project's own decision, recorded in its DESIGN.md. Until it sets
+ * them, every colour token resolves to a CSS system colour, so the UI follows the OS
+ * light/dark scheme and carries no brand. Replace the values in this block; keep the
+ * names, the tint ratios and the rules (tokens only, status never colour alone).
+ * Domain colours (charts, data series) are added by the project when it needs them,
+ * in their own token group, never on chrome.
+ */
+:root { color-scheme: light dark; }
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
+:root {
+  /* surfaces */
+  --bg: Canvas;
+  --surface: Canvas;
+  --raised: Canvas;
+  --hover: color-mix(in srgb, CanvasText 5%, transparent);
+  --active: color-mix(in srgb, CanvasText 10%, transparent);
+
+  /* lines: the hairline is translucent so it blends into any surface it sits on; the strong edge
+     stays solid because its 3:1 contrast is measured (docs/01 §2) */
+  --border: color-mix(in srgb, CanvasText 14%, transparent);
+  --border-strong: color-mix(in srgb, CanvasText 50%, Canvas); /* field and button edges: >= 3:1 */
+
+  /* text */
+  --ink: CanvasText;
+  --muted: color-mix(in srgb, CanvasText 72%, Canvas);
+  --faint: GrayText;
+
+  /* accent: none chosen; DESIGN.md sets it */
+  --accent: CanvasText;
+  --accent-hover: color-mix(in srgb, CanvasText 85%, Canvas);
+  --accent-soft: color-mix(in srgb, CanvasText 8%, transparent);
+  --on-accent: Canvas;
+  --ring: Highlight;
+  --ring-width: 2px;   /* the focus ring's shape; a theme may change it, never show it on pointer focus */
+  --ring-offset: 2px;
+
+  /* status: hues come from DESIGN.md; until then they fall back to ink, and the
+     icon + word carry the meaning (never colour alone) */
+  --danger: var(--ink);  --danger-soft: var(--accent-soft);
+  --warn: var(--ink);    --warn-soft: var(--accent-soft);
+  --ok: var(--ink);      --ok-soft: var(--accent-soft);
+
+  /* inverted elements (a tooltip bubble) take the other theme's own panel: in light the dark
+     theme's surface, text and muted text, in dark the light theme's (docs/21 §2). With system
+     colours that is the swapped pair; a palette sets each to the other theme's value. */
+  --inverse-surface: CanvasText;
+  --inverse-text: Canvas;
+  --inverse-muted: color-mix(in srgb, Canvas 72%, CanvasText);
+
+  --backdrop: color-mix(in srgb, black 45%, transparent);
+  --scroll-thumb: color-mix(in srgb, CanvasText 18%, transparent);
+  --scroll-thumb-hover: color-mix(in srgb, CanvasText 35%, transparent);
+}
+
+:root {
+  /* type */
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --text-tag: 10px;
+  --text-label: 11px;
+  --text-meta: 12px;
+  --text-body: 13px;
+  --text-control: 14px;
+  --text-title: 16px;
+  --text-heading: 20px;
+  /* type roles: weight, size / line height (on a 4px grid), family, used as `font: var(--type-body)`.
+     Sizes stay px on the fixed scale (rules/ui.md); DESIGN.md may retune the roles (docs/19 §12 #5). */
+  --type-label: 500 var(--text-label)/16px var(--font-sans);
+  --type-meta: 400 var(--text-meta)/16px var(--font-sans);
+  --type-body: 400 var(--text-body)/20px var(--font-sans);
+  --type-control: 500 var(--text-control)/20px var(--font-sans);
+  --type-title: 600 var(--text-title)/24px var(--font-sans);
+  --type-heading: 600 var(--text-heading)/28px var(--font-sans);
+  --type-code: 400 var(--text-body)/20px var(--font-mono);
+
+  /* space: 4px steps at the browser's default root size, in rem so spacing follows a reader who
+     sets a larger root font size (docs/19 §12 #6). 0.25rem = 4px at the default 16px root; the
+     base text size is set on body, not html, so rem stays the reader's. */
+  --space-1: 0.125rem; --space-2: 0.25rem; --space-3: 0.5rem; --space-4: 0.75rem;
+  --space-5: 1rem; --space-6: 1.5rem; --space-7: 2rem;
+
+  /* radius */
+  --radius-sm: 4px;
+  --radius: 6px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+  --radius-pill: 999px;
+  /* radius by role (docs/19 §12 #2). The sizes above are the raw layer; components read these
+     roles, chosen by what the element is, not by how big it looks. A part nested inside another
+     takes inner + padding = outer: a container with 4px padding around --radius-inner items
+     reads as one shape when its radius is --radius-inner + 4px. */
+  --radius-inner: var(--radius-sm);       /* a part inside a control or container: chip remove, thumb, inner fill */
+  --radius-element: var(--radius);        /* a control: button, field, select, segmented control */
+  --radius-container: var(--radius-lg);   /* a surface that holds controls: menu, popover, card, toast */
+  --radius-page: var(--radius-xl);        /* a surface that holds a task: dialog, drawer, sheet */
+  --radius-full: var(--radius-pill);      /* pills and circles: badge, chip, avatar, switch, dot */
+
+  /* controls */
+  --control-h-sm: 28px;
+  --control-h: 32px;
+  --control-h-lg: 36px;
+  /* No touch size: a touch screen uses these same heights, and every control is at least 24px
+     drawn (WCAG 2.2 AA 2.5.8; operator, 28 Nov 2026; docs/17 §2). */
+
+  /* elevation: floating things only */
+  --shadow-menu: 0 2px 4px color-mix(in srgb, black 8%, transparent), 0 8px 24px color-mix(in srgb, black 12%, transparent);
+  --shadow-dialog: 0 18px 48px color-mix(in srgb, black 22%, transparent);
+
+  /* state rings (inset, never elevation): selection, focus and edges drawn inside the box, so they
+     take no room and never read as a raised layer. Elevation stays --shadow-menu / --shadow-dialog. */
+  --ring-inset-selected: inset 2px 0 0 var(--ink);         /* start-edge bar on the selected, active row */
+  --ring-inset-selected-under: inset 0 -2px 0 var(--accent); /* bottom bar on the selected tab */
+  --ring-inset-focus: inset 0 -2px 0 var(--ring);           /* bottom bar on a focused search band */
+  --ring-inset-edge: inset 0 0 0 1px var(--border);         /* a 1px edge that adds no size */
+  --ring-outset-edge: 0 0 0 1px var(--border);              /* the same edge just outside the box (a moving indicator) */
+  --ring-inset-thumb: inset 0 0 0 2px var(--surface);       /* the gap ring on an enlarged slider thumb */
+  --ring-inset-thumb-focus: var(--ring-inset-thumb), inset 0 0 0 4px var(--ring);
+
+  /* layers */
+  --z-sticky: 10; --z-dropdown: 20; --z-popover: 30; --z-modal: 50; --z-toast: 60; --z-tooltip: 70;
+
+  /* motion. --motion-tempo scales every duration below, clamped to 0.75-1.5 (1 = as designed); a
+     theme or a person's setting may change it. Never scaled by it: drag follow, momentum and
+     release springs, hover delays and exit guards, spinner turns, and gesture thresholds
+     (docs/19 §12 #4). */
+  --motion-tempo: 1;
+  --tempo: clamp(0.75, var(--motion-tempo), 1.5);
+  --dur-fast: calc(120ms * var(--tempo));
+  --dur: calc(150ms * var(--tempo));
+  --dur-slow: calc(200ms * var(--tempo));
+  /* exits are about 20% shorter than their entrance and use --ease-out too (docs/19 §7) */
+  --dur-exit: calc(120ms * var(--tempo));
+  --dur-exit-slow: calc(160ms * var(--tempo));
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);     /* things that enter or leave */
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);  /* things already on screen that move (indicator, knob) */
+}
+
+/* Dark: a shadow barely shows, so a floating layer reads as higher by being lighter (docs/01 §2). */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --raised: color-mix(in srgb, CanvasText 7%, Canvas); }
+}
+:root[data-theme="dark"] { --raised: color-mix(in srgb, CanvasText 7%, Canvas); }
+
+/* ---------- base ---------- */
+html { font-family: var(--font-sans); line-height: 1.45;
+       color: var(--ink); background: var(--bg); font-synthesis: none; }
+/* The base size goes on body: html keeps the reader's root size, which rem spacing follows. */
+body { font-size: var(--text-body); }
+.num, time, td.num { font-variant-numeric: tabular-nums; }
+code, kbd, .mono { font-family: var(--font-mono); }
+/* Underlines clear the descenders at every size; sup and sub never open the line (docs/01 §3). */
+a { text-underline-offset: 0.2em; }
+sup, sub { position: relative; line-height: 0; vertical-align: baseline; }
+sup { top: -0.5em; }
+sub { top: 0.25em; }
+
+:where(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: var(--ring-width) solid var(--ring);
+  outline-offset: var(--ring-offset);
+}
+/* The ring is for keyboard navigation. A browser also turns it on for Shift, Control, a shortcut
+   or Escape after a click, and for a focus set by script at load, so the app records the last
+   input on <html data-modality> (ui-kit/kit/modality.js, or the same few lines in the app's
+   start-up) and no ring shows while it is "pointer"; a field a person types in keeps its ring.
+   Without the attribute the browser's own rule stays (docs/17 §8). */
+:root[data-modality="pointer"] :focus-visible:not(:read-write) { outline: none; /* design: the ring returns with the next navigation key */ }
+
+* { scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--scroll-thumb); border: 2px solid transparent;
+  background-clip: padding-box; border-radius: var(--radius-full); }
+@media (hover: hover) { ::-webkit-scrollbar-thumb:hover { background-color: var(--scroll-thumb-hover); } }
+
+/* ---------- button ---------- */
+/* box-sizing: border-box on .btn and .field: without it the 1px border comes on top of the height,
+   so an <a class="btn"> or <input class="field"> renders 2px taller than a <button> or <select> next
+   to it (docs/17 §2; held by templates/tests/design-rules.test.mjs). */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-3);
+  box-sizing: border-box; height: var(--control-h); padding: 0 var(--space-4);
+  border: 1px solid var(--border-strong); border-radius: var(--radius-element);
+  background: var(--surface); color: var(--ink);
+  font: 500 var(--text-control)/1 var(--font-sans);
+  cursor: pointer; touch-action: manipulation;
+  transition: background-color var(--dur) ease-out, border-color var(--dur) ease-out;
+}
+@media (hover: hover) { .btn:hover:not(:disabled, [aria-disabled="true"]) { background: var(--hover); } }
+/* Disabled stays focusable (docs/19 §7): aria-disabled="true", no hover or pressed paint, the ring
+   still shows; :disabled is kept for a project's own native markup. */
+.btn:active:not(:disabled, [aria-disabled="true"]) { transform: translateY(1px); }
+.btn:disabled, .btn[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }
+.btn--primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+@media (hover: hover) { .btn--primary:hover:not(:disabled, [aria-disabled="true"]) { background: var(--accent-hover); } }
+.btn--ghost { background: transparent; border-color: transparent; }
+.btn--danger { background: var(--danger-soft); border-color: transparent; color: var(--danger); }
+.btn--sm { height: var(--control-h-sm); padding: 0 var(--space-3); font-size: var(--text-meta); }
+.btn--icon { width: var(--control-h); padding: 0; }
+.btn[aria-pressed="true"], .btn[data-active="true"] { background: var(--accent-soft); color: var(--ink); }
+.btn svg { width: 16px; height: 16px; flex: none; }
+
+/* ---------- inputs ---------- */
+.field, select.field {
+  box-sizing: border-box; height: var(--control-h); padding: 0 var(--space-3);
+  border: 1px solid var(--border-strong); border-radius: var(--radius-element);
+  background: var(--surface); color: var(--ink); font: inherit;
+}
+/* Touch: a focused field under 16px makes iOS zoom the page. This rule comes after the field rule
+   (whose `font: inherit` would win otherwise) and names the element, so a component's own
+   font-size on a field does not undo it. Found by check-design-rules [input-zoom], 2026-11-14:
+   written before the field rule, it had never applied. */
+@media (pointer: coarse) { input.field, select.field, textarea.field, textarea { font-size: max(16px, 1em); } }
+.field:disabled, .field[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; } /* also readonly, no name */
+.field:focus-visible { border-color: var(--ring); } /* keeps the global 2px ring; a soft halo is not a ring (docs/17 §8) */
+input[type="number"].field { text-align: right; font-variant-numeric: tabular-nums; }
+input[type="range"], input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
+.range-value { min-width: 38px; text-align: right; font: var(--text-meta) var(--font-mono);
+  font-variant-numeric: tabular-nums; color: var(--muted); }
+
+/* ---------- floating ---------- */
+.menu { min-width: 240px; padding: var(--space-2) 0; background: var(--raised); border: 1px solid var(--border);
+  border-radius: var(--radius-container); box-shadow: var(--shadow-menu); z-index: var(--z-dropdown); }
+.menu__item { display: flex; align-items: center; gap: var(--space-3); height: 32px; padding: 0 var(--space-4); cursor: pointer; }
+/* Hover is gated, focus is not: the two never share a selector list (docs/10 §4). */
+@media (hover: hover) { .menu__item:hover:not([aria-disabled="true"]) { background: var(--hover); } }
+.menu__item:focus-visible { background: var(--hover); outline: none; }
+@media (forced-colors: active) { .menu__item:focus-visible { outline: 2px solid CanvasText; outline-offset: -2px; } }
+.menu__item[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }
+.tooltip { padding: var(--space-2) var(--space-3); border-radius: var(--radius-inner); background: var(--inverse-surface); color: var(--inverse-text);
+  font-size: var(--text-meta); pointer-events: none; z-index: var(--z-tooltip); }
+dialog { width: min(680px, calc(100vw - 32px)); max-height: 72vh; padding: 0; color: var(--ink);
+  background: var(--raised); border: 1px solid var(--border); border-radius: var(--radius-page);
+  box-shadow: var(--shadow-dialog); }
+dialog::backdrop { background: var(--backdrop); }
+
+/* An author display:flex|grid otherwise beats the hidden attribute (docs/17 §7). */
+[hidden] { display: none !important; }
+
+/* ---------- motion ---------- */
+/* .motion-alt: opt-out for elements that ship their own calm reduced-motion variant. */
+@media (prefers-reduced-motion: reduce) {
+  *:not(.motion-alt), *::before, *::after {
+    animation-duration: 0.01ms !important; animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important; scroll-behavior: auto !important;
+  }
+}

@@ -1,0 +1,50 @@
+# Each block says why its paths stay out (CommonShared docs/11-gitignore.md).
+# Runtime dirs are anchored with a leading / so they never hide a source folder.
+
+# Secrets and local config: copy the .example file and fill it in
+.env
+.env.*
+!.env.example
+*.local.json
+.secrets/
+*.private.json
+evidence-private/
+
+# Runtime output and local state
+# Tenant data: snapshots hold real site names, people and links; never commit them
+/data/
+/.runtime/
+/logs/
+*.log
+/.chrome-*/
+/*-profile/
+
+# Machine-local tooling: absolute paths, local indexes, agent state
+.repowise/
+.mcp.json
+.claude/settings.local.json
+.claude/CLAUDE.md
+CLAUDE.local.md
+tasks/lessons.md
+.impeccable/live/
+/.worktrees/
+
+# Scratch: throwaway files, never part of a commit
+/temp/
+
+# OS and editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Stack
+node_modules/
+/dist/
+coverage/
+test-results/
+playwright-report/
+*.tsbuildinfo
+/release/

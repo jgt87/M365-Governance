@@ -1,0 +1,34 @@
+{
+  "name": "m365-governance",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "prepare": "git config core.hooksPath .githooks || echo commit-msg hook: after git init, run npm run prepare",
+    "dev":"vite",
+    "build": "tsc -b && vite build && node scripts/check-gzip-budget.mjs",
+    "preview": "vite preview",
+    "typecheck": "tsc -b --noEmit",
+    "test": "vitest run && node --test tools/injection.check.mjs tools/project-rules.check.mjs tools/stack-rules.check.mjs tools/ui-rules.check.mjs",
+    "lint": "node scripts/check-code-size.mjs && node scripts/check-repeated-values.mjs",
+    "test:watch": "vitest",
+    "smoke": "node scripts/smoke.mjs",
+    "release": "node scripts/release.mjs",
+    "check:design": "npm run build && node tools/design/design-checks.mjs --root dist --config design-check.json --interaction --a11y --elements"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.2.1",
+    "axe-core": "^4.12.1",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.9.3",
+    "vite": "^8.3.6",
+    "vitest": "^5.1.0"
+  }
+}

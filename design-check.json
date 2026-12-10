@@ -1,0 +1,17 @@
+{
+  "_help": "Read by tools/design/*.mjs (npm run check:design): the built app is served on base with api answered from here (invented data only). Add a view per screen and state. Name the app's own selectors: elements per element spec (\"el-button\": \".btn\"), and per view drag, zoom and contextMenu, so those rules are tried instead of listed as not checked. check-design-rules.mjs documents every key.",
+  "base": "http://127.0.0.1:9570",
+  "api": {},
+  "primary": ".btn--primary",
+  "elements": {},
+  "views": [
+    {
+      "name": "home",
+      "path": "/",
+      "ready": "#root > *",
+      "drag": [],
+      "zoom": null,
+      "contextMenu": []
+    }
+  ]
+}

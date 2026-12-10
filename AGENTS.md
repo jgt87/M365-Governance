@@ -1,0 +1,83 @@
+# AGENTS.md — M365 Governance
+
+Agent notes for this repo. Only what can't be read from the code: commands, misleading places,
+and anything that had to be corrected twice; settled decisions live in `DECISIONS.md` and are
+cited here by id. Keep it under 200 lines; move long
+procedures into a skill and area-only rules into `.claude/rules/<area>.md`.
+
+## What this is
+M365 Governance: a local reporting tool for one Microsoft 365 tenant. It shows a tenant
+administrator which SharePoint sites exist, who can reach them, how content is shared and how
+files are labelled, with a risk level per finding. A Node server signs in as the administrator
+(delegated, D-002), reads Microsoft Graph and stores each run as a snapshot under `/data/`; a
+React dashboard on the same port shows the snapshots. It runs on the target machine only and
+never writes to the tenant. Plan and progress: `tasks/todo.md`, `docs/STATUS.md`.
+
+## Commands
+- Install: `npm install`
+- Dev: `npm run dev -- --port 5231` (never 3000/3100); server port 5230
+- Test all: `npm test` · one file: `npx vitest run src/lib/format.test.ts`
+- Typecheck: `npm run typecheck`
+- Build: `npm run build` · preview the build: `npm run preview -- --port <port>`
+- Smoke (built app): `npm run smoke`
+- Design checks (built app, headless Edge or Chrome): `npm run check:design`; views, elements, drag, zoom and context menus in `design-check.json`
+
+"Done" means the check commands above pass. Report the command and its output, not just "tests pass".
+
+## Architecture
+Planned (D-001); folders appear as `tasks/todo.md` steps land.
+- `server/` — Node server (`node --import tsx`), 127.0.0.1 only: sign-in, collectors, snapshot store, JSON API, static `dist/`.
+- `server/collectors/` — one module per report (sites, links, labels, broad access); `fetch` injected.
+- `src/` — React dashboard; `src/lib` holds pure logic (risk model, filters, CSV) with co-located tests.
+- Ports: server 5230 (serves the built UI), Vite dev 5231 with `/api` proxied to 5230.
+
+## Invariants (do not relax)
+- Read-only toward the tenant: request only `*.Read*` scopes, call only GET (and Graph POST endpoints that only read, each named in a comment) — a wrong write reaches other people's data.
+- Tenant data lives only in gitignored `/data/`; fixtures and demo data are invented, `.example` domains — snapshots hold real people and links.
+- Token cache sealed with DPAPI; never log tokens or auth codes — the cache is a credential.
+- A site the account cannot read is shown as "not readable", never as "no findings" — silence would read as safe.
+
+## Conventions & gotchas
+Each line: rule — reason (incident, YYYY-MM-DD). A later case rewords the line, never adds one.
+
+## House rules
+- Every user-relevant change gets a line in `CHANGELOG.md` under `Unreleased`, in the same change.
+- Never edit or delete user-provided source data; write derived files next to it.
+- No assistant or AI-vendor names in code, UI, docs, metadata or commits; no AI attribution trailers.
+- Local servers: pass the port explicitly; never use 3000 or 3100 (reserved on this machine).
+- Keep `docs/STATUS.md` current in the same turn the state changes.
+- Before a public push: repo-local noreply git email, grep for `C:\Users\` paths and logs.
+
+## Releasing
+1. Push, and let CI finish green for HEAD.
+2. `npm run release -- patch` (or `minor`, `major`, `X.Y.Z`): a dry run that shows the CHANGELOG section and what is not ready.
+3. `npm run release -- patch --apply`: moves `Unreleased` under the version (an empty one is refused) and the README's release links to it, bumps it, runs typecheck, lint, test, build and smoke, commits, tags, zips the package with `SHA256SUMS`, writes the notes, pushes and publishes the GitHub release, then checks the published package. The package is the built `dist/`; a site deployed by its host (Vercel builds `dist/`) still gets the tag and the release. Add `--not-verified "..."` for what was not checked live.
+
+## Keeping docs in step
+- README lists features and commands that exist in code; update both together.
+- Version lives in: `package.json`. Bump all of them together.
+
+<!-- commonshared:begin (managed by __CommonShared/sync; edit it there, not here) -->
+## Shared practices
+This project follows the generic best practices in `C:/Files/Apps/__CommonShared`. This file
+and the project's own DESIGN.md / PRODUCT.md win where they are more specific.
+- Conventions: its `docs/` (visual design 01, interaction 02, testing 04, structure and
+  release 05, code organisation 08, change management 09, gitignore 11, line endings 12,
+  agent workflow 14, lessons learned 15, UI fixes 17).
+- Rules: `.claude/rules/commonshared-*.md` are managed copies of its `rules/` (loaded by
+  file type; refreshed at session start and by its sync). Do not edit them: put this
+  project's own rules in `.claude/rules/project-<area>.md`, which win on conflict.
+- Starters: its `templates/` (tokens, gitignore, gitattributes, editorconfig, check scripts,
+  design-rule tests). Copy in; do not link.
+- UI kit: take only the parts of its shared kit (`templates/shared-kit`) this project uses:
+  `node C:/Files/Apps/__CommonShared/sync/kit.mjs list`, then `add <kit folder> <part>... --apply`.
+  `unused .` lists kit files nothing here loads; delete them only on the operator's word.
+  Kit files are changed there, not here, and reach this project by its sync. Values only this
+  project needs go between the `kit:project` markers.
+- Decisions: the operator's settled decisions and every deviation from a shared rule are
+  entries in `DECISIONS.md` (its docs/09 §8); elsewhere cite the id (`D-001`), never restate it.
+- Audit: `python -I C:/Files/Apps/__CommonShared/.claude/skills/new-project/scripts/check_project.py .`
+- A lesson learned here that would hold in any project goes in `tasks/lessons.md` (rule,
+  Why with date, check). It is pulled upstream into the shared lessons, which load at every
+  session start through the shared-lessons hook.
+<!-- commonshared:end -->

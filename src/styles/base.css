@@ -1,0 +1,6 @@
+/* App-level base styles. Every colour and size comes from tokens.css. */
+.app { padding: var(--space-6); display: grid; gap: var(--space-4); max-width: 720px; }
+.muted { color: var(--muted); }
+
+/* Author display rules must never beat the hidden attribute. */
+[hidden] { display: none !important; }
