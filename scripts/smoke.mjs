@@ -34,6 +34,13 @@ async function pageChecks() {
   if (!script || (await fetch(BASE + script)).status !== 200) fail("script bundle not served");
 }
 
+/** The findings view grouped per site, with tags on its rows. */
+async function groupChecks(id) {
+  const groups = await (await fetch(`${BASE}/api/runs/${id}/groups?view=findings&limit=10`)).json();
+  const tags = Object(groups.groups[0]).tags;
+  if (!(groups.total > 0 && Array.isArray(tags) && tags.length > 0)) fail("findings were not grouped per site");
+}
+
 async function checks() {
   await pageChecks();
   const status = await (await fetch(`${BASE}/api/status`)).json();
@@ -45,9 +52,7 @@ async function checks() {
   if (!(sites > 0)) fail("demo run has no sites");
   const page = await (await fetch(`${BASE}/api/runs/${id}/rows?view=findings&limit=10`)).json();
   if (!(page.total > 0 && page.rows.length > 0)) fail("demo run has no findings");
-  const groups = await (await fetch(`${BASE}/api/runs/${id}/groups?view=findings&limit=10`)).json();
-  const tags = Object(groups.groups[0]).tags;
-  if (!(groups.total > 0 && Array.isArray(tags) && tags.length > 0)) fail("findings were not grouped per site");
+  await groupChecks(id);
   const csv = await fetch(`${BASE}/api/runs/${id}/export?view=sharepoint%2Fsites`);
   if (!(csv.headers.get("content-type") ?? "").includes("text/csv")) fail("CSV export did not answer");
   if ((await fetch(`${BASE}/api/collect`, { method: "POST" })).status !== 403) fail("POST without the app header was not refused");
