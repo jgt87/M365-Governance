@@ -130,4 +130,24 @@ describe("RunDb", () => {
     expect(again.get(meta.id).rebuildIfStale()).toBe(false);
     again.closeAll();
   });
+
+  it("adds the scan time to the sites view, marked when it is from an earlier run", () => {
+    const store = new RunStore(tmp);
+    const meta = {
+      id: "2026-12-11T100000Z", demo: false, tenantId: "t", tenantDomain: "contoso.example", startedAt: "2026-12-11T10:00:00Z",
+      finishedAt: null, state: "running" as const, scope: "all" as const, modules: ["sharepoint" as const], selected: {}, context: {},
+    };
+    const r = store.create(meta);
+    const bundle = (i: number): SiteBundle => ({ site: t.sites[i]!, links: [], broad: [], labels: [] });
+    r.putItems("sharepoint", [bundle(0)], "2026-12-11T10:05:00Z");
+    r.putItems("sharepoint", [bundle(1)], "2026-12-01T09:00:00Z");
+    r.putItems("sharepoint", [bundle(2)], null);
+    const cells = (i: number) => r.rows(q({ item: { module: "sharepoint", id: t.sites[i]!.id } })).rows[0]!.cells;
+    expect([0, 1, 2].map((i) => [cells(i).scanned, cells(i).scannedEarlier])).toEqual([
+      ["2026-12-11T10:05:00Z", 0],
+      ["2026-12-01T09:00:00Z", 1],
+      [null, 0],
+    ]);
+    store.closeAll();
+  });
 });

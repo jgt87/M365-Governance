@@ -5,6 +5,9 @@ versions follow [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- The Sites table has a "Scanned" column: when each site was last scanned in detail. "(earlier run)" marks a site with no activity since, whose results this run kept from an earlier run. Open runs show it too.
+
 ## [0.1.0] - 2026-12-11
 
 ### Added

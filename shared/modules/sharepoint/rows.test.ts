@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { findingRows } from "../../rows";
+import { SCANNED_KEY } from "../../viewDefs";
+import { sharepoint } from ".";
 import { demoTenant } from "./demo";
 import { bundlesOf } from "./model";
 import { rowsForBundle } from "./rows";
@@ -29,9 +31,10 @@ describe("SharePoint rows", () => {
     expect(unread.every((r) => r.level !== null)).toBe(true);
   });
 
-  it("has a cell for every column of every view", () => {
+  it("has a cell for every column of every view, but the scan time the run store adds", () => {
     for (const v of Object.keys(SP_VIEWS) as SpViewKey[]) {
-      for (const r of rowsOf(v)) for (const c of SP_VIEWS[v].columns) expect(r.cells, `${v}.${c.key}`).toHaveProperty(c.key);
+      const cols = SP_VIEWS[v].columns.filter((c) => !(v === sharepoint.itemView && c.key === SCANNED_KEY));
+      for (const r of rowsOf(v)) for (const c of cols) expect(r.cells, `${v}.${c.key}`).toHaveProperty(c.key);
     }
   });
 

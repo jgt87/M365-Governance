@@ -25,6 +25,9 @@ export interface ModuleDef<B = unknown> {
   /** Column title for the item in the findings view: "Site". */
   itemLabel: string;
   views: Record<string, ViewDef>;
+  /** The view with one row per item (SharePoint: "sites"): the run store adds the scan time to its
+   *  rows (SCANNED_KEY, SCANNED_EARLIER_KEY), so its columns may show them. */
+  itemView: string;
   rules: Record<string, RiskRule>;
   rulesVersion: string;
   /** Checks a stored bundle when it is read back (code rules: persistence). */

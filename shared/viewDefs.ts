@@ -2,7 +2,7 @@
 // the dashboard (rendering). Each module defines its own views; shared/modules.ts lists them all.
 
 /** How a column's raw value is shown; the server only sorts and filters raw values. */
-export type ColumnFormat = "risk" | "module" | "text" | "number" | "bytes" | "percent" | "date" | "readability";
+export type ColumnFormat = "risk" | "module" | "text" | "number" | "bytes" | "percent" | "date" | "readability" | "scan";
 
 export interface ColumnDef {
   key: string;
@@ -35,6 +35,11 @@ export interface ViewDef {
   columns: ColumnDef[];
   group?: GroupDef;
 }
+
+/** In a module's item view: when the item was scanned in detail (ISO time, or null: not yet). */
+export const SCANNED_KEY = "scanned";
+/** In a module's item view: 1 when the scan is from an earlier run (the item had no activity since). */
+export const SCANNED_EARLIER_KEY = "scannedEarlier";
 
 /** A grouped view's sort key for the number of rows in a group. */
 export const GROUP_ROWS_KEY = "rows";

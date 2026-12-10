@@ -20,6 +20,7 @@ export const sharepoint: ModuleDef<SiteBundle> = {
   itemNoun: SP_NOUN.site,
   itemLabel: "Site",
   views: SP_VIEWS,
+  itemView: "sites" satisfies keyof typeof SP_VIEWS,
   rules: RULES,
   rulesVersion: RULES_VERSION,
   bundleSchema: siteBundleSchema,

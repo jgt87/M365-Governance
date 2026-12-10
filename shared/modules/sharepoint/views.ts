@@ -1,5 +1,5 @@
 // SharePoint module views. Keys are local; the registry addresses them as `sharepoint/<key>`.
-import { col, RISK_COLUMN, type ViewDef } from "../../viewDefs";
+import { col, RISK_COLUMN, SCANNED_KEY, type ViewDef } from "../../viewDefs";
 import { SP_NOUN } from "./words";
 
 export const SP_VIEWS = {
@@ -10,7 +10,7 @@ export const SP_VIEWS = {
     columns: [
       RISK_COLUMN, col("site", "Site", "text", true), col("owners", "Owners"), col("label", "Site label"), col("lastActivity", "Last activity", "date"),
       col("storage", "Storage", "bytes"), col("anyone", "Anyone links", "number"), col("organisation", "Organisation links", "number"),
-      col("read", "Readable", "readability"),
+      col("read", "Readable", "readability"), col(SCANNED_KEY, "Scanned", "scan"),
     ],
   },
   links: {

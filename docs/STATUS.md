@@ -16,7 +16,8 @@ Updated: 2026-12-10. Status values: `todo` / `done (code)` / `verified` / `unver
 | 7b | Read-only rule test | verified | `tests/readOnly.test.ts`; fails on a planted `fetch` POST and a `ReadWrite` scope |
 | 7d | Modules: registry, folders, run store and API per module, scopes per module (D-011) | done (code) | golden hashes over 3 seeds unchanged; collect, registry, runDb, app and read-only tests; smoke |
 | 7f | One row per site in grouped views (D-014) | done | `npm test` (groups in runDb and API tests), smoke checks the groups route |
-| 7e | Install and update from public releases (D-013) | done (code) | `npm run test:ps` 21 Pester tests; bundled server checked by smoke; installer not yet run from a published release |
+| 7e | Install and update from public releases (D-013) | released v0.1.0 | `npm run test:ps` 21 Pester tests; bundled server checked by smoke; the release script checked the published package; installer not yet run from the release on a target machine |
+| 7g | "Scanned" column in Sites, "(earlier run)" mark for kept results | done (code) | runDb test; rows of open runs rebuilt once (ROWS_VERSION) |
 | 8 | Design checks and CommonShared audit | todo | `design-check.json` needs API stubs |
 | 9 | Live run on the tenant | todo | operator: app registration, role, concealed names off |
 

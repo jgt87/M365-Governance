@@ -20,7 +20,7 @@ never writes to the tenant. Plan and progress: `tasks/todo.md`, `docs/STATUS.md`
 - Test all: `npm test` · one file: `npx vitest run src/lib/format.test.ts`
 - Typecheck: `npm run typecheck`
 - Build: `npm run build` (also writes the install package in `package/`: `server.mjs` bundle, `dist/`, start files) · preview the build: `npm run preview -- --port <port>`
-- Smoke (install package from the build): `npm run smoke`
+- Smoke (install package from the build): `npm run smoke`; it starts the server from `package/`, so run `npm run build` first
 - PowerShell tests (installer, updater; Windows PowerShell 5.1, Pester 3.4): `npm run test:ps`
 - Design checks (built app, headless Edge or Chrome): `npm run check:design`; views, elements, drag, zoom and context menus in `design-check.json`
 
@@ -30,7 +30,8 @@ never writes to the tenant. Plan and progress: `tasks/todo.md`, `docs/STATUS.md`
 D-001.
 - `server/` — Node server (`node --import tsx`), 127.0.0.1 only: sign-in, run (`collect.ts`, two layers, D-007), site scan, run store (`node:sqlite`, `store/`), JSON API, static `dist/` (allow-list rebuilt when `dist/index.html` changes).
 - Modules (D-011): a module is `shared/modules/<id>/` (model, rules, rows, views, demo), `server/modules/<id>/` (collector: scopes, checks, list, scan) and `src/modules/<id>/` (icons, item panel facts), plus one entry in each registry (`shared/registry.ts`, `server/modules/registry.ts`, `src/modules/registry.ts`), all total over `ModuleId`. Common code never names a module.
-- `shared/` — common model, findings, table rows (`rows.ts`), column types (`viewDefs.ts`), CSV; imported by server and UI. Rows are built when an item is stored; the server filters, sorts and pages them.
+- `shared/` — common model, findings, table rows (`rows.ts`), column types (`viewDefs.ts`), CSV; imported by server and UI. Rows are built when an item is stored; the server filters, sorts and pages them. A change to how rows are built (cells, the module's `itemView`) bumps `ROWS_VERSION` in `server/store/runDb.ts`, so old runs rebuild their rows when opened.
+- Grouped views (D-014): Findings, Sharing links and Broad access are grouped per item when the server reads them (`/api/runs/:id/groups`, `ViewDef.group`); the stored rows do not change, and the CSV export keeps one line per row.
 - `server/modules/sharepoint/collectors/` — one file per report (sites, links, labels, broad access); `fetch` injected; all requests go through `ReadOnlyClient` and the shared `Throttle`.
 - `src/` — React dashboard; `src/lib` holds pure logic (format, site list parser, coverage text) with co-located tests.
 - Ports: server 5230 (serves the built UI), Vite dev 5231 with `/api` proxied to 5230.
@@ -60,6 +61,8 @@ Each line: rule — reason (incident, YYYY-MM-DD). A later case rewords the line
 1. Push, and let CI finish green for HEAD.
 2. `npm run release -- patch` (or `minor`, `major`, `X.Y.Z`): a dry run that shows the CHANGELOG section and what is not ready.
 3. `npm run release -- patch --apply`: moves `Unreleased` under the version (an empty one is refused) and the README's release links to it, bumps it, runs typecheck, lint, test, build and smoke, commits, tags, zips the package with `SHA256SUMS`, writes the notes, pushes and publishes the GitHub release, then checks the published package. The package is the built `dist/`; a site deployed by its host (Vercel builds `dist/`) still gets the tag and the release. Add `--not-verified "..."` for what was not checked live.
+
+The release refuses an unclean tree, a deleted `.env.example` included. A HEAD that changes only Markdown has no CI run; the script accepts it on the CI result of the commit before it.
 
 ## Keeping docs in step
 - README lists features and commands that exist in code; update both together.

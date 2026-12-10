@@ -2,15 +2,18 @@
 // mailbox …) and everything read for it is stored as one bundle; the table rows of every view
 // are built from it when it is stored, so the dashboard pages through 120,000 items and millions
 // of rows without loading them. The rows are built again when any module's rules change
-// (RULES_VERSION), so a changed rule applies to old runs too. Only the module named in a call
+// or the way rows are built change (ROWS_VERSION), so a changed rule applies to old runs too. Only the module named in a call
 // reads its bundles; this file never looks inside one.
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import type { ItemFinding } from "../../shared/findings";
 import type { CollectError, Coverage, GroupRow, GroupsPage, GroupTag, ModuleId, RunDetail, RunState, RunSummary } from "../../shared/model";
 import { FINDINGS_VIEW, moduleDef, RULES_VERSION, VIEW_DEFS, viewId, VIEW_IDS, type ViewId } from "../../shared/registry";
 import { findingRows, levelRank, rankLevel, searchText, type Row } from "../../shared/rows";
-import { GROUP_ROWS_KEY, MODULE_KEY, RISK_KEY } from "../../shared/viewDefs";
+import { GROUP_ROWS_KEY, MODULE_KEY, RISK_KEY, SCANNED_EARLIER_KEY, SCANNED_KEY } from "../../shared/viewDefs";
 import { NO_VALUE, TAG_JOIN } from "../../shared/words";
+
+/** The rules of every module, and how rows are built here: "rows=2" adds the scan time to item rows. */
+const ROWS_VERSION = `${RULES_VERSION};rows=2`;
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -90,7 +93,7 @@ export class RunDb {
       throw new Error(`Run ${meta.id} exists already.`);
     }
     run.setMeta({ ...meta });
-    run.setValue("rulesVersion", RULES_VERSION);
+    run.setValue("rulesVersion", ROWS_VERSION);
     return run;
   }
 
@@ -152,10 +155,10 @@ export class RunDb {
         ON CONFLICT(module, id) DO UPDATE SET readability = excluded.readability, priority = excluded.priority,
         scanned_at = excluded.scanned_at, bundle = excluded.bundle`)
       .run(module, item.id, ord, item.readability, item.priority, scannedAt, JSON.stringify(bundle));
-    this.putRows(module, bundle, now);
+    this.putRows(module, bundle, scannedAt, now);
   }
 
-  private putRows(module: ModuleId, bundle: unknown, now: number): void {
+  private putRows(module: ModuleId, bundle: unknown, scannedAt: string | null, now: number): void {
     const def = moduleDef(module);
     const item = def.item(bundle);
     this.db.prepare("DELETE FROM rows WHERE module = ? AND item_id = ?").run(module, item.id);
@@ -163,7 +166,10 @@ export class RunDb {
     const put = (view: ViewId, r: Row) => insert.run(view, r.key, r.module, r.itemId, levelRank(r.level), JSON.stringify(r.cells), searchText(r));
     const { findings, rows } = def.rowsFor(bundle, now);
     for (const r of findingRows(module, findings, item.title, def.rules)) put(FINDINGS_VIEW, r);
-    for (const [key, list] of Object.entries(rows)) for (const r of list) put(viewId(module, key), r);
+    const scan = { [SCANNED_KEY]: scannedAt, [SCANNED_EARLIER_KEY]: scannedAt !== null && scannedAt < this.meta().startedAt ? 1 : 0 };
+    for (const [key, list] of Object.entries(rows)) {
+      for (const r of list) put(viewId(module, key), key === def.itemView ? { ...r, cells: { ...r.cells, ...scan } } : r);
+    }
   }
 
   addErrors(errors: CollectError[]): void {
@@ -311,12 +317,15 @@ export class RunDb {
   /** Builds every row again when the risk rules changed since the rows were stored. */
   rebuildIfStale(): boolean {
     const stored = this.db.prepare("SELECT value FROM meta WHERE key = 'rulesVersion'").get() as { value: string } | undefined;
-    if (stored && JSON.parse(stored.value) === RULES_VERSION) return false;
+    if (stored && JSON.parse(stored.value) === ROWS_VERSION) return false;
     const now = this.now();
     const ids = this.db.prepare("SELECT module, id FROM items ORDER BY ord").all() as { module: ModuleId; id: string }[];
     this.transaction(() => {
-      for (const { module, id } of ids) this.putRows(module, this.item(module, id)!.bundle, now);
-      this.setValue("rulesVersion", RULES_VERSION);
+      for (const { module, id } of ids) {
+        const s = this.item(module, id)!;
+        this.putRows(module, s.bundle, s.scannedAt, now);
+      }
+      this.setValue("rulesVersion", ROWS_VERSION);
     });
     return true;
   }
