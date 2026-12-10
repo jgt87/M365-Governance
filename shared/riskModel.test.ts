@@ -1,0 +1,90 @@
+import { createHash } from "node:crypto";
+import { describe, expect, it } from "vitest";
+import { demoSnapshot } from "./demoSnapshot";
+import { snapshotSchema, type Site, type Snapshot } from "./model";
+import { countByLevel, deriveFindings, LIMITS, REPORT_TARGET, RULES, siteLevel } from "./riskModel";
+
+const NOW = Date.parse("2026-12-01T09:00:00Z");
+
+function site(over: Partial<Site> = {}): Site {
+  return {
+    id: "s1", url: "https://x.sharepoint.example/sites/a", title: "A", template: null,
+    owners: [{ name: "A", email: null }, { name: "B", email: null }],
+    lastActivity: "2026-11-30", storageBytes: 0, fileCount: 0,
+    label: { id: "l", name: "Internal" }, groupId: null, isTeam: false,
+    readability: "full", readError: null, reportLinks: null, externalSharing: null, ...over,
+  };
+}
+
+function snap(over: Partial<Snapshot> = {}): Snapshot {
+  return { ...demoSnapshot(), sites: [site()], links: [], labels: [], broad: [], errors: [], ...over };
+}
+
+const kinds = (s: Snapshot) => deriveFindings(s, NOW).map((f) => f.kind);
+
+describe("riskModel", () => {
+  it("a clean site has no findings", () => {
+    expect(kinds(snap())).toEqual([]);
+  });
+
+  it("flags owner, label and activity gaps", () => {
+    expect(kinds(snap({ sites: [site({ owners: [], label: null, lastActivity: "2026-01-01" })] })).sort()).toEqual(["inactive", "noOwner", "noSiteLabel"]);
+    expect(kinds(snap({ sites: [site({ owners: [{ name: "A", email: null }] })] }))).toEqual(["singleOwner"]);
+  });
+
+  it("rates link scope and type", () => {
+    const base = { siteId: "s1", itemId: "i", itemPath: "/f.docx", isFolder: false, hasPassword: false, recipients: 0 };
+    const links = [
+      { ...base, id: "1", scope: "anonymous" as const, type: "edit", expires: null },
+      { ...base, id: "2", scope: "anonymous" as const, type: "view", expires: null },
+      { ...base, id: "3", scope: "organization" as const, type: "view", expires: null },
+      { ...base, id: "4", scope: "organization" as const, type: "view", expires: "2027-01-01T00:00:00Z" },
+      { ...base, id: "5", scope: "users" as const, type: "edit", expires: null },
+    ];
+    expect(kinds(snap({ links }))).toEqual(["anyoneEditLink", "anyoneLink", "orgLinkNoExpiry"]);
+  });
+
+  it("counts large groups only at or above the limit", () => {
+    const g = { siteId: "s1", principal: "largeGroup" as const, principalName: "G", role: "Read", path: "/" };
+    expect(kinds(snap({ broad: [{ ...g, memberCount: LIMITS.largeGroupMembers - 1 }] }))).toEqual([]);
+    expect(kinds(snap({ broad: [{ ...g, memberCount: LIMITS.largeGroupMembers }] }))).toEqual(["largeGroup"]);
+  });
+
+  it("flags libraries where half or more files are unlabelled", () => {
+    const lib = { siteId: "s1", driveId: "d", library: "Documents", byLabel: {}, complete: true };
+    expect(kinds(snap({ labels: [{ ...lib, files: 10, labelled: 6 }] }))).toEqual([]);
+    expect(kinds(snap({ labels: [{ ...lib, files: 10, labelled: 5 }] }))).toEqual(["unlabelledFiles"]);
+    expect(kinds(snap({ labels: [{ ...lib, files: 0, labelled: 0 }] }))).toEqual([]);
+  });
+
+  it("never treats a site it cannot read as safe (D-005)", () => {
+    const f = deriveFindings(snap({ sites: [site({ readability: "none", reportLinks: { anonymous: 3, organization: 0, guest: 0, member: 0 } })] }), NOW);
+    expect(f.map((x) => x.kind).sort()).toEqual(["anyoneLink", "notReadable"]);
+    expect(f.find((x) => x.kind === "anyoneLink")).toMatchObject({ target: REPORT_TARGET, count: 3 });
+  });
+
+  it("sorts high before medium before low and reports the worst level per site", () => {
+    const f = deriveFindings(snap({ sites: [site({ owners: [], label: null })], broad: [{ siteId: "s1", principal: "everyone", principalName: "Everyone", memberCount: null, role: "Read", path: "/" }] }), NOW);
+    expect(f.map((x) => x.level)).toEqual(["high", "medium", "low"]);
+    expect(siteLevel(f, "s1")).toBe("high");
+    expect(siteLevel(f, "other")).toBeNull();
+    expect(countByLevel(f)).toEqual({ high: 1, medium: 1, low: 1 });
+  });
+
+  it("every rule has a title and a reason", () => {
+    for (const r of Object.values(RULES)) expect(r.title.length * r.why.length).toBeGreaterThan(0);
+  });
+
+  it("the demo generator keeps its draw order (golden hashes)", () => {
+    const hash = (seed: number) => createHash("sha256").update(JSON.stringify(demoSnapshot(seed))).digest("hex").slice(0, 16);
+    expect([1, 7, 42].map(hash)).toEqual(["0606b1b9f9f4c9d8", "399df000e8f3b352", "453eabd8f0942438"]);
+  });
+
+  it("the demo snapshot is valid, fictional and stable", () => {
+    const a = demoSnapshot();
+    expect(snapshotSchema.parse(a)).toEqual(a);
+    expect(demoSnapshot()).toEqual(a);
+    expect(JSON.stringify(a)).not.toMatch(/@(?![a-z-]+\.example)/);
+    expect(deriveFindings(a, NOW).length).toBeGreaterThan(10);
+  });
+});

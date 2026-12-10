@@ -1,0 +1,1225 @@
+/*
+  UI kit components. Every value comes from tokens.css (load it first). Class names start with
+  "kit-"; see kit-examples.html for the markup of each one. Restyle through the tokens, not here.
+*/
+
+/* Base */
+:root { --kit-radius-full: 999px; }   /* one-line pills and round marks; a project's tokens may set it */
+html:has(> body.kit-page) { scrollbar-width: thin; scrollbar-color: var(--kit-scroll-thumb) transparent; }
+.kit-page {
+  margin: 0;
+  background: var(--kit-bg);
+  color: var(--kit-text);
+  font-family: var(--kit-font);
+  font-size: var(--kit-text-md);
+  line-height: var(--kit-line);
+  -webkit-font-smoothing: antialiased;
+}
+/* hidden stays hidden: the kit's blocks set display (flex, grid), which would otherwise beat the browser's own rule. */
+.kit-page [hidden] { display: none !important; }
+/* Hidden means hidden for every kit part, inside a kit-page or not (a chart or empty state a script hides). */
+[class*="kit-"][hidden] { display: none !important; }
+.kit-container { max-width: var(--kit-page-width); margin: 0 auto; padding: var(--kit-space-5) var(--kit-page-pad); box-sizing: border-box; }
+/* Page header: a full-width bar whose contents sit on the same edges as the page (kit-container). */
+.kit-header { background: var(--kit-surface); border-bottom: 1px solid var(--kit-border); }
+.kit-header > .kit-container { display: flex; align-items: center; justify-content: space-between; gap: var(--kit-space-4); padding-top: var(--kit-space-3); padding-bottom: var(--kit-space-3); }
+.kit-header__title { margin: 0; font-size: var(--kit-text-lg); font-weight: 650; }
+/* A line under the page title: <p class="kit-header__subtitle">What the page shows</p>. */
+.kit-header__subtitle, .kit-header__title + p { margin: var(--kit-space-1) 0 0; font-size: var(--kit-text-sm); opacity: 0.9; }
+.kit-header--band { background: var(--kit-gradient); border-bottom: 0; color: var(--kit-on-gradient); --kit-title: var(--kit-on-gradient); --kit-icon: var(--kit-on-gradient); }
+.kit-header--band a, .kit-header--band .kit-link { color: var(--kit-on-gradient); }
+.kit-header--band .kit-btn { border-color: var(--kit-on-gradient); }
+.kit-header--band .kit-btn--ghost { border-color: transparent; color: var(--kit-on-gradient); }
+@media (hover: hover) and (pointer: fine) { .kit-header--band .kit-btn--ghost:hover:not(:disabled):not([aria-disabled="true"]) { background: color-mix(in srgb, var(--kit-on-gradient) 16%, transparent); } }
+/* Sections of a page: the same left edge as the header, spacing from the kit's steps only. */
+.kit-section + .kit-section { margin-top: var(--kit-space-6); }
+.kit-prose { max-width: 70ch; }
+/* Titles take --kit-title (the blue in the light theme), icons --kit-icon; on any blue surface (the band,
+   a primary button, a band block) both become the white text of that surface, set there as tokens. */
+.kit-h1 { font-size: var(--kit-text-xl); font-weight: 650; line-height: 1.25; margin: 0 0 var(--kit-space-4); color: var(--kit-title); }
+.kit-h2 { font-size: var(--kit-text-lg); font-weight: 600; line-height: 1.3; margin: var(--kit-space-5) 0 var(--kit-space-3); color: var(--kit-title); }
+.kit-h3 { font-size: var(--kit-text-md); font-weight: 600; margin: var(--kit-space-4) 0 var(--kit-space-2); color: var(--kit-title); }
+.kit-muted { color: var(--kit-text-muted); }
+.kit-small { font-size: var(--kit-text-sm); }
+.kit-mono { font-family: var(--kit-font-mono); font-size: 0.92em; }
+/* Headings wrap into even lines; prose avoids a lone last word. */
+.kit-h1, .kit-h2, .kit-h3, .kit-band__title, .kit-panel__title { text-wrap: balance; }
+.kit-prose p { text-wrap: pretty; }
+/* Underlines sit 0.2em below the text, so they clear descenders at every size; sup and sub keep the
+   line height of the line they are in. */
+.kit-link { color: var(--kit-accent); text-decoration: underline; text-underline-offset: 0.2em; }
+.kit-page sup, .kit-page sub { position: relative; line-height: 0; vertical-align: baseline; }
+.kit-page sup { top: -0.4em; }
+.kit-page sub { top: 0.25em; }
+@media (hover: hover) and (pointer: fine) { .kit-link:hover { color: var(--kit-accent-hover); } }
+
+/* The gradient (light blue to blue, bottom left to top right): for a header band or a
+   decorative area, never for text. Text on it is white and large or bold (the light-blue end is
+   too light for small text). */
+.kit-gradient, .kit-band { --kit-title: var(--kit-on-gradient); --kit-icon: var(--kit-on-gradient); }
+.kit-gradient { background: var(--kit-gradient); color: var(--kit-on-gradient); }
+.kit-band { background: var(--kit-gradient); color: var(--kit-on-gradient); border-radius: var(--kit-radius-lg); padding: var(--kit-space-5) var(--kit-space-5); }
+.kit-band__title { font-size: var(--kit-text-xl); font-weight: 650; margin: 0; }
+.kit-swatch { display: inline-block; width: 1.5rem; height: 1.5rem; border-radius: var(--kit-radius); border: 1px solid var(--kit-border); vertical-align: middle; }
+
+/* Scrollbars: thin, on a see-through track, so a scrollbar in a panel takes the panel's colour
+   and one on the page the page's. Standard properties, plus the older Edge/Chrome ones. */
+.kit-page, .kit-page * { scrollbar-width: thin; scrollbar-color: var(--kit-scroll-thumb) transparent; }
+.kit-page ::-webkit-scrollbar, .kit-page::-webkit-scrollbar { width: 8px; height: 8px; }
+.kit-page ::-webkit-scrollbar-track, .kit-page::-webkit-scrollbar-track { background: transparent; }
+.kit-page ::-webkit-scrollbar-thumb, .kit-page::-webkit-scrollbar-thumb { background-color: var(--kit-scroll-thumb); border: 2px solid transparent; border-radius: var(--kit-radius-full); background-clip: content-box; }
+@media (hover: hover) and (pointer: fine) { .kit-page ::-webkit-scrollbar-thumb:hover, .kit-page::-webkit-scrollbar-thumb:hover { background-color: var(--kit-scroll-thumb-hover); } }
+.kit-page ::-webkit-scrollbar-corner { background: transparent; }
+
+/* Layout */
+.kit-stack { display: flex; flex-direction: column; }
+/* The space between a stack's parts is a margin, not gap: page CSS that sets the stack's display (to show a section, say) keeps it. */
+.kit-stack > :not([hidden], script, template, style, dialog) ~ :not([hidden], script, template, style, dialog) { margin-block-start: var(--kit-space-3); }
+.kit-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--kit-space-2); }
+.kit-row--between { justify-content: space-between; }
+.kit-grid { display: grid; gap: var(--kit-space-4); grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+/* A dashboard grid: panels at least 340px wide; kit-grid__wide spans the whole row. */
+.kit-grid--charts { grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); }
+.kit-grid__wide { grid-column: 1 / -1; }
+.kit-grid > * { min-width: 0; }
+/* Content stays inside its box: a long word, number or link breaks instead of running past the edge
+   of its cell, panel or card, grid cells may shrink below their content, and pictures are never
+   wider than what holds them (their height follows). */
+.kit-figures > *, .kit-bento > * { min-width: 0; }
+.kit-panel, .kit-figure, .kit-notice, .kit-board__card, .kit-bento__item, .kit-list__body, .kit-dialog, .kit-drawer, .kit-table td, .kit-table th { overflow-wrap: break-word; }
+.kit-page :where(img, video) { max-width: 100%; height: auto; }
+/* Blocks one after the other, outside a kit-stack, grid, row or toolbar (which space their parts
+   themselves): the kit's gap between them, so a panel never touches the next one. */
+*:not(.kit-stack):not(.kit-grid):not(.kit-row):not(.kit-toolbar):not(.kit-figures):not(.kit-bento) > :where(.kit-panel, .kit-grid, .kit-table-wrap, .kit-notice, .kit-figures, .kit-chart, .kit-bento) + :where(.kit-panel, .kit-grid, .kit-table-wrap, .kit-notice, .kit-figures, .kit-bento) { margin-top: var(--kit-space-4); }
+.kit-split { display: grid; gap: var(--kit-space-5); grid-template-columns: minmax(0, 1fr) 320px; }
+@media (max-width: 860px) { .kit-split { grid-template-columns: 1fr; } }
+.kit-divider { border: 0; border-top: 1px solid var(--kit-border); margin: var(--kit-space-4) 0; }
+
+/* Surfaces: one level only (no panels inside panels). */
+.kit-panel {
+  background: var(--kit-surface);
+  border: 1px solid var(--kit-border);
+  border-radius: var(--kit-radius-lg);
+  padding: var(--kit-space-4);
+}
+.kit-panel__head { display: flex; align-items: center; justify-content: space-between; gap: var(--kit-space-2); margin-bottom: var(--kit-space-3); }
+/* A panel title stops at two lines; the rest of a long title goes in the panel's own text. */
+.kit-panel__title { font-size: var(--kit-text-md); font-weight: 600; line-height: 1.3; margin: 0; color: var(--kit-title); display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+/* A filter bar that stays at the top while the page scrolls. */
+.kit-panel--sticky { position: sticky; top: 0; z-index: var(--kit-z-sticky, 5); box-shadow: var(--kit-shadow); }
+
+/* Buttons */
+/* box-sizing: the border inside the height, so an <a class="kit-btn"> is as tall as a <button> (38 next
+   to 36px before; CommonShared docs/17 §2, measured with check-control-rows 2026-11-16). */
+.kit-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--kit-space-2);
+  box-sizing: border-box; min-height: 2.25rem; padding: 0 var(--kit-space-4);
+  border: 1px solid var(--kit-border-strong); border-radius: var(--kit-radius);
+  background: var(--kit-surface); color: var(--kit-text);
+  font: inherit; font-size: var(--kit-text-sm); font-weight: 550; cursor: pointer;
+  transition: background var(--kit-speed) ease-out, border-color var(--kit-speed) ease-out, transform var(--kit-speed) ease-out;
+}
+@media (hover: hover) and (pointer: fine) { .kit-btn:hover:not(:disabled):not([aria-disabled="true"]) { background: var(--kit-surface-2); } }
+/* A tap on a button acts at once: no wait for a double tap (panning and pinching stay). */
+:where(.kit-btn, .kit-segmented button, .kit-tab, .kit-menu__item, .kit-iconbar__item, .kit-calendar__day, .kit-tags__remove, .kit-tip) { touch-action: manipulation; }
+.kit-btn:focus-visible { outline: none; box-shadow: var(--kit-focus); }
+/* The ring is for keyboard navigation: kit.js records the last input on <html data-modality>, and while it is
+   "pointer" no ring shows, whatever :focus-visible says (a click then Shift turns it on). Text fields keep theirs. */
+:root[data-modality="pointer"] :focus-visible:not(:read-write) { outline: none; box-shadow: none; /* design: the ring returns with the next navigation key */ }
+.kit-btn:active:not(:disabled):not([aria-disabled="true"]) { background: var(--kit-accent-soft); transform: translateY(1px); }
+/* A toggle button that is on (aria-pressed="true"): the soft accent fill, like a picked segment. */
+.kit-btn[aria-pressed="true"] { background: var(--kit-accent-soft); color: var(--kit-text); }
+/* Disabled stays focusable: aria-disabled="true" (kit.js ignores the press, the focus ring still shows).
+   :disabled stays for native markup. A disabled button paints no hover: its look is the resting one. */
+.kit-btn:disabled, .kit-btn[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
+.kit-btn--primary { background: var(--kit-accent); border-color: var(--kit-accent); color: var(--kit-on-accent); --kit-icon: var(--kit-on-accent); }
+@media (hover: hover) and (pointer: fine) { .kit-btn--primary:hover:not(:disabled):not([aria-disabled="true"]) { background: var(--kit-accent-hover); border-color: var(--kit-accent-hover); } }
+.kit-btn--ghost { background: transparent; border-color: transparent; }
+@media (hover: hover) and (pointer: fine) { .kit-btn--ghost:hover:not(:disabled):not([aria-disabled="true"]) { background: var(--kit-surface-2); } }
+.kit-btn--danger { color: var(--kit-error); border-color: var(--kit-error); background: transparent; }
+@media (hover: hover) and (pointer: fine) { .kit-btn--danger:hover:not(:disabled):not([aria-disabled="true"]) { background: var(--kit-error-soft); } }
+.kit-btn--sm { min-height: 1.875rem; padding: 0 var(--kit-space-3); font-size: var(--kit-text-xs); }
+
+/* Forms */
+.kit-field { display: flex; flex-direction: column; gap: var(--kit-space-1); }
+.kit-label { font-size: var(--kit-text-sm); font-weight: 550; }
+.kit-help { font-size: var(--kit-text-xs); color: var(--kit-text-muted); }
+.kit-error-text { font-size: var(--kit-text-xs); color: var(--kit-error); }
+/* box-sizing: an <input> counts its border on top of the height otherwise (38px next to a 36px select). */
+.kit-input, .kit-select, .kit-textarea {
+  font: inherit; font-size: var(--kit-text-sm); color: var(--kit-text);
+  background: var(--kit-surface); border: 1px solid var(--kit-border-strong); border-radius: var(--kit-radius);
+  box-sizing: border-box; min-height: 2.25rem; padding: 0 var(--kit-space-3);
+}
+.kit-textarea { min-height: 5rem; padding: var(--kit-space-2) var(--kit-space-3); resize: vertical; }
+.kit-input:focus, .kit-select:focus, .kit-textarea:focus { outline: none; border-color: var(--kit-accent); box-shadow: var(--kit-focus); }
+/* A list box or field that holds an active filter (add is-active while it filters). */
+.kit-select.is-active, .kit-input.is-active { border-color: var(--kit-accent); background-color: var(--kit-accent-soft); }
+.kit-input[aria-invalid="true"], .kit-select[aria-invalid="true"], .kit-textarea[aria-invalid="true"] { border-color: var(--kit-error); }
+.kit-input:disabled, .kit-select:disabled, .kit-textarea:disabled,
+.kit-input[aria-disabled="true"], .kit-select[aria-disabled="true"], .kit-textarea[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; background: var(--kit-surface-2); }
+.kit-input[readonly], .kit-textarea[readonly] { background: var(--kit-surface-2); }
+/* Placeholder text readable (the browser's own grey is too light); a placeholder is never the only label. */
+.kit-input::placeholder, .kit-textarea::placeholder, .kit-tags__input::placeholder, .kit-composer textarea::placeholder { color: var(--kit-text-muted); opacity: 1; }
+/* A field beside its label, in a toolbar: <div class="kit-field kit-field--inline"><label class="kit-label" for="ID">Months</label><select class="kit-select" id="ID">...</select></div>. */
+.kit-field--inline { flex-direction: row; align-items: center; gap: var(--kit-space-2); }
+/* A field never pushes the page wider than the screen: a select sized by a long option shrinks (the option text is cut). */
+.kit-input, .kit-select, .kit-textarea { max-width: 100%; }
+.kit-field--inline { min-width: 0; max-width: 100%; }
+.kit-field--inline > .kit-select, .kit-field--inline > .kit-input { flex: 0 1 auto; min-width: 0; }
+/* A toolbar of fields with their labels above: the fields line up at the bottom. On a phone every field in
+   a toolbar takes the whole width, one under the other. */
+.kit-toolbar:has(> .kit-field:not(.kit-field--inline)) { align-items: flex-end; }
+@media (max-width: 640px) {
+  .kit-toolbar > .kit-field { flex: 1 1 100%; }
+  .kit-toolbar > .kit-field > .kit-select, .kit-toolbar > .kit-field > .kit-input { flex: 1 1 auto; width: 100%; }
+}
+.kit-check { display: inline-flex; align-items: center; gap: var(--kit-space-2); font-size: var(--kit-text-sm); }
+.kit-check input { accent-color: var(--kit-accent); width: 1rem; height: 1rem; }
+.kit-form { display: grid; gap: var(--kit-space-4); grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+
+/* Toolbar: actions and filters above a list or table. */
+.kit-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--kit-space-2); padding: var(--kit-space-2) 0; }
+.kit-toolbar__spacer { flex: 1; }
+
+/* Tabs and segmented choice */
+.kit-tabs { display: flex; gap: var(--kit-space-1); border-bottom: 1px solid var(--kit-border); overflow-x: auto; scrollbar-width: none; }
+.kit-tabs::-webkit-scrollbar { display: none; }
+.kit-tab {
+  background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; flex: 0 0 auto; white-space: nowrap;
+  padding: var(--kit-space-2) var(--kit-space-3); font: inherit; font-size: var(--kit-text-sm);
+  color: var(--kit-text-muted); cursor: pointer;
+}
+@media (hover: hover) and (pointer: fine) { .kit-tab:hover { color: var(--kit-text); } }
+.kit-tab:focus-visible, .kit-segmented button:focus-visible, .kit-nav__item:focus-visible { outline: none; box-shadow: inset var(--kit-focus); }
+.kit-tab[aria-selected="true"] { color: var(--kit-text); border-bottom-color: var(--kit-accent); font-weight: 600; }
+.kit-segmented { display: inline-flex; flex-wrap: wrap; max-width: 100%; align-self: flex-start; border: 1px solid var(--kit-border-strong); border-radius: var(--kit-radius); padding: 2px; gap: 2px; }
+.kit-segmented button {
+  border: 0; background: none; border-radius: calc(var(--kit-radius) - 2px);
+  padding: var(--kit-space-1) var(--kit-space-3); font: inherit; font-size: var(--kit-text-sm); color: var(--kit-text-muted); cursor: pointer;
+}
+.kit-segmented button[aria-pressed="true"] { background: var(--kit-accent-soft); color: var(--kit-text); font-weight: 600; }
+
+/* Side navigation */
+.kit-nav { display: flex; flex-direction: column; gap: 2px; }
+.kit-nav__item {
+  display: block; padding: var(--kit-space-2) var(--kit-space-3); border-radius: var(--kit-radius);
+  color: var(--kit-text-muted); text-decoration: none; font-size: var(--kit-text-sm);
+}
+@media (hover: hover) and (pointer: fine) { .kit-nav__item:hover { background: var(--kit-surface-2); color: var(--kit-text); } }
+.kit-nav__item[aria-current="page"] { background: var(--kit-accent-soft); color: var(--kit-text); font-weight: 600; }
+
+/* Table */
+.kit-table-wrap { overflow-x: auto; border: 1px solid var(--kit-border); border-radius: var(--kit-radius-lg); background: var(--kit-surface); }
+/* A long table that scrolls in its own box with the header row kept in view (--kit-table-height). */
+.kit-table-wrap--scroll { max-height: var(--kit-table-height, 70vh); overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+.kit-table-wrap--scroll .kit-table thead th { position: sticky; top: 0; z-index: 1; }
+.kit-table { width: 100%; border-collapse: collapse; font-size: var(--kit-text-sm); }
+/* Header row: one fill, titles left (numeric columns right, like their cells), the sort arrow always
+   after the title. Alignment comes from kit-num on the th and its cells, never from a style. */
+.kit-table th {
+  text-align: left; vertical-align: middle; font-weight: 600; color: var(--kit-text-muted); font-size: var(--kit-text-sm);
+  background: var(--kit-surface-2);
+}
+.kit-table th, .kit-table td { padding: var(--kit-space-2) var(--kit-space-3); border-bottom: 1px solid var(--kit-border); }
+.kit-table tr:last-child td { border-bottom: 0; }
+@media (hover: hover) and (pointer: fine) { .kit-table tbody tr:hover { background: var(--kit-surface-2); } }
+.kit-table td.kit-num, .kit-table th.kit-num { text-align: right; font-variant-numeric: tabular-nums; }
+/* Sortable headers (kit.js, data-kit-sort): the whole header cell is the sort button (no button
+   frame), with a quiet up/down mark that turns into one arrow in the accent once the column is
+   sorted; the sorted column's title is in the text colour with an accent line under it. */
+.kit-table th:has(> .kit-table__sort) { padding: 0; }
+.kit-table__sort {
+  display: flex; align-items: center; gap: var(--kit-space-2); width: 100%; min-height: 2.5rem; box-sizing: border-box;
+  padding: var(--kit-space-2) var(--kit-space-3); margin: 0; border: 0; border-radius: 0; background: none;
+  font: inherit; color: inherit; text-align: inherit; cursor: pointer; justify-content: flex-start;
+  transition: background var(--kit-speed) ease-out, color var(--kit-speed) ease-out;
+}
+.kit-table__sort::after {
+  content: ""; flex: 0 0 auto; width: 8px; height: 12px; background: currentColor; opacity: 0.35;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 14'%3E%3Cpath d='M5 1 9 5.5H1zM5 13 1 8.5h8z'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 14'%3E%3Cpath d='M5 1 9 5.5H1zM5 13 1 8.5h8z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+@media (hover: hover) and (pointer: fine) { .kit-table__sort:hover { color: var(--kit-text); background: color-mix(in srgb, var(--kit-border) 45%, transparent); } }
+@media (hover: hover) and (pointer: fine) { .kit-table__sort:hover::after { opacity: 0.7; } }
+.kit-table__sort:focus-visible { outline: none; box-shadow: inset var(--kit-focus); }
+.kit-table th[aria-sort="ascending"], .kit-table th[aria-sort="descending"] { color: var(--kit-text); box-shadow: inset 0 -2px 0 var(--kit-accent); }
+.kit-table th[aria-sort="ascending"] .kit-table__sort::after { opacity: 1; background: var(--kit-accent); -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 14'%3E%3Cpath d='M5 3 9.5 9.5H.5z'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 14'%3E%3Cpath d='M5 3 9.5 9.5H.5z'/%3E%3C/svg%3E"); }
+.kit-table th[aria-sort="descending"] .kit-table__sort::after { opacity: 1; background: var(--kit-accent); -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 14'%3E%3Cpath d='M5 11 .5 4.5h9z'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 14'%3E%3Cpath d='M5 11 .5 4.5h9z'/%3E%3C/svg%3E"); }
+.kit-table th.kit-num .kit-table__sort { justify-content: flex-end; }
+/* Pages under a table (kit.js, data-kit-pages="N"). */
+.kit-pager { display: flex; align-items: center; justify-content: flex-end; gap: var(--kit-space-2); padding-top: var(--kit-space-2); }
+.kit-pager__info { font-size: var(--kit-text-sm); color: var(--kit-text-muted); font-variant-numeric: tabular-nums; }
+
+/* Badges: short status words. */
+.kit-badge {
+  display: inline-flex; align-items: center; padding: 0 var(--kit-space-2); min-height: 1.375rem;
+  border-radius: var(--kit-radius-full); font-size: var(--kit-text-xs); font-weight: 600;
+  background: var(--kit-surface-2); color: var(--kit-text-muted);
+}
+.kit-badge--accent { background: var(--kit-accent-soft); color: var(--kit-accent); }
+.kit-badge--ok { background: var(--kit-ok-soft); color: var(--kit-ok); }
+.kit-badge--warn { background: var(--kit-warn-soft); color: var(--kit-warn); }
+.kit-badge--error { background: var(--kit-error-soft); color: var(--kit-error); }
+/* Filter chips: one per active filter, a click removes it (kit-chips hides itself when empty). */
+.kit-chips { display: flex; flex-wrap: wrap; gap: var(--kit-space-2); }
+.kit-chips:empty { display: none; }
+.kit-chip {
+  display: inline-flex; align-items: center; gap: var(--kit-space-1); min-height: 1.5rem; padding: 0 var(--kit-space-2);
+  border: 1px solid var(--kit-accent); border-radius: var(--kit-radius-full); background: var(--kit-accent-soft); color: var(--kit-text);
+  font: inherit; font-size: var(--kit-text-xs); font-weight: 600; cursor: pointer;
+}
+@media (hover: hover) and (pointer: fine) { .kit-chip:hover { background: var(--kit-surface-2); } }
+.kit-chip:focus-visible { outline: none; box-shadow: var(--kit-focus); }
+
+/* Notices: a tinted block with a full border (no side stripes). */
+.kit-notice {
+  display: flex; gap: var(--kit-space-3); align-items: flex-start;
+  padding: var(--kit-space-3) var(--kit-space-4); border-radius: var(--kit-radius);
+  border: 1px solid var(--kit-border); background: var(--kit-surface-2); font-size: var(--kit-text-sm);
+}
+.kit-notice--ok { background: var(--kit-ok-soft); border-color: var(--kit-ok); }
+.kit-notice--warn { background: var(--kit-warn-soft); border-color: var(--kit-warn); }
+.kit-notice--error { background: var(--kit-error-soft); border-color: var(--kit-error); }
+.kit-notice__title { font-weight: 600; margin: 0 0 var(--kit-space-1); }
+/* An error that offers a way out (Retry): the buttons at the right end of the notice (role="alert"). */
+.kit-notice__actions { display: flex; gap: var(--kit-space-2); margin-left: auto; flex-shrink: 0; }
+
+/* Key figures: compact label + value rows, not big hero numbers. */
+.kit-figures { display: grid; gap: var(--kit-space-3) var(--kit-space-5); grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+.kit-figure__label { font-size: var(--kit-text-xs); color: var(--kit-text-muted); }
+.kit-figure__value { font-size: var(--kit-text-lg); font-weight: 600; font-variant-numeric: tabular-nums; }
+.kit-figure__note { font-size: var(--kit-text-xs); color: var(--kit-text-muted); }
+/* A key figure's share as a bar under it: kit-progress kit-figure__bar (with --ok, --warn, --error). */
+.kit-figure__bar { margin-top: var(--kit-space-2); }
+
+/* Empty state: what is missing and the one next step. */
+.kit-empty { text-align: center; padding: var(--kit-space-6) var(--kit-space-4); color: var(--kit-text-muted); }
+.kit-empty__title { color: var(--kit-text); font-weight: 600; margin: 0 0 var(--kit-space-2); }
+
+/* Dialog (the <dialog> element). */
+.kit-dialog {
+  border: 1px solid var(--kit-border); border-radius: var(--kit-radius-lg); padding: var(--kit-space-5);
+  background: var(--kit-surface); color: var(--kit-text); box-shadow: var(--kit-shadow); max-width: min(520px, 92vw); overscroll-behavior: contain;
+}
+.kit-dialog::backdrop { background: var(--kit-backdrop); }
+.kit-dialog__actions { display: flex; justify-content: flex-end; gap: var(--kit-space-2); margin-top: var(--kit-space-5); }
+/* Command palette (Ctrl+K): <dialog class="kit-dialog kit-palette" data-kit-palette aria-label="Commands"> with
+   a kit-input-icon field, a kit-search__list of kit-search__item rows and a kit-empty (kit.js). It keeps the
+   dialog's width and stays at the top while the list gets shorter; the list scrolls inside it. */
+.kit-palette { width: min(520px, 92vw); box-sizing: border-box; margin-top: var(--kit-space-7); }
+.kit-palette .kit-search__list { max-height: 240px; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; box-shadow: none; }
+
+/* Icons (kit-icons.js, Lucide): <span data-kit-icon="NAME" aria-hidden="true"></span>, in the text colour. */
+[data-kit-icon] { display: inline-flex; align-items: center; justify-content: center; line-height: 0; vertical-align: -0.2em; color: var(--kit-icon); }
+/* Inside a button, link, menu, navigation, badge, notice or toolbar the icon follows that text. */
+.kit-btn [data-kit-icon], a [data-kit-icon], .kit-menu__item [data-kit-icon], .kit-nav__item [data-kit-icon], .kit-badge [data-kit-icon], .kit-notice [data-kit-icon], .kit-iconbar [data-kit-icon], .kit-chip [data-kit-icon], .kit-tab [data-kit-icon], .kit-empty [data-kit-icon] { color: inherit; }
+.kit-icon { width: 1.25em; height: 1.25em; flex-shrink: 0; }
+.kit-btn .kit-icon { width: 1rem; height: 1rem; }
+.kit-btn--icon { padding: 0; width: 2.25rem; }
+.kit-btn--icon.kit-btn--sm { width: 1.875rem; }
+
+/* Small pieces */
+.kit-kbd {
+  font-family: var(--kit-font-mono); font-size: var(--kit-text-xs); padding: 1px var(--kit-space-2);
+  border: 1px solid var(--kit-border-strong); border-bottom-width: 2px; border-radius: var(--kit-radius-sm); background: var(--kit-surface);
+}
+.kit-spinner {
+  width: 1rem; height: 1rem; border-radius: 50%; display: inline-block;
+  border: 2px solid var(--kit-border-strong); border-top-color: var(--kit-accent);
+  animation: kit-spin 0.8s linear infinite;
+}
+@keyframes kit-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .kit-spinner { animation-duration: 2.4s; } }
+
+/* Side panel (drawer): a <dialog class="kit-drawer"> at the right edge, for the details of a row or an
+   edit in place. Opened by a button with data-kit-open="ID" (kit.js), closed by data-kit-close,
+   Escape or a click beside it. */
+.kit-drawer {
+  position: fixed; inset: 0 0 0 auto; box-sizing: border-box; margin: 0; height: 100%; max-height: 100%; width: min(440px, 92%); max-width: 92%;
+  border: 0; border-left: 1px solid var(--kit-border); border-radius: 0; padding: 0;
+  background: var(--kit-surface); color: var(--kit-text); box-shadow: var(--kit-shadow);
+}
+.kit-drawer[open] { display: flex; flex-direction: column; animation: kit-slide-in var(--kit-speed) ease-out; }
+.kit-drawer::backdrop { background: var(--kit-backdrop); }
+.kit-drawer__head { display: flex; align-items: center; justify-content: space-between; gap: var(--kit-space-3); padding: var(--kit-space-4) var(--kit-space-5); border-bottom: 1px solid var(--kit-border); }
+.kit-drawer__title { margin: 0; font-size: var(--kit-text-md); font-weight: 600; color: var(--kit-title); }
+.kit-drawer__body { flex: 1; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding: var(--kit-space-5); }
+.kit-drawer__actions { display: flex; justify-content: flex-end; gap: var(--kit-space-2); padding: var(--kit-space-4) var(--kit-space-5); border-top: 1px solid var(--kit-border); }
+@keyframes kit-slide-in { from { transform: translateX(24px); opacity: 0; } }
+/* Reduced motion: no slide, only a short fade in. */
+@keyframes kit-fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .kit-drawer[open] { animation-name: kit-fade; } }
+
+/* Toasts: KitUI.toast("Saved", { tone: "ok" }) shows a short confirmation at the bottom right. */
+.kit-toasts { position: fixed; right: var(--kit-space-5); bottom: calc(var(--kit-space-5) + env(safe-area-inset-bottom, 0px)); z-index: var(--kit-z-toast, 50); display: flex; flex-direction: column; gap: var(--kit-space-2); pointer-events: none; }
+.kit-toast {
+  pointer-events: auto; display: flex; align-items: center; gap: var(--kit-space-2); min-width: 220px; max-width: min(380px, 90vw);
+  padding: var(--kit-space-3) var(--kit-space-4); border-radius: var(--kit-radius); border: 1px solid var(--kit-border);
+  border-left: 4px solid var(--kit-accent); background: var(--kit-surface); color: var(--kit-text); box-shadow: var(--kit-shadow);
+  font-size: var(--kit-text-sm); animation: kit-toast-in var(--kit-speed) ease-out;
+}
+.kit-toast--ok { border-left-color: var(--kit-ok); }
+.kit-toast--warn { border-left-color: var(--kit-warn); }
+.kit-toast--error { border-left-color: var(--kit-error); }
+.kit-toast.is-leaving { opacity: 0; transition: opacity var(--kit-speed) ease-out; }
+/* Its Dismiss button (kit-btn kit-btn--ghost kit-btn--icon kit-btn--sm), at the right end; the negative
+   margins keep the toast as high as one line of its text. */
+.kit-toast__close { flex-shrink: 0; margin: calc(-1 * var(--kit-space-2)) calc(-1 * var(--kit-space-2)) calc(-1 * var(--kit-space-2)) auto; }
+/* One action (Undo, Retry, Open) before the Dismiss button; error toasts sit in the alert region at the
+   top of the stack (kit.js makes it). */
+.kit-toast__action { flex-shrink: 0; margin: calc(-1 * var(--kit-space-2)) 0 calc(-1 * var(--kit-space-2)) auto; }
+.kit-toast__action + .kit-toast__close { margin-left: 0; }
+.kit-toasts__alerts { display: flex; flex-direction: column; gap: var(--kit-space-2); }
+/* Empty, it stays displayed (a hidden live region may not be read when it fills) and cancels the stack's gap. */
+.kit-toasts__alerts:empty { margin-bottom: calc(-1 * var(--kit-space-2)); }
+@keyframes kit-toast-in { from { transform: translateY(8px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .kit-toast { animation-name: kit-fade; } }
+
+/* Info tip: <button class="kit-tip" type="button" aria-label="How it is counted" data-kit-tip="TEXT">
+   next to a figure or column name; kit.js shows the text on hover and focus (role="tooltip"). */
+.kit-tip {
+  display: inline-flex; align-items: center; justify-content: center; width: 1.5rem; height: 1.5rem; margin: 0 0 0 var(--kit-space-1); padding: 0;
+  border: 0; border-radius: var(--kit-radius-full); background: transparent; color: var(--kit-text-muted); cursor: help; vertical-align: middle; position: relative;
+}
+.kit-tip::before { content: "?"; display: inline-flex; align-items: center; justify-content: center; width: 1rem; height: 1rem; border: 1px solid currentColor; border-radius: var(--kit-radius-full); font-size: var(--kit-text-2xs); font-weight: 600; line-height: 1; }
+@media (hover: hover) and (pointer: fine) { .kit-tip:hover { color: var(--kit-text); } }
+.kit-tip:focus-visible { color: var(--kit-text); outline: none; box-shadow: var(--kit-focus); }
+.kit-tip:focus-visible { box-shadow: var(--kit-focus); }
+.kit-tip__bubble {
+  position: absolute; z-index: var(--kit-z-tip, 40); left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%); width: max-content; max-width: 280px;
+  padding: var(--kit-space-2) var(--kit-space-3); border-radius: var(--kit-radius); border: 1px solid var(--kit-border);
+  background: var(--kit-surface); color: var(--kit-text); box-shadow: var(--kit-shadow);
+  font-size: var(--kit-text-xs); font-weight: 400; line-height: 1.45; text-align: left; white-space: normal; pointer-events: none;
+}
+.kit-tip__bubble.is-left { left: 0; transform: none; }
+.kit-tip__bubble.is-right { left: auto; right: 0; transform: none; }
+.kit-tip__bubble.is-below { top: calc(100% + 6px); bottom: auto; }
+/* Tooltip: data-kit-tooltip="TEXT" on any element (an icon button, a cut-off text) instead of title. kit.js
+   shows one bubble with the info tip's look, placed by script above the element (below when there is no
+   room), after the pointer rests on it and at once on keyboard focus; never on touch. */
+.kit-tooltip {
+  position: fixed; z-index: var(--kit-z-tip, 40); top: 0; left: 0; width: max-content; max-width: 280px;
+  padding: var(--kit-space-2) var(--kit-space-3); border-radius: var(--kit-radius); border: 1px solid var(--kit-border);
+  background: var(--kit-surface); color: var(--kit-text); box-shadow: var(--kit-shadow);
+  font-size: var(--kit-text-xs); font-weight: 400; line-height: 1.45; text-align: left; white-space: normal; pointer-events: none;
+}
+
+/* Skeleton: grey placeholders in the shape of what is loading (aria-busy="true" on the box). */
+.kit-skeleton { display: block; border-radius: var(--kit-radius); background: var(--kit-surface-2); animation: kit-pulse 1.4s ease-in-out infinite; }
+.kit-skeleton--text { height: 0.8em; margin: 0.35em 0; }
+.kit-skeleton--figure { height: 2.2rem; width: 60%; }
+.kit-skeleton--chart { height: 220px; }
+.kit-skeleton--row { height: 2rem; margin: var(--kit-space-1) 0; }
+@media (prefers-reduced-motion: reduce) { .kit-skeleton { animation: none; } }
+
+/* Trend next to a key figure: kit-trend with --up, --down or --flat for the direction and --good or
+   --bad for what it means (up is not always good). The arrow is drawn; the text says the change. */
+.kit-trend { display: inline-flex; align-items: center; gap: 0.25em; font-size: var(--kit-text-xs); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--kit-text-muted); }
+.kit-trend::before { font-size: 0.8em; }
+/* In a table the trend has its cell's size: all plain text in a table's body cells has one size
+   (docs/19 §5; a 12px change column in a 14px table, finance tracker, 2 Dec 2026). */
+.kit-table .kit-trend { font-size: inherit; }
+.kit-trend--up::before { content: "\25B2"; }
+.kit-trend--down::before { content: "\25BC"; }
+.kit-trend--flat::before { content: "\2013"; }
+.kit-trend--good { color: var(--kit-ok); }
+.kit-trend--bad { color: var(--kit-error); }
+.kit-figure__spark { height: 32px; margin-top: var(--kit-space-1); }
+
+/* Filters: a list box for several values (kit-multi: data-kit-multi on a <select multiple>) and a
+   period filter (kit-range, data-kit-range); kit.js draws them. */
+.kit-multi { position: relative; display: inline-block; }
+.kit-multi__button { display: inline-flex; align-items: center; justify-content: space-between; gap: var(--kit-space-2); min-width: 180px; }
+.kit-multi__button::after { content: ""; width: 0.45em; height: 0.45em; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg) translateY(-2px); opacity: 0.7; }
+.kit-multi__panel {
+  position: absolute; z-index: var(--kit-z-dropdown, 30); top: calc(100% + 4px); left: 0; min-width: 100%; width: max-content; max-width: min(320px, calc(100vw - 2 * var(--kit-page-pad)));
+  padding: var(--kit-space-2); border: 1px solid var(--kit-border); border-radius: var(--kit-radius); background: var(--kit-surface); box-shadow: var(--kit-shadow);
+}
+.kit-multi__list { list-style: none; margin: var(--kit-space-2) 0 0; padding: 0; max-height: 240px; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+.kit-multi__list label { display: flex; align-items: center; gap: var(--kit-space-2); padding: var(--kit-space-1); border-radius: var(--kit-radius); font-size: var(--kit-text-sm); cursor: pointer; }
+@media (hover: hover) and (pointer: fine) { .kit-multi__list label:hover { background: var(--kit-surface-2); } }
+.kit-multi__actions { display: flex; justify-content: space-between; gap: var(--kit-space-2); margin-top: var(--kit-space-2); }
+.kit-multi.is-active .kit-multi__button, .kit-range.is-active .kit-range__custom .kit-input { border-color: var(--kit-accent); }
+.kit-range { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--kit-space-2); }
+.kit-range__custom { display: inline-flex; align-items: center; gap: var(--kit-space-1); }
+.kit-range__custom .kit-input { width: auto; }
+
+/* Table extras: a search box that filters a table (data-kit-filter="TABLE-ID" on an input), a totals
+   row (<tfoot class="kit-table__total">, never sorted), the first column kept in view while the
+   table scrolls sideways (kit-table--sticky-first). */
+.kit-table-search { max-width: 280px; }
+.kit-table__total td, .kit-table__total th { font-weight: 600; border-top: 2px solid var(--kit-border-strong); background: var(--kit-surface-2); }
+.kit-table--sticky-first th:first-child, .kit-table--sticky-first td:first-child { position: sticky; left: 0; z-index: 1; background: var(--kit-surface); box-shadow: 1px 0 0 var(--kit-border); }
+.kit-table--sticky-first thead th:first-child { z-index: 2; background: var(--kit-surface-2); }
+
+/* When the data is from: <span class="kit-stamp" data-kit-stamp="ISO DATE"> (kit.js writes "Data as
+   of DATE, TIME (2 hours ago)"); data-kit-stamp-of="GLOBAL" takes the time the app gives a data block. */
+.kit-stamp { font-size: var(--kit-text-xs); color: var(--kit-text-muted); font-variant-numeric: tabular-nums; }
+
+/* Printing: a button with data-kit-print prints the page; kit-no-print parts stay off paper,
+   kit-print-only parts show only there. kit.js prints in the light theme. */
+.kit-print-only { display: none; }
+@media print {
+  .kit-no-print, .kit-toolbar, .kit-pager, .kit-drawer, .kit-toasts, .kit-tip, .kit-multi__panel, [data-kit-print], [data-kit-theme], .kit-table-search, .kit-btn, .kit-tabs, .kit-segmented, .kit-iconbar, .kit-chips { display: none !important; }
+  .kit-board { overflow: visible; grid-auto-flow: row; }
+  .kit-print-only { display: block; }
+  .kit-page { background: #fff; }
+  .kit-panel, .kit-figures, .kit-chart, .kit-table-wrap, .kit-grid > * { break-inside: avoid; }
+  .kit-panel--sticky { position: static; }
+  .kit-table-wrap, .kit-table-wrap--scroll { max-height: none; overflow: visible; }
+  .kit-chart, .kit-progress, .kit-barlist__fill, .kit-barlist__track, .kit-badge, .kit-chip, .kit-notice, .kit-table th, .kit-header--band { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+
+/* Collapsible sections: <details class="kit-accordion"><summary>TITLE</summary><div class="kit-accordion__body">...</div></details>;
+   the same name="GROUP" on several keeps one open at a time. */
+.kit-accordion { border: 1px solid var(--kit-border); border-radius: var(--kit-radius); background: var(--kit-surface); }
+.kit-accordion + .kit-accordion { margin-top: var(--kit-space-2); }
+.kit-accordion > summary { display: flex; align-items: center; justify-content: space-between; gap: var(--kit-space-3); padding: var(--kit-space-3) var(--kit-space-4); cursor: pointer; font-weight: 600; list-style: none; border-radius: var(--kit-radius); }
+.kit-accordion > summary::-webkit-details-marker { display: none; }
+.kit-accordion > summary::after { content: ""; width: 0.5em; height: 0.5em; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); transition: transform var(--kit-speed) ease-out; opacity: 0.7; flex: 0 0 auto; }
+.kit-accordion[open] > summary::after { transform: rotate(225deg); }
+@media (hover: hover) and (pointer: fine) { .kit-accordion > summary:hover { background: var(--kit-surface-2); } }
+.kit-accordion > summary:focus-visible { outline: none; box-shadow: var(--kit-focus); }
+.kit-accordion__body { padding: 0 var(--kit-space-4) var(--kit-space-4); }
+
+/* Breadcrumbs: <nav class="kit-breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="..">Home</a></li><li aria-current="page">Now</li></ol></nav> */
+.kit-breadcrumbs ol { display: flex; flex-wrap: wrap; align-items: center; gap: var(--kit-space-1); list-style: none; margin: 0; padding: 0; font-size: var(--kit-text-sm); color: var(--kit-text-muted); }
+.kit-breadcrumbs li + li::before { content: "/"; content: "/" / ""; margin-right: var(--kit-space-1); opacity: 0.6; }
+.kit-breadcrumbs a { color: inherit; text-decoration: none; }
+@media (hover: hover) and (pointer: fine) { .kit-breadcrumbs a:hover { color: var(--kit-text); text-decoration: underline; } }
+.kit-breadcrumbs [aria-current="page"] { color: var(--kit-text); font-weight: 600; }
+
+/* Stepper: <ol class="kit-stepper"><li class="kit-stepper__step is-done">..</li><li class="kit-stepper__step" aria-current="step">..</li><li class="kit-stepper__step">..</li></ol> */
+.kit-stepper { display: flex; gap: var(--kit-space-2); list-style: none; margin: 0; padding: 0; counter-reset: kit-step; }
+.kit-stepper__step { flex: 1; display: flex; align-items: center; gap: var(--kit-space-2); padding-top: var(--kit-space-2); border-top: 3px solid var(--kit-border); color: var(--kit-text-muted); font-size: var(--kit-text-sm); counter-increment: kit-step; }
+.kit-stepper__step::before { content: counter(kit-step); display: inline-flex; align-items: center; justify-content: center; width: 1.5rem; height: 1.5rem; border-radius: var(--kit-radius-full); border: 1px solid var(--kit-border-strong); font-size: var(--kit-text-xs); font-weight: 600; flex: 0 0 auto; }
+.kit-stepper__step.is-done { border-top-color: var(--kit-accent); color: var(--kit-text); }
+.kit-stepper__step.is-done::before { content: "\2713"; background: var(--kit-accent); border-color: var(--kit-accent); color: var(--kit-on-accent); }
+.kit-stepper__step[aria-current="step"] { border-top-color: var(--kit-accent); color: var(--kit-text); font-weight: 600; }
+.kit-stepper__step[aria-current="step"]::before { border-color: var(--kit-accent); color: var(--kit-accent); }
+
+/* Key and value list (details in a side panel): <dl class="kit-dl"><dt>Owner</dt><dd>Ann</dd>...</dl> */
+.kit-dl { display: grid; grid-template-columns: minmax(110px, 35%) 1fr; gap: var(--kit-space-2) var(--kit-space-4); margin: 0; font-size: var(--kit-text-sm); }
+.kit-dl dt { color: var(--kit-text-muted); }
+.kit-dl dd { margin: 0; color: var(--kit-text); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+/* Timeline or activity feed: <ol class="kit-timeline"><li class="kit-timeline__item kit-timeline__item--ok"><span class="kit-timeline__time">09:30</span><div>WHAT HAPPENED</div></li></ol> */
+.kit-timeline { list-style: none; margin: 0; padding: 0 0 0 var(--kit-space-5); position: relative; }
+.kit-timeline::before { content: ""; position: absolute; left: 6px; top: 6px; bottom: 6px; width: 2px; background: var(--kit-border); }
+.kit-timeline__item { position: relative; padding: 0 0 var(--kit-space-4); font-size: var(--kit-text-sm); }
+.kit-timeline__item::before { content: ""; position: absolute; left: calc(-1 * var(--kit-space-5) + 1px); top: 4px; width: 12px; height: 12px; border-radius: var(--kit-radius-full); background: var(--kit-surface); border: 2px solid var(--kit-text-muted); box-sizing: border-box; }
+.kit-timeline__item--ok::before { border-color: var(--kit-ok); background: var(--kit-ok); }
+.kit-timeline__item--warn::before { border-color: var(--kit-warn); background: var(--kit-warn); }
+.kit-timeline__item--error::before { border-color: var(--kit-error); background: var(--kit-error); }
+.kit-timeline__item--accent::before { border-color: var(--kit-accent); background: var(--kit-accent); }
+.kit-timeline__time { display: block; font-size: var(--kit-text-xs); color: var(--kit-text-muted); font-variant-numeric: tabular-nums; }
+
+/* Slider: <input class="kit-slider" type="range" aria-label="..">; two values: <div class="kit-slider-range"
+   data-kit-slider-range data-min="0" data-max="100" data-from="20" data-to="80" data-unit="min" aria-label=".."></div>
+   (kit.js: the thumbs stop at each other, the unit is shown and read out). */
+.kit-slider { width: 100%; height: 1.5rem; margin: 0; background: transparent; accent-color: var(--kit-accent); -webkit-appearance: none; appearance: none; }
+.kit-slider::-webkit-slider-runnable-track { height: 6px; border-radius: var(--kit-radius-full); background: var(--kit-surface-2); }
+.kit-slider::-moz-range-track { height: 6px; border-radius: var(--kit-radius-full); background: var(--kit-surface-2); }
+.kit-slider::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; margin-top: calc((6px - 18px) / 2); border-radius: var(--kit-radius-full); background: var(--kit-accent); border: 2px solid var(--kit-surface); box-shadow: 0 0 0 1px var(--kit-accent); }
+.kit-slider::-moz-range-thumb { width: 14px; height: 14px; border-radius: var(--kit-radius-full); background: var(--kit-accent); border: 2px solid var(--kit-surface); }
+.kit-slider:focus-visible { outline: none; /* design: the ring is drawn on the thumb (the next two rules) */ }
+.kit-slider:focus-visible::-webkit-slider-thumb { box-shadow: var(--kit-focus); }
+.kit-slider:focus-visible::-moz-range-thumb { box-shadow: var(--kit-focus); }
+.kit-slider-range { position: relative; height: 1.5rem; }
+.kit-slider-range__fill { position: absolute; top: calc(50% - 3px); height: 6px; border-radius: var(--kit-radius-full); background: var(--kit-accent); pointer-events: none; }
+.kit-slider-range .kit-slider { position: absolute; inset: 0; pointer-events: none; }
+.kit-slider-range .kit-slider::-webkit-slider-runnable-track { background: transparent; }
+.kit-slider-range .kit-slider::-moz-range-track { background: transparent; }
+.kit-slider-range .kit-slider::-webkit-slider-thumb { pointer-events: auto; position: relative; z-index: 1; }
+.kit-slider-range .kit-slider::-moz-range-thumb { pointer-events: auto; }
+.kit-slider-range::before { content: ""; position: absolute; left: 0; right: 0; top: calc(50% - 3px); height: 6px; border-radius: var(--kit-radius-full); background: var(--kit-surface-2); }
+.kit-slider__value { font-size: var(--kit-text-xs); color: var(--kit-text-muted); font-variant-numeric: tabular-nums; }
+
+/* Tag input: <div class="kit-tags" data-kit-tags data-name="FIELD" aria-label="Tags"></div> (kit.js: Enter or a comma adds
+   a tag, Backspace removes the last; a hidden input named FIELD holds them comma-separated; kit:tags). */
+.kit-tags { display: flex; flex-wrap: wrap; align-items: center; gap: var(--kit-space-1); min-height: 2.5rem; padding: var(--kit-space-1) var(--kit-space-2); border: 1px solid var(--kit-border-strong); border-radius: var(--kit-radius); background: var(--kit-surface); }
+.kit-tags:focus-within { box-shadow: var(--kit-focus); border-color: var(--kit-accent); }
+.kit-tags__tag { display: inline-flex; align-items: center; gap: 2px; padding: 2px var(--kit-space-1) 2px var(--kit-space-2); border-radius: var(--kit-radius); background: var(--kit-accent-soft); color: var(--kit-text); font-size: var(--kit-text-sm); }
+.kit-tags__remove { display: inline-flex; align-items: center; justify-content: center; width: 1.5rem; height: 1.5rem; padding: 0; border: 0; border-radius: var(--kit-radius); background: transparent; color: var(--kit-text-muted); cursor: pointer; font-size: 1rem; line-height: 1; }
+@media (hover: hover) and (pointer: fine) { .kit-tags__remove:hover { color: var(--kit-text); background: var(--kit-surface-2); } }
+.kit-tags__input { flex: 1; min-width: 8rem; border: 0; outline: none; background: transparent; color: var(--kit-text); font: inherit; padding: var(--kit-space-1); }
+
+/* Board (kanban): <div class="kit-board"><div class="kit-board__column"><h3 class="kit-board__title">To do</h3>
+   <ul class="kit-board__list" data-kit-board="todo"><li class="kit-board__card" data-id="7">..</li></ul></div>..</div>
+   (kit.js: drag a card, or focus it and press Alt with an arrow key; kit:move). */
+.kit-board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(220px, 1fr); gap: var(--kit-space-3); overflow-x: auto; align-items: start; }
+.kit-board__column { display: flex; flex-direction: column; gap: var(--kit-space-2); padding: var(--kit-space-3); border-radius: var(--kit-radius-lg); background: var(--kit-surface-2); }
+.kit-board__title { display: flex; align-items: center; justify-content: space-between; margin: 0; font-size: var(--kit-text-sm); font-weight: 600; }
+.kit-board__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--kit-space-2); min-height: 3rem; border-radius: var(--kit-radius); }
+.kit-board__list.is-over { outline: 2px dashed var(--kit-accent); outline-offset: 2px; }
+.kit-board__card { padding: var(--kit-space-3); border: 1px solid var(--kit-border); border-radius: var(--kit-radius); background: var(--kit-surface); font-size: var(--kit-text-sm); cursor: grab; }
+.kit-board__card:focus-visible { outline: none; box-shadow: var(--kit-focus); }
+.kit-board__card.is-dragging { opacity: 0.5; }
+
+/* Calendar month: <div class="kit-calendar" data-kit-calendar data-month="2026-10" aria-label="Bookings"></div>, events with
+   KitUI.calendar(element, { month, events: [{ date: "2026-10-09", title, tone }] }); weeks start on the day Settings give
+   (data-week-start="0" to "6" on the element wins; with neither, the day the browser's language starts on). The days are
+   one tab stop: arrow keys, Home, End, PageUp and PageDown (with Shift a year) move; Today goes back to this month. */
+.kit-calendar { font-size: var(--kit-text-sm); }
+.kit-calendar__head { display: flex; align-items: center; justify-content: space-between; gap: var(--kit-space-2); margin-bottom: var(--kit-space-2); }
+.kit-calendar__nav { display: inline-flex; align-items: center; gap: var(--kit-space-1); }
+.kit-calendar__title { margin: 0; font-size: var(--kit-text-md); font-weight: 600; color: var(--kit-title); }
+.kit-calendar__grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 1px solid var(--kit-border); border-left: 1px solid var(--kit-border); }
+.kit-calendar__dow { padding: var(--kit-space-1) var(--kit-space-2); font-size: var(--kit-text-xs); color: var(--kit-text-muted); border-right: 1px solid var(--kit-border); border-bottom: 1px solid var(--kit-border); background: var(--kit-surface-2); }
+.kit-calendar__day { min-height: 5.5rem; padding: var(--kit-space-1); border-right: 1px solid var(--kit-border); border-bottom: 1px solid var(--kit-border); background: var(--kit-surface); text-align: left; font: inherit; color: var(--kit-text); cursor: pointer; display: flex; flex-direction: column; gap: 2px; align-items: stretch; }
+.kit-calendar__day.is-other { color: var(--kit-text-muted); background: var(--kit-bg); }
+.kit-calendar__day:focus-visible { outline: none; box-shadow: inset var(--kit-focus); }
+.kit-calendar__num { font-size: var(--kit-text-xs); font-variant-numeric: tabular-nums; }
+.kit-calendar__day.is-today .kit-calendar__num { display: inline-flex; align-items: center; justify-content: center; width: 1.5rem; height: 1.5rem; border-radius: var(--kit-radius-full); background: var(--kit-accent); color: var(--kit-on-accent); font-weight: 600; }
+.kit-calendar__event { display: block; padding: 1px var(--kit-space-1); border-radius: var(--kit-radius-sm); background: var(--kit-accent-soft); font-size: var(--kit-text-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kit-calendar__event--ok { background: var(--kit-ok-soft); }
+.kit-calendar__event--warn { background: var(--kit-warn-soft); }
+.kit-calendar__event--error { background: var(--kit-error-soft); }
+@media (max-width: 640px) { .kit-calendar__day { min-height: 3.5rem; } .kit-calendar__event { font-size: var(--kit-text-2xs); } }
+
+/* App shell: the band header across the top, a side navigation and the content; on a narrow screen the
+   navigation folds away behind a menu button in the header (kit.js, data-kit-shell-menu).
+   <div class="kit-shell"><header class="kit-header kit-header--band"><div class="kit-container">...
+   <button class="kit-btn kit-btn--ghost kit-btn--icon kit-shell__menu" type="button" data-kit-shell-menu aria-controls="ID" aria-expanded="false" aria-label="Menu">
+   <span data-kit-icon="menu" aria-hidden="true"></span></button></div></header>
+   <nav class="kit-shell__nav kit-nav" id="ID" aria-label="Sections">...</nav><main class="kit-shell__main kit-container">...</main></div> */
+.kit-shell { display: grid; grid-template-columns: 240px minmax(0, 1fr); grid-template-rows: auto 1fr; }
+.kit-page > .kit-shell { min-height: 100dvh; }
+.kit-shell > .kit-header { grid-column: 1 / -1; }
+.kit-shell__nav { padding: var(--kit-space-4); border-right: 1px solid var(--kit-border); background: var(--kit-surface); align-self: start; position: sticky; top: 0; }
+.kit-shell__main { min-width: 0; }
+.kit-shell__menu { display: none; }
+@media (max-width: 860px) {
+  .kit-shell { grid-template-columns: minmax(0, 1fr); }
+  .kit-shell__menu { display: inline-flex; }
+  .kit-shell__nav { display: none; position: static; border-right: 0; border-bottom: 1px solid var(--kit-border); }
+  .kit-shell__nav.is-open { display: flex; }
+}
+@media print { .kit-shell { display: block; } .kit-shell__nav, .kit-shell__menu { display: none !important; } }
+
+/* Busy: a button while its action runs (aria-busy="true": a spinner in place of its text, no clicks)
+   and a form while it saves (<fieldset disabled> around the fields). */
+.kit-btn[aria-busy="true"] { position: relative; color: transparent !important; pointer-events: none; }
+.kit-btn[aria-busy="true"] > * { visibility: hidden; }
+.kit-btn[aria-busy="true"]::after {
+  content: ""; position: absolute; width: 1rem; height: 1rem; border-radius: 50%;
+  border: 2px solid var(--kit-border-strong); border-top-color: var(--kit-accent); animation: kit-spin 0.8s linear infinite;
+}
+.kit-btn--primary[aria-busy="true"]::after { border-color: color-mix(in srgb, var(--kit-on-accent) 40%, transparent); border-top-color: var(--kit-on-accent); }
+@media (prefers-reduced-motion: reduce) { .kit-btn[aria-busy="true"]::after { animation-duration: 2.4s; } }
+fieldset:disabled .kit-btn, fieldset:disabled .kit-input, fieldset:disabled .kit-select, fieldset:disabled .kit-textarea, fieldset:disabled .kit-check { opacity: 0.6; }
+
+/* Row selection (data-kit-select on a kit-table, kit.js): a checkbox column the kit adds, picked rows
+   tinted (aria-selected), and a bar for the actions on them: <div class="kit-bulk" data-kit-bulk="TABLE-ID" hidden>
+   <span class="kit-bulk__count"></span><button class="kit-btn kit-btn--sm" type="button">Export</button>...</div>;
+   it shows while rows are picked (kit:selection with detail.ids from the rows' data-id). */
+.kit-table__select { width: 2rem; padding-right: 0 !important; }
+.kit-table__select input { accent-color: var(--kit-accent); width: 1rem; height: 1rem; margin: 0; vertical-align: middle; cursor: pointer; }
+.kit-table tr[aria-selected="true"] td { background: var(--kit-accent-soft); }
+.kit-bulk {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--kit-space-2); padding: var(--kit-space-2) var(--kit-space-3);
+  border: 1px solid var(--kit-accent); border-radius: var(--kit-radius); background: var(--kit-accent-soft); font-size: var(--kit-text-sm);
+}
+.kit-bulk__count { font-weight: 600; margin-right: var(--kit-space-2); font-variant-numeric: tabular-nums; }
+
+/* Scatter chart points (data-kit-chart="scatter"). */
+.kit-chart__point { stroke: var(--kit-surface); stroke-width: 1; transition: opacity var(--kit-speed) ease-out; }
+.kit-chart__point.is-faded, .kit-chart__point.is-off { opacity: 0.25; }
+
+
+/* Basics (kit revision 11): every control and content element a page may hold, in the kit's look, so a
+   page never falls back to the browser's own. Radios and check boxes in groups, a fieldset, a required
+   mark, file, colour, date and number fields, a field with a unit or a button on it, a field with an
+   icon in it, a form's action row, native progress and meter, text selection, lists, trees, popovers,
+   code, highlighted text, captions, status dots, truncated text, screen-reader-only text, a skip
+   link and a page footer. kit.js adds the behaviour of trees and popovers and KitUI.confirm / alert. */
+
+/* Check boxes and radios: <label class="kit-check"><input type="checkbox|radio" name="N"> TEXT</label>,
+   several in <div class="kit-choices"> (one under the other; kit-choices--row beside each other),
+   grouped with their question in <fieldset class="kit-fieldset"><legend class="kit-legend">. */
+.kit-check input:focus-visible { outline: none; box-shadow: var(--kit-focus); border-radius: var(--kit-radius-sm); }
+.kit-check input[type="radio"]:focus-visible { border-radius: var(--kit-radius-full); }
+.kit-check input:disabled, .kit-check:has(input:disabled),
+.kit-check[aria-disabled="true"], .kit-check:has(input[aria-disabled="true"]) { opacity: 0.5; cursor: not-allowed; }
+.kit-choices { display: flex; flex-direction: column; gap: var(--kit-space-2); }
+.kit-choices--row { flex-direction: row; flex-wrap: wrap; gap: var(--kit-space-2) var(--kit-space-4); }
+.kit-fieldset { border: 1px solid var(--kit-border); border-radius: var(--kit-radius); padding: var(--kit-space-3) var(--kit-space-4) var(--kit-space-4); margin: 0; min-width: 0; }
+.kit-fieldset--plain { border: 0; padding: 0; }
+.kit-legend { font-size: var(--kit-text-sm); font-weight: 550; padding: 0 var(--kit-space-1); }
+.kit-fieldset--plain .kit-legend { padding: 0 0 var(--kit-space-2); }
+/* A required field: <label class="kit-label kit-label--required">. The mark is drawn, not typed. */
+.kit-label--required::after { content: " *"; color: var(--kit-error); }
+
+/* Field types: a file field shows its button as a small kit button, a colour field is a swatch,
+   dates and numbers use tabular figures; the browser draws its pickers in the page's theme (color-scheme). */
+.kit-input[type="file"] { padding: 0 var(--kit-space-2) 0 0; line-height: 2.125rem; color: var(--kit-text-muted); cursor: pointer; }
+.kit-input::file-selector-button { font: inherit; font-size: var(--kit-text-xs); min-height: 1.75rem; margin: 3px var(--kit-space-2) 3px 3px; padding: 0 var(--kit-space-3); border: 1px solid var(--kit-border-strong); border-radius: var(--kit-radius-sm); background: var(--kit-surface-2); color: var(--kit-text); cursor: pointer; }
+@media (hover: hover) and (pointer: fine) { .kit-input::file-selector-button:hover { background: var(--kit-border); } }
+.kit-input[type="color"] { width: 2.75rem; padding: 3px; cursor: pointer; }
+.kit-input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+.kit-input[type="color"]::-webkit-color-swatch { border: 0; border-radius: var(--kit-radius-sm); }
+.kit-input[type="color"]::-moz-color-swatch { border: 0; border-radius: var(--kit-radius-sm); }
+.kit-input[type="date"], .kit-input[type="time"], .kit-input[type="datetime-local"], .kit-input[type="month"], .kit-input[type="week"], .kit-input[type="number"] { font-variant-numeric: tabular-nums; }
+.kit-input[type="search"]::-webkit-search-cancel-button { cursor: pointer; }
+.kit-select[multiple] { min-height: 7rem; padding: var(--kit-space-1); }
+.kit-select[multiple] option { padding: var(--kit-space-1) var(--kit-space-2); border-radius: var(--kit-radius-sm); }
+.kit-select optgroup { font-weight: 600; font-style: normal; }
+/* A field with a unit, a prefix or a button on it: <div class="kit-input-group"><span class="kit-input-group__addon">EUR</span>
+   <input class="kit-input" ...><button class="kit-btn" type="button">Apply</button></div> (one edge shared). */
+.kit-input-group { display: flex; align-items: stretch; }
+.kit-input-group > .kit-input, .kit-input-group > .kit-select { flex: 1 1 auto; min-width: 0; }
+.kit-input-group > :not(:first-child) { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: -1px; }
+.kit-input-group > :not(:last-child) { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.kit-input-group > :focus, .kit-input-group > :focus-visible { position: relative; z-index: 1; }
+.kit-input-group__addon { display: inline-flex; align-items: center; padding: 0 var(--kit-space-3); border: 1px solid var(--kit-border-strong); border-radius: var(--kit-radius); background: var(--kit-surface-2); color: var(--kit-text-muted); font-size: var(--kit-text-sm); white-space: nowrap; }
+/* A field with an icon in it: <div class="kit-input-icon"><span data-kit-icon="search" aria-hidden="true"></span><input class="kit-input" type="search" ...></div>. */
+.kit-input-icon { position: relative; display: flex; align-items: center; }
+.kit-input-icon > [data-kit-icon], .kit-input-icon > .kit-icon { position: absolute; left: var(--kit-space-3); color: var(--kit-text-muted); pointer-events: none; }
+.kit-input-icon > .kit-input { padding-left: 2.25rem; width: 100%; box-sizing: border-box; }
+/* The buttons of a form, in one row at its end: <div class="kit-form__actions"> (--sticky stays in view on a long form). */
+.kit-form__actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: var(--kit-space-2); padding-top: var(--kit-space-2); }
+.kit-form__actions--sticky { position: sticky; bottom: 0; background: var(--kit-bg); padding: var(--kit-space-3) 0; border-top: 1px solid var(--kit-border); }
+/* The browser's own progress and meter, and selected text, in the kit's colours. */
+.kit-page progress, .kit-page meter { accent-color: var(--kit-accent); width: 100%; height: 0.5rem; }
+.kit-page ::selection { background: var(--kit-accent); color: var(--kit-on-accent); }
+
+/* List: rows with a title, a line under it and actions, <ul class="kit-list"><li class="kit-list__item">
+   <span data-kit-icon="..."></span><div class="kit-list__body"><div class="kit-list__title">...</div><div class="kit-list__meta">...</div></div>
+   <div class="kit-list__actions">...</div></li></ul>; a row that is a link or button is <a class="kit-list__item"> / <button class="kit-list__item">. */
+.kit-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--kit-border); border-radius: var(--kit-radius); background: var(--kit-surface); }
+.kit-list__item { display: flex; align-items: center; gap: var(--kit-space-3); min-height: 2.75rem; padding: var(--kit-space-2) var(--kit-space-3); border-top: 1px solid var(--kit-border); box-sizing: border-box; }
+.kit-list__item:first-child, .kit-list > li:first-child > .kit-list__item { border-top: 0; }
+.kit-list > li > .kit-list__item { width: 100%; }
+.kit-list__body { flex: 1 1 auto; min-width: 0; }
+.kit-list__title { font-weight: 550; }
+.kit-list__meta { font-size: var(--kit-text-xs); color: var(--kit-text-muted); }
+.kit-list__actions { display: flex; align-items: center; gap: var(--kit-space-1); flex: 0 0 auto; }
+a.kit-list__item, button.kit-list__item { width: 100%; font: inherit; color: inherit; text-align: left; text-decoration: none; background: none; border-left: 0; border-right: 0; border-bottom: 0; cursor: pointer; }
+@media (hover: hover) and (pointer: fine) { a.kit-list__item:hover, button.kit-list__item:hover { background: var(--kit-surface-2); } }
+a.kit-list__item:focus-visible, button.kit-list__item:focus-visible { outline: none; box-shadow: inset var(--kit-focus); }
+.kit-list__item[aria-current], .kit-list__item.is-active { background: var(--kit-accent-soft); }
+.kit-list--plain { border: 0; background: none; }
+.kit-list--plain .kit-list__item { padding-left: 0; padding-right: 0; }
+
+/* Tree: <ul class="kit-tree" role="tree" data-kit-tree aria-label="Folders"><li role="treeitem" aria-expanded="true" data-value="ID">
+   <div class="kit-tree__row">TEXT</div><ul role="group">...</ul></li></ul>. kit.js adds the toggle, the arrow keys and kit:select
+   (detail.value) when a row is chosen; a leaf is an li without a group. */
+.kit-tree, .kit-tree ul { list-style: none; margin: 0; padding: 0; }
+.kit-tree ul { padding-left: var(--kit-space-5); }
+.kit-tree li[aria-expanded="false"] > ul { display: none; }
+.kit-tree__row { display: flex; align-items: center; gap: var(--kit-space-1); min-height: 2rem; padding: 0 var(--kit-space-2); border-radius: var(--kit-radius); cursor: default; }
+@media (hover: hover) and (pointer: fine) { .kit-tree__row:hover { background: var(--kit-surface-2); } }
+.kit-tree__row:focus-visible { outline: none; box-shadow: inset var(--kit-focus); }
+.kit-tree li[aria-selected="true"] > .kit-tree__row { background: var(--kit-accent-soft); font-weight: 550; }
+.kit-tree__toggle { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 1.25rem; height: 1.25rem; padding: 0; border: 0; border-radius: var(--kit-radius-sm); background: none; color: var(--kit-text-muted); cursor: pointer; }
+.kit-tree__toggle::before { content: ""; width: 0.4rem; height: 0.4rem; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateX(-1px) rotate(-45deg); transition: transform var(--kit-speed) ease-out; }
+.kit-tree li[aria-expanded="true"] > .kit-tree__row > .kit-tree__toggle::before { transform: translateY(-1px) rotate(45deg); }
+@media (hover: hover) and (pointer: fine) { .kit-tree__toggle:hover { background: var(--kit-border); color: var(--kit-text); } }
+.kit-tree__spacer { flex: 0 0 auto; width: 1.25rem; }
+/* A row's name in <span class="kit-tree__label" title="FULL NAME">: one line, a long one ends in an ellipsis. */
+.kit-tree__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kit-tree__row [data-kit-icon] { color: var(--kit-icon); }
+@media (prefers-reduced-motion: reduce) { .kit-tree__toggle::before { transition: none; } }
+
+/* Popover: a small panel of content (a filter, a setting, a legend) that opens from a button and closes with
+   Escape or a click beside it: <div class="kit-popover-wrap"><button class="kit-btn" type="button" data-kit-popover="ID"
+   aria-expanded="false" aria-controls="ID">Columns</button><div class="kit-popover" id="ID" hidden>...</div></div> (kit.js).
+   For actions use a kit-menu, for a long form a kit-drawer or kit-dialog. */
+.kit-popover-wrap { position: relative; display: inline-block; }
+.kit-popover { position: absolute; top: 100%; left: 0; z-index: var(--kit-z-dropdown, 30); min-width: 14rem; max-width: min(24rem, 90vw); margin-top: var(--kit-space-1); padding: var(--kit-space-3) var(--kit-space-4); background: var(--kit-surface); color: var(--kit-text); border: 1px solid var(--kit-border); border-radius: var(--kit-radius-lg); box-shadow: var(--kit-shadow); box-sizing: border-box; }
+.kit-popover--right { left: auto; right: 0; }
+.kit-popover__head { font-weight: 600; margin: 0 0 var(--kit-space-2); font-size: var(--kit-text-sm); }
+.kit-popover__actions { display: flex; justify-content: flex-end; gap: var(--kit-space-2); margin-top: var(--kit-space-3); }
+
+/* Content basics. Code: <pre class="kit-code">; a highlighted hit in text: <mark class="kit-mark">; a picture:
+   <img class="kit-media"> with <figcaption class="kit-caption">; a table's title: <caption>; a status dot before a word:
+   <span class="kit-dot kit-dot--ok"></span>; text cut with an ellipsis: kit-truncate (give the box a width);
+   text only for screen readers: kit-sr-only; a skip link as the first thing in the body: <a class="kit-skip" href="#main">;
+   the page's end: <footer class="kit-footer">. */
+.kit-code { display: block; margin: 0; padding: var(--kit-space-3) var(--kit-space-4); background: var(--kit-surface-2); border: 1px solid var(--kit-border); border-radius: var(--kit-radius); font-family: var(--kit-font-mono); font-size: var(--kit-text-sm); line-height: 1.5; overflow: auto; white-space: pre; color: var(--kit-text); }
+.kit-page mark, .kit-mark { background: var(--kit-warn-soft); color: inherit; border-radius: var(--kit-radius-sm); padding: 0 2px; }
+.kit-media { display: block; max-width: 100%; height: auto; border-radius: var(--kit-radius); }
+.kit-caption { font-size: var(--kit-text-xs); color: var(--kit-text-muted); margin-top: var(--kit-space-1); }
+.kit-table caption { caption-side: top; text-align: left; padding: 0 0 var(--kit-space-2); font-weight: 600; }
+.kit-prose blockquote, .kit-quote { margin: var(--kit-space-3) 0; padding: var(--kit-space-2) var(--kit-space-4); border-left: 3px solid var(--kit-border-strong); color: var(--kit-text-muted); }
+.kit-dot { display: inline-block; width: 0.5rem; height: 0.5rem; border-radius: var(--kit-radius-full); background: var(--kit-text-muted); vertical-align: middle; margin-right: var(--kit-space-1); }
+.kit-dot--ok { background: var(--kit-ok); }
+.kit-dot--warn { background: var(--kit-warn); }
+.kit-dot--error { background: var(--kit-error); }
+.kit-dot--accent { background: var(--kit-accent); }
+.kit-truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.kit-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
+.kit-skip { position: absolute; left: var(--kit-space-3); top: -100px; z-index: var(--kit-z-skip, 100); padding: var(--kit-space-2) var(--kit-space-3); background: var(--kit-surface); color: var(--kit-text); border: 1px solid var(--kit-border-strong); border-radius: var(--kit-radius); text-decoration: none; }
+.kit-skip:focus { top: var(--kit-space-3); outline: none; box-shadow: var(--kit-focus); }
+.kit-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--kit-space-2) var(--kit-space-4); margin-top: var(--kit-space-6); padding: var(--kit-space-4) 0; border-top: 1px solid var(--kit-border); font-size: var(--kit-text-xs); color: var(--kit-text-muted); }
+.kit-footer a { color: inherit; }
+/* Forced colours (Windows contrast themes) drop box-shadows, which draw the kit's focus ring: an outline
+   in the system's text colour takes its place there. Fills that carry meaning (progress, a switch, chart
+   parts) keep their colours. Nothing here applies outside forced colours. */
+@media (forced-colors: active) {
+  [class*="kit-"]:focus-visible, .kit-input:focus, .kit-select:focus, .kit-textarea:focus, .kit-skip:focus, .kit-check input:focus-visible, .kit-switch input:focus-visible + .kit-switch__track, .kit-tags:focus-within, .kit-composer:focus-within, .kit-drop:focus-within { outline: 2px solid CanvasText !important; outline-offset: 2px; }
+  .kit-progress__bar, .kit-switch__track, .kit-slider-range__fill, .kit-barlist__fill, .kit-chart__bar, .kit-chart__arc, .kit-chart__path, .kit-chart__cell, .kit-chart__dot, .kit-chart__point, .kit-chart__swatch { forced-color-adjust: none; }
+  /* A state shown only by a fill (on, picked, current) would vanish: an outline in the text colour marks it. */
+  .kit-btn[aria-pressed="true"], .kit-segmented button[aria-pressed="true"], .kit-iconbar__item[aria-pressed="true"], .kit-tab[aria-selected="true"],
+  .kit-tree li[aria-selected="true"] > .kit-tree__row, .kit-nav [aria-current], .kit-table tbody tr[aria-selected="true"] { outline: 2px solid CanvasText; outline-offset: -2px; }
+  .kit-calendar__day[aria-selected="true"], .kit-calendar__day[aria-pressed="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
+  .kit-switch input:checked + .kit-switch__track { background: Highlight; }
+  .kit-switch__track { border: 1px solid CanvasText; }
+  .kit-btn--hold::before { forced-color-adjust: none; background: Highlight; }
+  .kit-progress, .kit-badge, .kit-toast, .kit-tooltip, .kit-tip__bubble { border: 1px solid CanvasText; }
+  .kit-skeleton { forced-color-adjust: none; background: GrayText; }
+}
+/* Changing the theme: every surface changes at once (kit.js sets this for two frames), no part fading on its own. */
+:root[data-kit-theme-switching] *, :root[data-kit-theme-switching] *::before, :root[data-kit-theme-switching] *::after { transition: none !important; }
+/* Touch screens use the same sizes as a mouse: what is drawn is what is tapped, with no invisible
+   tap area, and every control is at least 24px drawn (WCAG 2.2 AA 2.5.8; operator, 28 Nov 2026).
+   Fields use at least 16px text, so the phone does not zoom in on them.
+   Here, before the licence sections, so a page that uses none of their parts gets no licence note. */
+@media (pointer: coarse) {
+  .kit-input, .kit-select, .kit-textarea, .kit-tags__input { font-size: max(16px, 1em); }
+}
+
+/* Forms and touch parts (kit revision 17, kit.js; the forms and touch section of the examples): listbox, number
+   field, password, one-time code, date range, sheet, carousel, reorder, swipe actions, splitter, disclosure,
+   toolbar overflow and breadcrumbs that fold. The kit's own, on its tokens. */
+/* Listbox (rich rows; a plain choice stays a <select>): <ul class="kit-listbox" role="listbox" data-kit-listbox> of
+   <li class="kit-option" role="option">; the picked row has the soft accent fill and a drawn check. */
+.kit-listbox { margin: 0; padding: var(--kit-space-1); list-style: none; max-height: 16rem; overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; border: 1px solid var(--kit-border-strong); border-radius: var(--kit-radius); background: var(--kit-surface); }
+.kit-popover .kit-listbox { border: 0; padding: 0; }
+.kit-listbox:focus-visible { outline: none; box-shadow: var(--kit-focus); }
+.kit-option { display: flex; align-items: center; gap: var(--kit-space-3); min-height: 2rem; padding: var(--kit-space-1) var(--kit-space-3); border-radius: var(--kit-radius-sm); font-size: var(--kit-text-sm); cursor: pointer; user-select: none; }
+.kit-option__label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kit-option__meta { color: var(--kit-text-muted); font-size: var(--kit-text-xs); font-variant-numeric: tabular-nums; }
+.kit-option::after { content: ""; flex: 0 0 auto; width: 0.3em; height: 0.65em; margin: 0 0.2em 0.2em auto; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); visibility: hidden; }
+.kit-option[aria-selected="true"] { background: var(--kit-accent-soft); }
+.kit-option[aria-selected="true"]::after { visibility: visible; }
+@media (hover: hover) and (pointer: fine) { .kit-option:hover:not(:disabled):not([aria-disabled="true"]) { background: var(--kit-surface-2); } .kit-option[aria-selected="true"]:hover { background: var(--kit-accent-soft); } }
+.kit-listbox:focus-visible .kit-option[data-active] { box-shadow: inset var(--kit-focus); }
+.kit-option[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
+/* A button that opens a listbox or a date range looks like a select: <button class="kit-select" type="button"> */
+button.kit-select { display: inline-flex; align-items: center; gap: var(--kit-space-3); text-align: left; cursor: pointer; }
+button.kit-select::after { content: ""; flex: 0 0 auto; width: 0.4em; height: 0.4em; margin: 0 0.15em 0.2em auto; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; opacity: 0.7; transform: rotate(45deg); }
+/* Number field: <div class="kit-number"> with kit-number__step buttons around a kit-input data-kit-number (never type="number"). */
+.kit-number { display: inline-flex; align-items: stretch; max-width: 100%; }
+.kit-number > .kit-input { flex: 1 1 auto; width: 7rem; min-width: 3rem; text-align: right; font-variant-numeric: tabular-nums; }
+.kit-number > .kit-number__step + .kit-input { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.kit-number > .kit-input:not(:last-child) { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.kit-number__step { flex: 0 0 auto; min-width: 2.25rem; padding: 0; border: 1px solid var(--kit-border-strong); background: var(--kit-surface-2); color: var(--kit-text); font: inherit; font-size: var(--kit-text-md); cursor: pointer; touch-action: manipulation; }
+.kit-number__step:first-child { border-right: 0; border-radius: var(--kit-radius) 0 0 var(--kit-radius); }
+.kit-number__step:last-child { border-left: 0; border-radius: 0 var(--kit-radius) var(--kit-radius) 0; }
+@media (hover: hover) and (pointer: fine) { .kit-number__step:hover:not(:disabled):not([aria-disabled="true"]) { background: var(--kit-accent-soft); } }
+.kit-number__step[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
+/* Password with its reveal button inside the field: <div class="kit-input-group kit-password" data-kit-password>. */
+.kit-password { position: relative; }
+.kit-password > .kit-input { padding-right: 2.75rem; border-radius: var(--kit-radius); }
+.kit-password > .kit-password__reveal { position: absolute; top: 50%; right: 3px; z-index: 2; margin: 0; transform: translateY(-50%); }
+/* One-time code in boxes: <div class="kit-otp" data-kit-otp> of kit-input kit-otp__box fields. */
+.kit-otp { display: inline-flex; gap: var(--kit-space-2); }
+.kit-otp__box { width: 2.5rem; padding: 0; text-align: center; font-size: var(--kit-text-lg); font-variant-numeric: tabular-nums; }
+/* Date range: <div class="kit-daterange" data-kit-daterange>; kit.js writes its button and panel. */
+.kit-daterange { position: relative; display: inline-block; max-width: 100%; }
+.kit-daterange__trigger { min-width: 12rem; }
+.kit-daterange__panel { min-width: 18rem; }
+.kit-daterange__presets { display: flex; flex-direction: column; gap: 2px; margin-bottom: var(--kit-space-3); }
+.kit-daterange__preset { display: block; width: 100%; min-height: 2rem; padding: var(--kit-space-1) var(--kit-space-3); border: 0; border-radius: var(--kit-radius-sm); background: transparent; color: var(--kit-text); font: inherit; font-size: var(--kit-text-sm); text-align: left; cursor: pointer; }
+@media (hover: hover) and (pointer: fine) { .kit-daterange__preset:hover { background: var(--kit-surface-2); } }
+.kit-daterange__preset[aria-pressed="true"] { background: var(--kit-accent-soft); }
+.kit-daterange__preset:focus-visible { outline: none; box-shadow: inset var(--kit-focus); }
+.kit-daterange__custom { display: grid; grid-template-columns: 1fr 1fr; gap: var(--kit-space-2); padding-top: var(--kit-space-3); border-top: 1px solid var(--kit-border); }
+.kit-daterange__custom > .kit-error-text, .kit-daterange__custom > .kit-btn { grid-column: 1 / -1; margin: 0; }
+.kit-daterange__custom > .kit-btn { justify-self: end; }
+/* Sheet with stops: <dialog class="kit-sheet" data-kit-sheet data-detents="0.3 0.6 0.92">, as tall as its highest stop;
+   the lower stops are positions of it (kit.js moves it), so its content never reflows. */
+.kit-sheet { position: fixed; inset: auto 0 0 0; box-sizing: border-box; width: min(100%, 40rem); max-width: 100%; height: 85dvh; max-height: none; margin: 0 auto; padding: 0; border: 1px solid var(--kit-border); border-bottom: 0; border-radius: var(--kit-radius-lg) var(--kit-radius-lg) 0 0; background: var(--kit-surface); color: var(--kit-text); box-shadow: var(--kit-shadow); }
+.kit-sheet[open] { display: flex; flex-direction: column; animation: kit-fade var(--kit-speed) ease-out; }
+.kit-sheet::backdrop { background: var(--kit-backdrop); }
+.kit-sheet__grab { flex: 0 0 auto; padding-top: var(--kit-space-2); touch-action: none; cursor: grab; }
+.kit-sheet__handle { display: block; width: 36px; height: 4px; margin: 0 auto; border-radius: 2px; background: var(--kit-border-strong); }
+.kit-sheet__head { display: flex; align-items: center; gap: var(--kit-space-2); padding: var(--kit-space-2) var(--kit-space-4) var(--kit-space-3); }
+.kit-sheet__title { flex: 1 1 auto; margin: 0; font-size: var(--kit-text-md); font-weight: 600; color: var(--kit-title); }
+.kit-sheet__body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding: 0 var(--kit-space-4) var(--kit-space-4); }
+/* Carousel: <section class="kit-carousel" data-kit-carousel> with a kit-carousel__head and a kit-carousel__track of
+   kit-carousel__item; the next item peeks, the side with more content fades (data-more), not while the track has focus. */
+.kit-carousel { display: flex; flex-direction: column; gap: var(--kit-space-2); min-width: 0; }
+.kit-carousel__head { display: flex; align-items: center; gap: var(--kit-space-2); }
+.kit-carousel__head > :first-child { flex: 1 1 auto; margin: 0; }
+.kit-carousel__pos { font-size: var(--kit-text-xs); color: var(--kit-text-muted); font-variant-numeric: tabular-nums; }
+.kit-carousel__track { position: relative; display: flex; gap: var(--kit-space-3); margin: 0; padding: var(--kit-space-1) 0 var(--kit-space-2); list-style: none; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: thin; scroll-behavior: smooth; border-radius: var(--kit-radius); }
+.kit-carousel__item { flex: 0 0 auto; width: min(16rem, 85%); scroll-snap-align: start; }
+/* design: the fade is a mask that says the row scrolls on, not a painted gradient */
+.kit-carousel__track[data-more="end"] { mask-image: linear-gradient(to right, currentColor calc(100% - 2.5rem), transparent); }
+/* design: the same scroll mask, at the start */
+.kit-carousel__track[data-more="start"] { mask-image: linear-gradient(to left, currentColor calc(100% - 2.5rem), transparent); }
+/* design: the same scroll mask, at both ends */
+.kit-carousel__track[data-more="both"] { mask-image: linear-gradient(to right, transparent, currentColor 2.5rem, currentColor calc(100% - 2.5rem), transparent); }
+.kit-carousel__track:focus-visible { outline: none; box-shadow: var(--kit-focus); mask-image: none; }
+/* Reorder by a handle: <ul class="kit-list kit-reorder" data-kit-reorder>; the moving row dims, a line marks where it lands. */
+.kit-reorder { position: relative; }
+.kit-reorder__handle { cursor: grab; touch-action: none; }
+.kit-reorder > .is-moving { opacity: 0.5; }
+.kit-reorder__line { position: absolute; left: var(--kit-space-2); right: var(--kit-space-2); height: 2px; margin: 0; padding: 0; border-radius: 1px; background: var(--kit-accent); list-style: none; pointer-events: none; }
+/* Swipe actions: <li class="kit-swipe"> with kit-swipe__actions behind its kit-swipe__row; shown only while swiped open. */
+.kit-swipe { position: relative; overflow: hidden; padding: 0; }
+.kit-swipe__row { position: relative; z-index: 1; background: var(--kit-surface); touch-action: pan-y; }
+.kit-swipe__actions { position: absolute; top: 0; bottom: 0; right: 0; display: flex; visibility: hidden; }
+[dir="rtl"] .kit-swipe__actions { right: auto; left: 0; }
+.kit-swipe.is-open > .kit-swipe__actions, .kit-swipe.is-swiping > .kit-swipe__actions { visibility: visible; }
+.kit-swipe__action { min-width: 4.5rem; padding: 0 var(--kit-space-3); border: 0; background: var(--kit-surface-2); color: var(--kit-text); font: inherit; font-size: var(--kit-text-sm); font-weight: 550; cursor: pointer; }
+.kit-swipe__action--danger { background: var(--kit-error-soft); color: var(--kit-error); }
+.kit-swipe__action:focus-visible { outline: none; box-shadow: inset var(--kit-focus); }
+/* Splitter: <div class="kit-splitpane"> of kit-splitpane__pane parts with a kit-splitter bar (role="separator") between;
+   kit-splitpane--stacked puts the panes above each other. The bar is 6px with a hairline and a wider invisible reach. */
+.kit-splitpane { display: flex; min-width: 0; min-height: 0; }
+.kit-splitpane--stacked { flex-direction: column; }
+.kit-splitpane__pane { flex: 1 1 0; min-width: 0; min-height: 0; overflow: auto; scrollbar-gutter: stable; }
+.kit-splitpane__pane:first-child { flex: 0 0 auto; }
+.kit-splitter { position: relative; flex: 0 0 6px; display: flex; justify-content: center; cursor: col-resize; touch-action: none; }
+.kit-splitter::before { content: ""; width: 1px; background: var(--kit-border); }
+.kit-splitter::after { content: ""; position: absolute; inset: 0 -4px; }
+.kit-splitpane--stacked > .kit-splitter { flex-direction: column; cursor: row-resize; }
+.kit-splitpane--stacked > .kit-splitter::before { width: auto; height: 1px; }
+.kit-splitpane--stacked > .kit-splitter::after { inset: -4px 0; }
+@media (hover: hover) and (pointer: fine) { .kit-splitter:hover:not(:disabled):not([aria-disabled="true"])::before { background: var(--kit-border-strong); } }
+.kit-splitter:focus-visible { outline: none; box-shadow: var(--kit-focus); }
+.kit-splitpane.is-resizing { cursor: col-resize; user-select: none; }
+.kit-splitpane--stacked.is-resizing { cursor: row-resize; }
+.kit-splitpane.is-resizing > .kit-splitter::before { background: var(--kit-accent); }
+.kit-splitter[aria-disabled="true"] { cursor: default; }
+/* Disclosure: <div class="kit-disclosure" data-kit-disclosure> with kit-disclosure__heading > kit-disclosure__head buttons
+   and kit-disclosure__panel > kit-disclosure__body parts; sections split by hairlines, the panel slides (grid rows). */
+.kit-disclosure { border-bottom: 1px solid var(--kit-border); }
+.kit-disclosure__heading { margin: 0; border-top: 1px solid var(--kit-border); font-size: inherit; font-weight: inherit; }
+.kit-disclosure__head { display: flex; align-items: center; gap: var(--kit-space-2); width: 100%; min-height: 2.75rem; padding: var(--kit-space-2) var(--kit-space-1); border: 0; border-radius: var(--kit-radius-sm); background: none; color: var(--kit-text); font: inherit; font-size: var(--kit-text-sm); font-weight: 550; text-align: left; cursor: pointer; }
+.kit-disclosure__head::before { content: ""; flex: 0 0 auto; width: 0.45em; height: 0.45em; margin: 0 0.2em; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; opacity: 0.7; transform: rotate(-45deg); transition: transform var(--kit-speed) ease-out; }
+.kit-disclosure__head[aria-expanded="true"]::before { transform: rotate(45deg); }
+[dir="rtl"] .kit-disclosure__head[aria-expanded="false"]::before { transform: rotate(135deg); }
+@media (hover: hover) and (pointer: fine) { .kit-disclosure__head:hover { background: var(--kit-surface-2); } }
+.kit-disclosure__head:focus-visible { outline: none; box-shadow: inset var(--kit-focus); }
+.kit-disclosure__panel { display: grid; grid-template-rows: 1fr; }
+.kit-disclosure__panel[data-state="closed"] { grid-template-rows: 0fr; visibility: hidden; }
+.kit-disclosure[data-ready] .kit-disclosure__panel { transition: grid-template-rows var(--kit-speed-slow) ease-out, visibility var(--kit-speed-slow); }
+.kit-disclosure__body { min-height: 0; overflow: hidden; padding: 0 var(--kit-space-1); }
+.kit-disclosure__body > :last-child { margin-bottom: var(--kit-space-3); }
+/* Toolbar overflow: data-kit-overflow on a kit-toolbar kit-overflow keeps it on one line; kit.js adds kit-overflow__more. */
+.kit-overflow { flex-wrap: nowrap; min-width: 0; }
+.kit-overflow > * { flex-shrink: 0; }
+.kit-overflow > .kit-toolbar__spacer { flex-shrink: 1; min-width: 0; }
+/* Breadcrumbs that fold (data-kit-breadcrumbs): one line, long names cut at about 24 letters, a kit-breadcrumbs__more menu. */
+.kit-breadcrumbs[data-kit-breadcrumbs] ol { flex-wrap: nowrap; min-width: 0; }
+.kit-breadcrumbs[data-kit-breadcrumbs] li { white-space: nowrap; }
+.kit-breadcrumbs[data-kit-breadcrumbs] li > a { display: inline-block; max-width: 24ch; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+.kit-breadcrumbs__more .kit-btn { min-height: 1.5rem; padding: 0 var(--kit-space-2); }
+/* Reduced motion: these parts move at once (kit.js does the same for the sheet, swipe and carousel scrolling). */
+@media (prefers-reduced-motion: reduce) {
+  .kit-disclosure__panel, .kit-disclosure__head::before { transition: none !important; }
+  .kit-carousel__track { scroll-behavior: auto; }
+}
+/* Windows contrast themes: picked rows and presets keep an outline, the reorder line and the drag bar a system colour. */
+@media (forced-colors: active) {
+  .kit-option[aria-selected="true"], .kit-daterange__preset[aria-pressed="true"] { outline: 2px solid CanvasText; outline-offset: -2px; }
+  .kit-reorder__line, .kit-splitpane.is-resizing > .kit-splitter::before { forced-color-adjust: none; background: Highlight; }
+  .kit-splitter::before { background: CanvasText; }
+}
+
+/*
+  Interactive components adapted from an open-source component library (MIT licence; see LICENSE-kokonutui.txt): hold button, search with suggestions, file drop zone, animated tabs,
+  loading text, composer, command button; switch, menu (from the profile dropdown), icon toolbar, avatars (from the team selector), bento grid, the bottom sheet (from the smooth drawer), the success check (from the currency transfer). Rebuilt on the kit's tokens without Tailwind or motion;
+  kit.js adds the behaviour (data-kit-* attributes).
+*/
+
+/* Hold to confirm (adapted from an open-source component library, MIT): <button class="kit-btn kit-btn--hold" data-kit-hold="1500"> */
+.kit-btn--hold { position: relative; overflow: hidden; isolation: isolate; }
+.kit-btn--hold::before {
+  content: ""; position: absolute; inset: 0; z-index: -1;
+  background: var(--kit-error-soft); transform: scaleX(0); transform-origin: left;
+  transition: transform var(--kit-speed) ease-out;   /* let go early: the fill runs back fast from where it is */
+}
+[dir="rtl"] .kit-btn--hold::before { transform-origin: right; }
+.kit-btn--hold.is-holding::before { transform: scaleX(1); transition: transform var(--kit-hold-ms, 1500ms) linear; }
+.kit-btn--hold.is-done::before { transform: scaleX(1); transition: none; }
+.kit-btn--hold.is-done { border-color: var(--kit-error); color: var(--kit-error); }
+
+/* Command button (adapted from an open-source component library, MIT): a button with its keyboard shortcut. */
+.kit-btn .kit-kbd { margin-left: var(--kit-space-1); }
+
+/* Search with suggestions (adapted from an open-source component library, MIT): <div class="kit-search" data-kit-search> */
+.kit-search { position: relative; max-width: 480px; }
+.kit-search .kit-input { width: 100%; box-sizing: border-box; }
+.kit-search__list {
+  list-style: none; margin: var(--kit-space-1) 0 0; padding: var(--kit-space-1);
+  background: var(--kit-surface); border: 1px solid var(--kit-border); border-radius: var(--kit-radius);
+  box-shadow: var(--kit-shadow);
+}
+.kit-search__item {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--kit-space-3);
+  padding: var(--kit-space-2) var(--kit-space-3); border-radius: calc(var(--kit-radius) - 2px);
+  font-size: var(--kit-text-sm); cursor: pointer;
+}
+@media (hover: hover) and (pointer: fine) { .kit-search__item:hover { background: var(--kit-surface-2); } }
+.kit-search__item.is-active { background: var(--kit-surface-2); }
+.kit-search__meta { font-size: var(--kit-text-xs); color: var(--kit-text-muted); }
+
+/* File drop zone (adapted from an open-source component library, MIT): <label class="kit-drop" data-kit-drop> with an <input type="file"> inside */
+.kit-drop {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--kit-space-2);
+  padding: var(--kit-space-6) var(--kit-space-4); text-align: center; cursor: pointer;
+  border: 1px dashed var(--kit-border-strong); border-radius: var(--kit-radius-lg);
+  background: var(--kit-surface); color: var(--kit-text-muted); font-size: var(--kit-text-sm);
+  transition: border-color var(--kit-speed) ease-out, background var(--kit-speed) ease-out;
+}
+@media (hover: hover) and (pointer: fine) { .kit-drop:hover { border-color: var(--kit-accent); background: var(--kit-accent-soft); } }
+.kit-drop.is-over { border-color: var(--kit-accent); background: var(--kit-accent-soft); }
+.kit-drop:focus-within { border-color: var(--kit-accent); box-shadow: var(--kit-focus); }
+.kit-drop input[type="file"] { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.kit-drop__title { color: var(--kit-text); font-weight: 600; }
+.kit-drop__files { list-style: none; margin: 0; padding: 0; font-size: var(--kit-text-xs); color: var(--kit-text); }
+/* A file name truncates in the middle: the stem shrinks with an ellipsis, the extension stays. */
+.kit-drop__file { display: flex; min-width: 0; white-space: nowrap; }
+.kit-drop__stem { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.kit-drop__ext { flex-shrink: 0; }
+/* Bars in a track (progress and status bars, bar lists) are round at both ends; bars drawn against a chart axis are flat at the axis. */
+.kit-progress { width: 100%; height: 6px; border-radius: var(--kit-radius-full); background: var(--kit-surface-2); overflow: hidden; }
+.kit-progress__bar { height: 100%; width: 0; border-radius: var(--kit-radius-full); background: var(--kit-accent); }
+/* Colours by meaning; the figure or label next to the bar says what it means. */
+.kit-progress--ok .kit-progress__bar { background: var(--kit-ok); }
+.kit-progress--warn .kit-progress__bar { background: var(--kit-warn); }
+.kit-progress--error .kit-progress__bar { background: var(--kit-error); }
+.kit-progress--muted .kit-progress__bar { background: var(--kit-text-muted); }
+/* A share with its bar, as in a table cell: the bar fills to the value (kit.js), the number follows it. */
+.kit-share { display: flex; align-items: center; gap: var(--kit-space-2); min-width: 9rem; }
+.kit-share .kit-progress { flex: 1; }
+.kit-share__value { min-width: 3.5em; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Animated tabs and segmented choice (adapted from an open-source component library, MIT): add kit-tabs--animated or kit-segmented--animated. */
+.kit-tabs--animated, .kit-segmented--animated { position: relative; }
+.kit-tabs--animated .kit-tab[aria-selected="true"] { border-bottom-color: transparent; }
+.kit-tabs__indicator {
+  position: absolute; bottom: -1px; left: 0; height: 2px; width: 100px; background: var(--kit-accent);
+  transform: scaleX(0); transform-origin: left;
+  /* Already on screen and moving within it: ease-in-out (ease-out is for entering and leaving). */
+  transition: transform var(--kit-speed-slow) var(--kit-ease-in-out, cubic-bezier(0.65, 0, 0.35, 1));
+}
+.kit-segmented--animated button { position: relative; z-index: 1; }
+.kit-segmented--animated button[aria-pressed="true"] { background: none; }
+.kit-segmented__indicator {
+  position: absolute; top: 2px; bottom: 2px; left: 0; width: 0; border-radius: calc(var(--kit-radius) - 2px);
+  background: var(--kit-accent-soft);
+  transition: transform var(--kit-speed-slow) var(--kit-ease-in-out, cubic-bezier(0.65, 0, 0.35, 1));
+}
+/* The hold fill is left out on purpose: it shows how long is left, so it keeps filling under reduced motion. */
+@media (prefers-reduced-motion: reduce) { .kit-tabs__indicator, .kit-segmented__indicator { transition-duration: 0ms; } }
+
+/* Loading text (adapted from an open-source component library, MIT): a soft pulse, not a gradient. */
+.kit-loading { display: inline-flex; align-items: center; gap: var(--kit-space-2); color: var(--kit-text-muted); font-size: var(--kit-text-sm); }
+.kit-loading__text { animation: kit-pulse 1.6s ease-in-out infinite; }
+@keyframes kit-pulse { 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { .kit-loading__text { animation: none; } }
+
+/* Composer (adapted from an open-source component library, MIT): a text box with an action row under it. */
+.kit-composer {
+  display: flex; flex-direction: column; border: 1px solid var(--kit-border-strong);
+  border-radius: var(--kit-radius-lg); background: var(--kit-surface);
+}
+.kit-composer:focus-within { border-color: var(--kit-accent); box-shadow: var(--kit-focus); }
+.kit-composer textarea {
+  border: 0; background: none; resize: none; min-height: 4.5rem; padding: var(--kit-space-3);
+  font: inherit; font-size: var(--kit-text-sm); color: var(--kit-text); outline: none;
+}
+.kit-composer__actions { display: flex; align-items: center; gap: var(--kit-space-2); padding: var(--kit-space-2); border-top: 1px solid var(--kit-border); }
+.kit-composer__actions .kit-toolbar__spacer { flex: 1; }
+
+/* Switch (adapted from an open-source component library, MIT; toned down): <label class="kit-switch"><input type="checkbox" role="switch">
+   <span class="kit-switch__track" aria-hidden="true"></span>Email me a copy</label> */
+.kit-switch { display: inline-flex; align-items: center; gap: var(--kit-space-2); cursor: pointer; font-size: var(--kit-text-sm); color: var(--kit-text); }
+.kit-switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.kit-switch__track { position: relative; width: 2.25rem; height: 1.25rem; border-radius: var(--kit-radius-full); background: var(--kit-border-strong); transition: background var(--kit-speed) ease-out; flex: 0 0 auto; }
+.kit-switch__track::after { content: ""; position: absolute; top: 2px; left: 2px; width: calc(1.25rem - 4px); height: calc(1.25rem - 4px); border-radius: var(--kit-radius-full); background: var(--kit-surface); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); transition: transform var(--kit-speed) var(--kit-ease-in-out, cubic-bezier(0.65, 0, 0.35, 1)); }
+.kit-switch input:checked + .kit-switch__track { background: var(--kit-accent); }
+.kit-switch input:checked + .kit-switch__track::after { transform: translateX(1rem); }
+.kit-switch input:focus-visible + .kit-switch__track { box-shadow: var(--kit-focus); }
+.kit-switch input:disabled + .kit-switch__track, .kit-switch input[aria-disabled="true"] + .kit-switch__track { opacity: 0.5; }
+.kit-switch:has(input:disabled), .kit-switch:has(input[aria-disabled="true"]) { cursor: not-allowed; }
+@media (prefers-reduced-motion: reduce) { .kit-switch__track, .kit-switch__track::after { transition: none; } }
+
+/* Menu (adapted from an open-source component library, MIT; as a general menu): <div class="kit-menu"><button class="kit-btn" type="button"
+   data-kit-menu aria-haspopup="menu" aria-expanded="false">Actions</button><div class="kit-menu__list" role="menu" hidden>
+   <div class="kit-menu__head">Ann Smith<span class="kit-small kit-muted">ann@example.org</span></div>
+   <button class="kit-menu__item" role="menuitem" type="button" data-value="edit">Edit</button><hr class="kit-menu__sep">
+   <button class="kit-menu__item kit-menu__item--danger" role="menuitem" type="button" data-value="delete">Delete</button></div></div>
+   (kit.js: arrow keys, Escape, a click beside it; kit:menu with detail.value). */
+.kit-menu { position: relative; display: inline-block; }
+.kit-menu__list { position: absolute; z-index: var(--kit-z-dropdown, 30); top: calc(100% + 4px); right: 0; min-width: 12rem; padding: var(--kit-space-1); border: 1px solid var(--kit-border); border-radius: var(--kit-radius); background: var(--kit-surface); box-shadow: var(--kit-shadow); }
+.kit-menu--left .kit-menu__list { right: auto; left: 0; }
+.kit-menu__head { display: flex; flex-direction: column; padding: var(--kit-space-2) var(--kit-space-3); border-bottom: 1px solid var(--kit-border); margin-bottom: var(--kit-space-1); font-weight: 600; font-size: var(--kit-text-sm); }
+.kit-menu__item { display: flex; align-items: center; gap: var(--kit-space-2); width: 100%; padding: var(--kit-space-2) var(--kit-space-3); border: 0; border-radius: var(--kit-radius); background: transparent; color: var(--kit-text); font: inherit; font-size: var(--kit-text-sm); text-align: left; cursor: pointer; }
+@media (hover: hover) and (pointer: fine) { .kit-menu__item:hover:not(:disabled):not([aria-disabled="true"]) { background: var(--kit-surface-2); } }
+.kit-menu__item:focus-visible { background: var(--kit-surface-2); outline: none; box-shadow: inset var(--kit-focus); }
+.kit-menu__item--danger { color: var(--kit-error); }
+.kit-menu__sep { border: 0; border-top: 1px solid var(--kit-border); margin: var(--kit-space-1) 0; }
+
+/* Icon toolbar (adapted from an open-source component library, MIT): <div class="kit-iconbar" role="toolbar" aria-label="View" data-kit-iconbar="single">
+   <button class="kit-iconbar__item" type="button" aria-pressed="true" aria-label="Table"><span data-kit-icon="table" aria-hidden="true"></span><span class="kit-iconbar__label">Table</span></button>..</div>
+   The pressed button shows its label; arrow keys move between buttons; kit:select with detail.value. */
+.kit-iconbar { display: inline-flex; flex-wrap: wrap; max-width: 100%; gap: 2px; padding: 2px; border: 1px solid var(--kit-border-strong); border-radius: var(--kit-radius); background: var(--kit-surface); }
+.kit-iconbar__item { display: inline-flex; align-items: center; gap: var(--kit-space-1); min-width: 2rem; height: 2rem; justify-content: center; padding: 0 var(--kit-space-2); border: 0; border-radius: calc(var(--kit-radius) - 2px); background: transparent; color: var(--kit-text-muted); font: inherit; font-size: var(--kit-text-sm); cursor: pointer; }
+@media (hover: hover) and (pointer: fine) { .kit-iconbar__item:hover { color: var(--kit-text); background: var(--kit-surface-2); } }
+.kit-iconbar__item:focus-visible { outline: none; box-shadow: var(--kit-focus); }
+.kit-iconbar__item[aria-pressed="true"] { color: var(--kit-text); background: var(--kit-accent-soft); font-weight: 600; }
+.kit-iconbar__label { display: none; }
+.kit-iconbar__item[aria-pressed="true"] .kit-iconbar__label { display: inline; }
+
+/* Avatars (adapted from an open-source component library, MIT; the group only): <span class="kit-avatar" data-kit-avatar="Ann Smith"></span>
+   (kit.js writes the initials and a chart colour per name); a group: <div class="kit-avatars" aria-label="Team">..
+   <span class="kit-avatars__more">+3</span></div>; kit-avatar--sm, kit-avatar--lg. */
+.kit-avatar { display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; border-radius: var(--kit-radius-full); background: var(--kit-accent-soft); color: var(--kit-text); font-size: var(--kit-text-xs); font-weight: 600; flex: 0 0 auto; overflow: hidden; }
+.kit-avatar[style*="--kit-avatar-color"] { box-sizing: border-box; border: 2px solid var(--kit-avatar-color); background: color-mix(in srgb, var(--kit-avatar-color) 18%, var(--kit-surface)); color: var(--kit-text); }
+.kit-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.kit-avatar--sm { width: 1.5rem; height: 1.5rem; font-size: var(--kit-text-2xs); }
+.kit-avatar--lg { width: 2.75rem; height: 2.75rem; font-size: var(--kit-text-sm); }
+.kit-avatars { display: inline-flex; align-items: center; }
+.kit-avatars > .kit-avatar, .kit-avatars__more { box-shadow: 0 0 0 2px var(--kit-surface); }
+.kit-avatars > * + * { margin-left: -0.5rem; }
+.kit-avatars__more { display: inline-flex; align-items: center; justify-content: center; min-width: 2rem; height: 2rem; padding: 0 var(--kit-space-1); border-radius: var(--kit-radius-full); background: var(--kit-surface-2); color: var(--kit-text-muted); font-size: var(--kit-text-xs); font-weight: 600; }
+
+/* Bento grid (adapted from an open-source component library, MIT; without its glow and hover motion): <div class="kit-bento"><div class="kit-panel
+   kit-bento__item kit-bento__item--wide">..</div>..</div>; --wide spans two columns, --tall two rows. */
+.kit-bento { display: grid; gap: var(--kit-space-4); grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); grid-auto-rows: minmax(150px, auto); grid-auto-flow: dense; }
+.kit-bento__item--wide { grid-column: span 2; }
+.kit-bento__item--tall { grid-row: span 2; }
+@media (max-width: 560px) { .kit-bento__item--wide { grid-column: auto; } }
+
+/* The side panel as a sheet from the bottom on a phone (adapted from an open-source component library, MIT). */
+@media (max-width: 640px) {
+  .kit-drawer { inset: auto 0 0 0; width: 100%; max-width: 100%; height: auto; max-height: 85%; max-height: 85dvh; padding-bottom: env(safe-area-inset-bottom, 0px); border-left: 0; border-top: 1px solid var(--kit-border); border-radius: var(--kit-radius-lg) var(--kit-radius-lg) 0 0; }
+}
+@media (max-width: 640px) and (prefers-reduced-motion: no-preference) { .kit-drawer[open] { animation-name: kit-sheet-in; } }
+@keyframes kit-sheet-in { from { transform: translateY(24px); opacity: 0; } }
+
+/* Success (adapted from an open-source component library, MIT; the check only): <div class="kit-success" role="status"><svg class="kit-success__check"
+   viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7 12.5l3.2 3.2L17 9"/></svg><span>Saved</span></div> */
+.kit-success { display: inline-flex; align-items: center; gap: var(--kit-space-2); color: var(--kit-text); font-weight: 600; }
+.kit-success__check { width: 1.75rem; height: 1.75rem; flex: 0 0 auto; }
+.kit-success__check circle { fill: var(--kit-ok-soft); stroke: var(--kit-ok); stroke-width: 1.5; }
+.kit-success__check path { fill: none; stroke: var(--kit-ok); stroke-width: 2.25; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 16; stroke-dashoffset: 16; animation: kit-draw var(--kit-speed-slow) ease-out 80ms forwards; }
+@media (prefers-reduced-motion: reduce) { .kit-success__check path { animation: none; stroke-dashoffset: 0; } }
+
+/*
+  Charts (kit-charts.js): design adapted from bklit-ui (MIT licence, see LICENSE-bklit-ui.txt).
+  <div class="kit-chart" data-kit-chart="bar" data-kit-data='{...}' aria-label="..."></div>
+*/
+.kit-chart { position: relative; width: 100%; font-family: var(--kit-font); }
+.kit-chart--spark { display: inline-block; width: auto; vertical-align: middle; }
+.kit-chart--ring .kit-chart__svg { margin: 0 auto; }
+.kit-chart__svg { display: block; overflow: visible; }
+.kit-chart__line { stroke: var(--kit-border); stroke-width: 1; }
+.kit-chart__base { stroke: var(--kit-border-strong); stroke-width: 1; }
+.kit-chart__label { fill: var(--kit-text-muted); font-size: var(--kit-text-2xs); }
+.kit-chart__center { fill: var(--kit-text); font-size: var(--kit-text-lg); font-weight: 650; font-variant-numeric: tabular-nums; }
+.kit-chart__bar, .kit-chart__arc, .kit-chart__path, .kit-chart__cell { transition: opacity var(--kit-speed) ease-out; }
+.kit-chart__bar.is-faded, .kit-chart__arc.is-faded, .kit-chart__path.is-faded, .kit-chart__guide { stroke: var(--kit-border-strong); stroke-width: 1; stroke-dasharray: 3 3; }
+.kit-chart__dot { stroke: var(--kit-surface); stroke-width: 2; }
+.kit-chart__tip {
+  position: absolute; pointer-events: none; z-index: 2; white-space: nowrap;
+  padding: var(--kit-space-1) var(--kit-space-2); border-radius: var(--kit-radius);
+  background: var(--kit-surface); color: var(--kit-text); border: 1px solid var(--kit-border);
+  box-shadow: var(--kit-shadow); font-size: var(--kit-text-xs); line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+.kit-chart__legend { display: flex; flex-wrap: wrap; gap: var(--kit-space-1) var(--kit-space-4); list-style: none; margin: var(--kit-space-2) 0 0; padding: 0; font-size: var(--kit-text-xs); color: var(--kit-text-muted); }
+.kit-chart__legend li { display: inline-flex; align-items: center; gap: var(--kit-space-1); cursor: default; }
+.kit-chart__swatch { width: 12px; height: 12px; border-radius: var(--kit-radius-sm); display: inline-block; flex: 0 0 auto; }
+/* Picked parts (data.selected): the rest fades; clickable parts (data.selectable) are buttons. */
+.kit-chart__bar.is-off, .kit-chart__arc.is-off, .kit-chart__path.is-off { opacity: 0.28; }
+.kit-chart__legend li.is-off { opacity: 0.45; }
+.kit-chart [role="button"] { cursor: pointer; }
+.kit-chart [role="button"]:focus-visible { outline: 2px solid var(--kit-accent); outline-offset: 2px; }
+.kit-chart__legend li[role="button"] { border-radius: var(--kit-radius); padding: var(--kit-space-1) var(--kit-space-2); min-height: 1.5rem; margin: 0 calc(-1 * var(--kit-space-2)); }
+@media (hover: hover) and (pointer: fine) { .kit-chart__legend li[role="button"]:hover { background: var(--kit-surface-2); } }
+/* Ring legend with values (data.legend "values"): label, value and share in columns. */
+.kit-chart__legend--values { display: block; max-width: 320px; margin: var(--kit-space-3) auto 0; font-size: var(--kit-text-sm); color: var(--kit-text); }
+.kit-chart__legend--values li { display: grid; grid-template-columns: 12px 1fr auto 4rem; gap: var(--kit-space-2); align-items: center; padding: var(--kit-space-1) 0; border-bottom: 1px solid var(--kit-border); }
+.kit-chart__legend--values li[role="button"] { margin: 0; padding: 3px var(--kit-space-1); }
+.kit-chart__legend--values li:last-child { border-bottom: 0; }
+.kit-chart__legend-value { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.kit-chart__legend-share { color: var(--kit-text-muted); font-size: var(--kit-text-xs); text-align: right; font-variant-numeric: tabular-nums; }
+/* The share in the entry's own colour: a tinted pill, its text mixed toward the text colour so it stays readable. */
+.kit-chart__legend--values li[style*="--kit-legend-color"] .kit-chart__legend-share {
+  justify-self: end; padding: 1px var(--kit-space-2); border-radius: var(--kit-radius-full); font-weight: 600;
+  background: color-mix(in srgb, var(--kit-legend-color) 16%, transparent);
+  color: color-mix(in srgb, var(--kit-legend-color) 55%, var(--kit-text));
+}
+.kit-chart__legend--values li[style*="--kit-legend-color"] .kit-chart__legend-label { box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--kit-legend-color) 35%, transparent); justify-self: start; }
+.kit-chart__legend--values li.is-zero { color: var(--kit-text-muted); }
+.kit-chart__legend--values li.is-zero .kit-chart__swatch { background: var(--kit-surface-2) !important; }
+/* Bar list (data-kit-chart="barlist"): label, bar and value per row. */
+/* The rows share one set of columns (subgrid), so every track starts and ends at the same place
+   whatever the width of a row's value. */
+.kit-barlist { display: grid; grid-template-columns: minmax(90px, 38%) 1fr auto; column-gap: var(--kit-space-2); row-gap: 2px; }
+.kit-barlist__row {
+  display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; gap: var(--kit-space-2); align-items: center;
+  width: 100%; padding: 3px var(--kit-space-1); border: 0; border-radius: var(--kit-radius); background: none;
+  font: inherit; font-size: var(--kit-text-sm); color: var(--kit-text); text-align: left;
+}
+button.kit-barlist__row { cursor: pointer; transition: background var(--kit-speed) ease-out; }
+@media (hover: hover) and (pointer: fine) { button.kit-barlist__row:hover { background: var(--kit-surface-2); } }
+button.kit-barlist__row:focus-visible { outline: none; box-shadow: var(--kit-focus); }
+.kit-barlist__label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kit-barlist__track { display: block; height: 0.75rem; border-radius: var(--kit-radius-full); overflow: hidden; background: var(--kit-surface-2); }
+.kit-barlist__fill { display: block; height: 100%; border-radius: var(--kit-radius-full); transform-origin: left center; }
+.kit-barlist__value { text-align: right; font-variant-numeric: tabular-nums; font-size: var(--kit-text-xs); color: var(--kit-text-muted); white-space: nowrap; }
+.kit-barlist__value b { color: var(--kit-text); font-weight: 600; }
+.kit-barlist--share { grid-template-columns: minmax(80px, 34%) minmax(48px, 1fr) auto; }
+.kit-barlist__row.is-on { background: var(--kit-accent-soft); }
+.kit-barlist__row.is-on .kit-barlist__label { font-weight: 600; }
+.kit-barlist__row.is-off .kit-barlist__fill { opacity: 0.35; }
+.kit-barlist__more { margin-top: var(--kit-space-2); }
+/* The data as a table for screen readers; not shown. */
+.kit-chart__table { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@keyframes kit-grow-y { from { transform: scaleY(0); } }
+@keyframes kit-grow-x { from { transform: scaleX(0); } }
+@keyframes kit-draw { to { stroke-dashoffset: 0; } }
+
+/* Chart target line (data.targets) and its label. */
+.kit-chart__target { stroke: var(--kit-text); stroke-width: 1.5; stroke-dasharray: 6 4; opacity: 0.75; }
+.kit-chart__target-label { fill: var(--kit-text); font-size: var(--kit-text-2xs); font-weight: 600; }
+
+/* ---------- Parts added from a comparison with an open-source headless component library (MIT), 28 Nov 2026 ---------- */
+/* Find in page: a closed section's body is hidden="until-found" (kit.js), which the browser's find can still reach. */
+.kit-disclosure__panel.is-findable[data-state="closed"] { visibility: visible; }
+/* Check and radio rows in a menu (role="menuitemcheckbox" / "menuitemradio", aria-checked): a mark before the text. */
+.kit-menu__item[role="menuitemcheckbox"]::before, .kit-menu__item[role="menuitemradio"]::before { content: ""; flex: 0 0 auto; box-sizing: border-box; visibility: hidden; }
+.kit-menu__item[role="menuitemcheckbox"]::before { width: 0.35em; height: 0.7em; margin: 0 0.35em 0.15em; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); }
+.kit-menu__item[role="menuitemradio"]::before { width: 0.5em; height: 0.5em; margin: 0 0.25em; border-radius: var(--kit-radius-full); background: currentColor; }
+.kit-menu__item[aria-checked="true"]::before { visibility: visible; }
+/* Submenus: <div class="kit-menu__sub"> with a row (aria-haspopup="menu") and its own kit-menu__list beside it. */
+.kit-menu__sub { position: relative; }
+.kit-menu__sub > .kit-menu__list { top: calc(-1 * var(--kit-space-1) - 1px); left: 100%; right: auto; }
+.kit-menu__item[aria-haspopup="menu"]::after { content: ""; flex: 0 0 auto; width: 0.4em; height: 0.4em; margin-left: auto; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; opacity: 0.7; transform: rotate(-45deg); }
+.kit-menu__item[aria-haspopup="menu"][aria-expanded="true"] { background: var(--kit-surface-2); }
+/* Menubar: <div class="kit-menubar" role="menubar"> of kit-menu blocks; their buttons are plain until open. */
+.kit-menubar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--kit-space-1); }
+.kit-menubar .kit-menu > [data-kit-menu][aria-expanded="true"] { background: var(--kit-surface-2); }
+.kit-menubar .kit-menu__list { right: auto; left: 0; }
+/* Navigation menu: a row of triggers, each opening a panel of links under it. */
+.kit-navmenu__list { display: flex; flex-wrap: wrap; gap: var(--kit-space-1); margin: 0; padding: 0; list-style: none; }
+.kit-navmenu__list > li { position: relative; }
+.kit-navmenu__trigger { display: inline-flex; align-items: center; gap: var(--kit-space-2); min-height: 2.25rem; padding: 0 var(--kit-space-3); border: 0; border-radius: var(--kit-radius); background: transparent; color: var(--kit-text); font: inherit; font-size: var(--kit-text-sm); font-weight: 550; cursor: pointer; }
+.kit-navmenu__trigger::after { content: ""; width: 0.4em; height: 0.4em; margin-bottom: 0.2em; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; opacity: 0.7; transform: rotate(45deg); }
+.kit-navmenu__trigger[aria-expanded="true"] { background: var(--kit-surface-2); }
+@media (hover: hover) and (pointer: fine) { .kit-navmenu__trigger:hover:not(:disabled):not([aria-disabled="true"]) { background: var(--kit-surface-2); } }
+.kit-navmenu__trigger:focus-visible { outline: none; box-shadow: var(--kit-focus); }
+.kit-navmenu__panel { position: absolute; z-index: var(--kit-z-dropdown, 30); top: calc(100% + 4px); left: 0; min-width: 16rem; padding: var(--kit-space-3); border: 1px solid var(--kit-border); border-radius: var(--kit-radius); background: var(--kit-surface); box-shadow: var(--kit-shadow); }
+.kit-navmenu__panel[hidden] { display: none; }
+/* Preview card: shown beside a link with data-kit-preview (kit.js places it). */
+.kit-preview { z-index: var(--kit-z-tip, 40); width: min(20rem, calc(100vw - 16px)); padding: var(--kit-space-3); border: 1px solid var(--kit-border); border-radius: var(--kit-radius); background: var(--kit-surface); color: var(--kit-text); box-shadow: var(--kit-shadow); font-size: var(--kit-text-sm); }
+.kit-preview[hidden] { display: none; }
+/* Meter: a measure in a known range (kit.js fills kit-meter__bar and sets the tone). */
+.kit-meter { display: block; width: 100%; height: 6px; border-radius: var(--kit-radius-full); background: var(--kit-surface-2); overflow: hidden; }
+.kit-meter__bar { display: block; height: 100%; width: 0; border-radius: var(--kit-radius-full); background: var(--kit-accent); }
+.kit-meter--ok .kit-meter__bar { background: var(--kit-ok); }
+.kit-meter--warn .kit-meter__bar { background: var(--kit-warn); }
+.kit-meter--error .kit-meter__bar { background: var(--kit-error); }
+/* Progress whose end is not known: role="progressbar" without aria-valuenow; the bar runs along the track. */
+.kit-progress[role="progressbar"]:not([aria-valuenow]) .kit-progress__bar { width: 40%; animation: kit-indeterminate 1.4s ease-in-out infinite; }
+@keyframes kit-indeterminate { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+@media (prefers-reduced-motion: reduce) { .kit-progress[role="progressbar"]:not([aria-valuenow]) .kit-progress__bar { width: 100%; animation: kit-pulse 1.4s ease-in-out infinite; } }

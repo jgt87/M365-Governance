@@ -34,8 +34,12 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 //   exclude  files left out, project-relative with forward slashes: copies of another repo's
 //            scripts, held by that repo's own ratchet (CommonShared's rendered checkers)
 const CONFIG = {
-  globs: ['src/**/*.{ts,tsx,js,jsx,mjs}', 'scripts/**/*.mjs'],
-  exclude: [],
+  globs: ['src/**/*.{ts,tsx,js,jsx,mjs}', 'server/**/*.ts', 'shared/**/*.ts', 'scripts/**/*.mjs'],
+  // Shared kit copies (held by the kit's own checks) and the generated icon file.
+  exclude: [
+    'src/styles/kit/kit-icons.js',
+    ...['AppShell', 'Drawer', 'Icon', 'Loading', 'MultiSelect', 'SearchBox', 'Tabs', 'Toast', 'Tooltip'].map((p) => `src/styles/kit/react/${p}.tsx`),
+  ],
 };
 const GLOBS = CONFIG.globs;
 const IS_TEST = /\.(test|spec)\.[cm]?[jt]sx?$/;

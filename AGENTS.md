@@ -15,7 +15,8 @@ never writes to the tenant. Plan and progress: `tasks/todo.md`, `docs/STATUS.md`
 
 ## Commands
 - Install: `npm install`
-- Dev: `npm run dev -- --port 5231` (never 3000/3100); server port 5230
+- Dev: `npm run dev` (Vite 5231, never 3000/3100) beside `npm run serve` or `npm run demo` (server 5230)
+- Icons: `npm run icons` after adding a name to `src/lib/icons.ts`
 - Test all: `npm test` · one file: `npx vitest run src/lib/format.test.ts`
 - Typecheck: `npm run typecheck`
 - Build: `npm run build` · preview the build: `npm run preview -- --port <port>`
@@ -25,8 +26,9 @@ never writes to the tenant. Plan and progress: `tasks/todo.md`, `docs/STATUS.md`
 "Done" means the check commands above pass. Report the command and its output, not just "tests pass".
 
 ## Architecture
-Planned (D-001); folders appear as `tasks/todo.md` steps land.
-- `server/` — Node server (`node --import tsx`), 127.0.0.1 only: sign-in, collectors, snapshot store, JSON API, static `dist/`.
+D-001.
+- `server/` — Node server (`node --import tsx`), 127.0.0.1 only: sign-in, collectors, snapshot store, JSON API, static `dist/` (allow-list rebuilt when `dist/index.html` changes).
+- `shared/` — snapshot schema, risk model and demo snapshot; imported by server and UI.
 - `server/collectors/` — one module per report (sites, links, labels, broad access); `fetch` injected.
 - `src/` — React dashboard; `src/lib` holds pure logic (risk model, filters, CSV) with co-located tests.
 - Ports: server 5230 (serves the built UI), Vite dev 5231 with `/api` proxied to 5230.
@@ -39,6 +41,8 @@ Planned (D-001); folders appear as `tasks/todo.md` steps land.
 
 ## Conventions & gotchas
 Each line: rule — reason (incident, YYYY-MM-DD). A later case rewords the line, never adds one.
+- Stop the server by the PID of its `node` process, not the `npm run` task — the npm wrapper stops and its node child keeps port 5230 (stale server, 2026-12-10).
+- The demo generator draws random numbers in a fixed order; keep the order in a refactor — golden hashes in `shared/riskModel.test.ts` fail otherwise (split, 2026-12-10).
 
 ## House rules
 - Every user-relevant change gets a line in `CHANGELOG.md` under `Unreleased`, in the same change.

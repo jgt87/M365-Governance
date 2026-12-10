@@ -42,3 +42,17 @@ Format and checks: CommonShared docs/09 §8, `templates/scripts/decisions.mjs`.
 - Intent: findings stand out by risk level; the interface itself stays quiet.
 - Decision: grey chrome; red for high risk, amber for medium, neutral grey for low, each with an icon and a word.
 - Revisit when: a second theme is added.
+
+## D-005 Sites the account cannot read are marked, not hidden — active
+- Date: 2026-12-10
+- By: operator
+- Intent: show the whole tenant even where per-site details cannot be read (D-002).
+- Decision: the full site list and per-site link counts come from the SharePoint site usage report; per-site checks run where the account can read; other sites show "Not readable" in every view.
+- Revisit when: D-002 changes.
+
+## D-006 No write-capable scope and no call that changes tenant data — active
+- Date: 2026-12-10
+- By: operator (proposed by the agent, confirmed 2026-12-10)
+- Intent: the tool can never change tenant data, even by a side effect.
+- Decision: request only read scopes. Leave out three calls: `GET /sites/{id}/permissions` and delta with `deltashowsharingchanges` (both need Sites.FullControl.All), and `extractSensitivityLabels` (a POST that can update file metadata). File labels are counted with SharePoint search (managed property `InformationProtectionLabelId`, a read-only query).
+- Revisit when: the label column proves incomplete in the live run (step 10).

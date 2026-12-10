@@ -1,6 +1,54 @@
-/* App-level base styles. Every colour and size comes from tokens.css. */
-.app { padding: var(--space-6); display: grid; gap: var(--space-4); max-width: 720px; }
-.muted { color: var(--muted); }
+/* App-level styles. Every colour and size comes from tokens (kit/tokens.css, tokens.css, theme.css). */
 
 /* Author display rules must never beat the hidden attribute. */
 [hidden] { display: none !important; }
+
+.muted { color: var(--muted); }
+
+/* design: kit AppShell takes an icon per link, but kit.css lays .kit-nav__item out as a block, so
+   the icon touches the label; centre and space them here until the kit fixes it. */
+.kit-nav__item { display: flex; align-items: center; gap: var(--kit-space-2); }
+.kit-nav__item .kit-icon { width: 16px; height: 16px; }
+
+/* Views */
+.view__intro { margin: 0 0 var(--kit-space-2); max-width: 75ch; text-wrap: pretty; }
+.view__filter { width: 16rem; max-width: 100%; }
+.view__count { font-variant-numeric: tabular-nums; }
+.view__export { margin-left: auto; }
+.kit-table-wrap--scroll { min-height: 12rem; }
+/* Table headers never wrap (el-table); the wrapper scrolls sideways instead. */
+.kit-table th { white-space: nowrap; }
+
+/* Rows that open the site drawer: the row is the pointer path, the first cell's button the keyboard path. */
+.data-row--open { cursor: pointer; }
+.table-open {
+  all: unset;
+  color: var(--ink);
+  font-weight: 500;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+@media (hover: hover) { .table-open:hover { text-decoration: underline; text-underline-offset: 0.2em; } }
+.table-open:focus-visible { outline: var(--ring-width) solid var(--ring); outline-offset: var(--ring-offset); border-radius: 2px; }
+:root[data-modality="pointer"] .table-open:focus-visible { outline: none; }
+
+/* Risk badges (D-004): soft fill, strong text, an icon and a word. */
+.risk-badge { display: inline-flex; align-items: center; gap: var(--kit-space-1); white-space: nowrap; }
+.risk-badge .kit-icon { width: 14px; height: 14px; }
+.risk-badge--high { background: var(--risk-high-soft); color: var(--risk-high); }
+.risk-badge--medium { background: var(--risk-medium-soft); color: var(--risk-medium); }
+.risk-badge--low { background: var(--risk-low-soft); color: var(--risk-low); }
+.risk-badge--unreadable { background: transparent; color: var(--risk-unreadable); outline: 1px dashed var(--risk-unreadable); outline-offset: -1px; }
+
+/* Header controls */
+.run-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--kit-space-2); min-width: 0; }
+.run-controls__user { max-width: 16rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.run-controls__msg { margin: 0; flex-basis: 100%; }
+
+/* Findings in the site drawer */
+.finding-list { display: grid; gap: var(--kit-space-3); padding: 0; margin: 0; list-style: none; }
+.finding-list__item { display: flex; align-items: flex-start; gap: var(--kit-space-3); }
+.finding-list__body { min-width: 0; }
+.finding-list__title { margin: 0; font-weight: 600; }
+.finding-list__why { margin: var(--kit-space-1) 0 0; }
+.finding-list__target { margin: var(--kit-space-1) 0 0; overflow-wrap: anywhere; }

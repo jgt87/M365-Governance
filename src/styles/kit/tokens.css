@@ -1,0 +1,164 @@
+/*
+  UI kit tokens, the default: neutral colours. Monochrome greys with a near-black accent, and chart
+  colours that stay apart for colour-blind readers (after the Okabe-Ito set). Every pair meets WCAG
+  AA in light and dark. Restyle a project by changing these values only; the components in kit.css
+  follow. Light by default, dark when the computer prefers it (or with data-theme="dark" on <html>;
+  data-theme="light" keeps it light). tokens-blue.css holds a blue palette in the same token names.
+*/
+:root {
+  color-scheme: light;   /* the browser draws its own parts (scrollbars, pickers) to match */
+  --kit-gradient-from: #5a5f66;
+  --kit-gradient-to: #1f2328;
+  --kit-gradient: linear-gradient(45deg, var(--kit-gradient-from) 0%, var(--kit-gradient-to) 100%);   /* design: the kit's one gradient, for the header band */
+  --kit-on-gradient: #ffffff;
+
+  --kit-accent: #1f2328;
+  --kit-title: #1f2328;
+  --kit-icon: #1f2328;
+  --kit-accent-hover: color-mix(in srgb, var(--kit-accent) 87%, white);
+  --kit-accent-soft: #ececee;
+  --kit-on-accent: #ffffff;
+  --kit-accent-2: #5a5f66;
+  /* Tints of the accent for surfaces (the accent at 8, 16 and 32 % over the surface): a hovered row,
+     a selected row, a picked chip; text on them stays --kit-text. */
+  --kit-accent-tint-1: color-mix(in srgb, var(--kit-accent) 8%, var(--kit-surface));
+  --kit-accent-tint-2: color-mix(in srgb, var(--kit-accent) 16%, var(--kit-surface));
+  --kit-accent-tint-3: color-mix(in srgb, var(--kit-accent) 32%, var(--kit-surface));
+
+  --kit-bg: #f6f6f7;
+  --kit-surface: #ffffff;
+  --kit-surface-2: #eeeef0;
+  --kit-border: #dcdde0;
+  --kit-border-strong: #6e737a;
+  --kit-text: #1f2328;
+  --kit-text-muted: #5a5f66;
+
+  --kit-ok: #1f7a4a;
+  --kit-ok-soft: #e7f4ed;
+  --kit-warn: #8a5a00;
+  --kit-warn-soft: #fbf1dc;
+  --kit-error: #b42318;
+  --kit-error-soft: #fbe9e7;
+
+  --kit-chart-1: #0072b2;
+  --kit-chart-2: #b85000;
+  --kit-chart-3: #007a5a;
+  --kit-chart-4: #a8578a;
+  --kit-chart-5: #8a6a00;
+  --kit-chart-6: #5a5f66;
+
+  /* Type: Arial first (on every computer, nothing to download). Headings and labels in sentence
+     case ("Totals", not "TOTALS"). */
+  --kit-font: Arial, "Helvetica Neue", Helvetica, "Segoe UI", system-ui, sans-serif;
+  --kit-font-mono: "Cascadia Mono", Consolas, "Courier New", monospace;
+  --kit-text-2xs: 0.6875rem;
+  --kit-text-xs: 0.75rem;
+  --kit-text-sm: 0.875rem;
+  --kit-text-md: 1rem;
+  --kit-text-lg: 1.25rem;
+  --kit-text-xl: 1.625rem;
+  --kit-line: 1.5;
+
+  /* Space, on a 4px scale. */
+  --kit-space-1: 0.25rem;
+  --kit-space-2: 0.5rem;
+  --kit-space-3: 0.75rem;
+  --kit-space-4: 1rem;
+  --kit-space-5: 1.5rem;
+  --kit-space-6: 2rem;
+  --kit-space-7: 3rem;
+
+  /* Scrollbars: a thin handle on a see-through track (the area behind shows), the accent on hover. */
+  --kit-scroll-thumb: var(--kit-border-strong);
+  --kit-scroll-thumb-hover: var(--kit-accent);
+
+  /* One page grid: the header, the content and the footer share these edges. */
+  --kit-page-width: 1200px;
+  --kit-page-pad: 1.5rem;
+
+  --kit-radius-sm: 4px;
+  --kit-radius: 6px;
+  --kit-radius-lg: 10px;
+  --kit-shadow: 0 1px 2px rgba(20, 20, 30, 0.06), 0 2px 8px rgba(20, 20, 30, 0.06);
+  --kit-backdrop: rgba(10, 10, 20, 0.4);
+  --kit-focus: 0 0 0 2px var(--kit-surface), 0 0 0 4px var(--kit-accent);
+  --kit-speed: 140ms;
+  --kit-speed-slow: 280ms;
+  /* Motion of a thing already on screen (a tab or segment indicator, a switch knob). */
+  --kit-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  /* Layers (z-index) of the parts that sit over the page, from low to high: the sticky filter bar,
+     menus, list panels and popovers, info tips, toasts, the skip link. */
+  --kit-z-sticky: 5;
+  --kit-z-dropdown: 30;
+  --kit-z-tip: 40;
+  --kit-z-toast: 50;
+  --kit-z-skip: 100;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --kit-gradient-to: #2b2f34;
+    --kit-accent: #e6e6e6;
+  --kit-title: #ededee;
+  --kit-icon: #ededee;
+    --kit-title: #ededee;
+    --kit-icon: #ededee;
+    --kit-accent-hover: color-mix(in srgb, var(--kit-accent) 20%, white);
+    --kit-accent-soft: #2e3034;
+    --kit-on-accent: #1f2328;
+    --kit-bg: #141517;
+    --kit-surface: #1c1d1f;
+    --kit-surface-2: #26282b;
+    --kit-border: #36383c;
+    --kit-border-strong: #8a8f96;
+    --kit-text: #ededee;
+    --kit-text-muted: #a8acb2;
+    --kit-ok: #5cc28c;
+    --kit-ok-soft: #17291f;
+    --kit-warn: #e0b04f;
+    --kit-warn-soft: #2e2512;
+    --kit-error: #f07a6e;
+    --kit-error-soft: #321a18;
+    --kit-chart-1: #56b4e9;
+    --kit-chart-2: #f07a3a;
+    --kit-chart-3: #2bb68a;
+    --kit-chart-4: #d48ab8;
+    --kit-chart-5: #e69f00;
+    --kit-chart-6: #b8bec6;
+    --kit-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.4);
+    --kit-focus: 0 0 0 2px var(--kit-surface), 0 0 0 4px var(--kit-accent);
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --kit-gradient-to: #2b2f34;
+  --kit-accent: #e6e6e6;
+  --kit-title: #ededee;
+  --kit-icon: #ededee;
+  --kit-accent-hover: color-mix(in srgb, var(--kit-accent) 20%, white);
+  --kit-accent-soft: #2e3034;
+  --kit-on-accent: #1f2328;
+  --kit-bg: #141517;
+  --kit-surface: #1c1d1f;
+  --kit-surface-2: #26282b;
+  --kit-border: #36383c;
+  --kit-border-strong: #8a8f96;
+  --kit-text: #ededee;
+  --kit-text-muted: #a8acb2;
+  --kit-ok: #5cc28c;
+  --kit-ok-soft: #17291f;
+  --kit-warn: #e0b04f;
+  --kit-warn-soft: #2e2512;
+  --kit-error: #f07a6e;
+  --kit-error-soft: #321a18;
+  --kit-chart-1: #56b4e9;
+  --kit-chart-2: #f07a3a;
+  --kit-chart-3: #2bb68a;
+  --kit-chart-4: #d48ab8;
+  --kit-chart-5: #e69f00;
+  --kit-chart-6: #b8bec6;
+  --kit-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.4);
+  --kit-focus: 0 0 0 2px var(--kit-surface), 0 0 0 4px var(--kit-accent);
+}

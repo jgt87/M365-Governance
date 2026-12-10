@@ -1,0 +1,55 @@
+/*
+ * Project theme (DESIGN.md). Two layers: the kit's neutral palette (kit/tokens.css) is the raw
+ * layer; the role tokens of tokens.css point at it here. Risk colours are a domain group (D-004):
+ * they mark findings only, never chrome, and always come with an icon and a word.
+ */
+:root {
+  --bg: var(--kit-bg);
+  --surface: var(--kit-surface);
+  --raised: var(--kit-surface);
+  --border: var(--kit-border);
+  --border-strong: var(--kit-border-strong);
+  --ink: var(--kit-text);
+  --muted: var(--kit-text-muted);
+  --faint: var(--kit-text-muted);
+  --accent: var(--kit-accent);
+  --accent-hover: var(--kit-accent-hover);
+  --accent-soft: var(--kit-accent-soft);
+  --on-accent: var(--kit-on-accent);
+  --ring: var(--kit-accent);
+  --danger: var(--kit-error);
+  --danger-soft: var(--kit-error-soft);
+  --warn: var(--kit-warn);
+  --warn-soft: var(--kit-warn-soft);
+
+  /* risk: raw values, light */
+  --risk-high: #b42318;
+  --risk-high-soft: #fbe9e7;
+  --risk-medium: #8a5a00;
+  --risk-medium-soft: #fbf1dc;
+  --risk-low: #5a5f66;
+  --risk-low-soft: #ececee;
+  --risk-unreadable: #6e737a;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --risk-high: #f07a6e;
+    --risk-high-soft: #321a18;
+    --risk-medium: #e0b04f;
+    --risk-medium-soft: #2e2512;
+    --risk-low: #a8acb2;
+    --risk-low-soft: #2e3034;
+    --risk-unreadable: #8a8f96;
+  }
+}
+
+:root[data-theme="dark"] {
+  --risk-high: #f07a6e;
+  --risk-high-soft: #321a18;
+  --risk-medium: #e0b04f;
+  --risk-medium-soft: #2e2512;
+  --risk-low: #a8acb2;
+  --risk-low-soft: #2e3034;
+  --risk-unreadable: #8a8f96;
+}

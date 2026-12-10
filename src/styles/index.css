@@ -1,3 +1,6 @@
 @import "tailwindcss";
+@import "./kit/tokens.css";
 @import "./tokens.css";
+@import "./theme.css";
+@import "./kit/kit.css";
 @import "./base.css";
