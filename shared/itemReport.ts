@@ -1,10 +1,12 @@
 // The item report: one self-contained HTML file for one item (a SharePoint site) from a stored
 // run, for its owner. The operator uploads it to the site's Site Pages or sends it; the tool never
 // uploads it (D-006). SharePoint shows such a page in a frame without network access, so the file
-// holds everything: no scripts, no links to load, every tenant value escaped at this sink.
+// holds everything: no scripts, nothing to load, every tenant value escaped at this sink. Its only
+// links are https addresses in the tenant (folders of listed files), opened by the reader.
 import { CELL_TEXT, NUMERIC } from "./cellText";
 import { sortByRisk, type ItemFinding } from "./findings";
 import { formatCount, formatDateTime, formatNumber } from "./format";
+import { groupSummary, type ItemSection, type SectionCell, type SectionGroup } from "./itemSections";
 import { RISK_LEVELS, type Readability, type RiskLevel } from "./model";
 import { FINDING_KEY, FINDINGS_VIEW, ruleFor, VIEW_DEFS } from "./registry";
 import type { Row } from "./rows";
@@ -31,6 +33,8 @@ export interface ReportInput {
   scannedAt: string | null;
   findings: ItemFinding[];
   views: ReportView[];
+  /** The module's extra groups for the item (ModuleDef.sections). */
+  sections: ItemSection[];
 }
 
 const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -80,6 +84,24 @@ function viewPart(v: ReportView): string {
   return `<h2>${esc(v.def.title)}</h2>${more}<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
 }
 
+function sectionCell(c: SectionCell): string {
+  return `<td>${c.href ? `<a href="${esc(c.href)}" rel="noreferrer" target="_blank">${esc(c.text)}</a>` : esc(c.text)}</td>`;
+}
+
+/** One group: a <details> row that opens to its rows (no script), or a plain row with none kept. */
+function sectionGroup(s: ItemSection, g: SectionGroup): string {
+  const summary = `<span class="group__label">${esc(g.label)}</span> <span class="muted">${esc(groupSummary(g, s.noun))}</span>`;
+  if (g.rows.length === 0) return `<div class="group group--empty">${summary}</div>`;
+  const head = s.columns.map((c) => `<th>${esc(c)}</th>`).join("");
+  const body = g.rows.map((r) => `<tr>${r.map(sectionCell).join("")}</tr>`).join("");
+  return `<details class="group"><summary>${summary}</summary><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></details>`;
+}
+
+function sectionPart(s: ItemSection): string {
+  if (s.groups.length === 0) return "";
+  return `<h2>${esc(s.title)}</h2><p class="muted">${esc(s.intro)}</p>${s.groups.map((g) => sectionGroup(s, g)).join("")}`;
+}
+
 /** A warning when the item was not read in full: silence must not read as safe. */
 function readNote(r: Readability): string {
   if (r === "full") return "";
@@ -126,6 +148,8 @@ th{background:var(--kit-surface-2);font-weight:600;white-space:nowrap}.num,.find
 .counts{display:flex;flex-wrap:wrap;gap:16px;list-style:none;margin:12px 0 20px;padding:0}
 .count{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--kit-border);border-radius:6px;padding:4px 12px 4px 4px;background:var(--kit-surface)}
 .count__n{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.group{border-bottom:1px solid var(--kit-border);padding:6px 8px}.group summary{cursor:pointer}.group__label{font-weight:600}
+.group table{margin:4px 0 8px}a{color:var(--kit-accent)}
 .risk{border-radius:4px;padding:1px 6px;font-size:12px;font-weight:600;white-space:nowrap}
 .risk--high{background:var(--risk-high-soft);color:var(--risk-high)}.risk--medium{background:var(--risk-medium-soft);color:var(--risk-medium)}.risk--low{background:var(--risk-low-soft);color:var(--risk-low)}
 @media print{.band{background:none;color:var(--kit-text);padding:0}main{padding:0}.note{border-color:var(--kit-text)}}`;
@@ -145,7 +169,7 @@ export function itemReport(r: ReportInput): string {
 <title>${esc(r.title)}: risk report</title><style>${STYLE}</style></head>
 <body><header class="band"><h1>${esc(r.title)}</h1><p>${facts}</p></header><main>
 <p class="note">This report shows the state at the time of the run above; it does not update. It names files, links and people: keep it readable for the owners only.</p>
-${readNote(r.readability)}${findingsPart(r.findings)}${r.views.map(viewPart).join("\n")}
+${readNote(r.readability)}${findingsPart(r.findings)}${r.views.map(viewPart).join("\n")}${r.sections.map(sectionPart).join("\n")}
 <p class="muted">Made by M365 Governance, read-only, from run ${esc(r.runId)}.</p></main></body></html>
 `;
 }

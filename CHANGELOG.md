@@ -8,6 +8,7 @@ versions follow [SemVer](https://semver.org/).
 ### Added
 - Findings when a site's sensitivity label does not match the most sensitive label on its files: "Site label below its files' labels" (medium; also when the site has no label) and "Site label above its files' labels" (low). Labels are compared by their sensitivity value in Microsoft Purview.
 - File labels view: a "Cannot take a label" column with the documents of other types per site (text files, archives, pictures and others).
+- Site panel and site report: "Files that cannot take a label", with a count per file type. Open a type to see its newest files, each with its folder (a link) and the date of its last change. The 200 newest files per site are listed; set `M365GOV_OTHER_FILES_PER_SITE` for another number. The counts are always complete.
 - The Start menu and desktop shortcuts "M365 Governance" show the app's shield icon. Each start puts the Start menu shortcut back when it is missing, also for an install from an earlier version.
 
 ### Changed

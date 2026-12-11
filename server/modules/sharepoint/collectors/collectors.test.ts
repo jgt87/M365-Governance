@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { fakeFetch } from "../../../../tests/helpers/fakeFetch";
 import { ReadOnlyClient } from "../../../graph/client";
 import { classifyLogin, collectBroad, realRoles } from "./broad";
-import { collectLabels, documentQueryUrl, labelQueryUrl, labelsFromSearch, otherFilesOf, topLabel } from "./labels";
+import { collectLabels, labelQueryUrl, labelsFromSearch, topLabel } from "./labels";
+import { documentQueryUrl, otherFileOf, otherFilesOf, otherListUrl, otherTypesOf } from "./otherFiles";
 import { expiry, linkFromPermission, parseSharingGroup } from "./links";
 import { spPath, spString } from "./sharepoint";
 import { siteFromReport, titleFromUrl, urlKey } from "./sites";
@@ -125,21 +126,65 @@ describe("labels", () => {
     expect(q.startsWith(`${SITE}/_api/search/query?`)).toBe(true);
     const all = decodeURIComponent(documentQueryUrl(SITE));
     expect(all).toContain(`querytext='path:"${SITE}" IsDocument:true'`);
-    expect(all).not.toContain("refiners");
+    expect(all).toContain("refiners='FileExtension(filter=600/0/*)'");
+    const list = decodeURIComponent(otherListUrl(SITE, 500, 200));
+    expect(list).toContain(`querytext='path:"${SITE}" IsDocument:true -FileExtension:doc -FileExtension:docx `);
+    expect(list).toContain(" -FileExtension:pdf'");
+    expect(list).toContain("sortlist='LastModifiedTime:descending'");
+    expect(list).toContain("startrow=500&rowlimit=200");
+    expect(list).not.toContain("rowlimit=0");
   });
+});
 
-  it("counts the documents that cannot take a label, and reads both counts with GET", async () => {
+describe("files that cannot take a label", () => {
+  const body = (total: number, extra: object = {}) => ({ PrimaryQueryResult: { RelevantResults: { TotalRows: total, ...extra }, RefinementResults: { Refiners: [
+    { Name: "InformationProtectionLabelId", Entries: [] },
+    { Name: "FileExtension", Entries: [{ RefinementName: "docx", RefinementCount: 90 }, { RefinementName: "TXT", RefinementCount: "25" }, { RefinementName: "zip", RefinementCount: 5 }, { RefinementName: "png", RefinementCount: 0 }] },
+  ] } } });
+  const row = (name: string, type: string, at: string) => ({ Cells: [
+    { Key: "Filename", Value: name }, { Key: "Path", Value: `${SITE}/Shared Documents/${name}` }, { Key: "FileExtension", Value: type }, { Key: "LastModifiedTime", Value: at },
+  ] });
+
+  it("counts per extension, leaving out the types that take a label", () => {
     expect(otherFilesOf(120, 100)).toBe(20);
     expect(otherFilesOf(90, 100)).toBe(0);
     expect(otherFilesOf(null, 100)).toBeNull();
-    const total = (n: number) => ({ PrimaryQueryResult: { RelevantResults: { TotalRows: n }, RefinementResults: { Refiners: [{ Name: "InformationProtectionLabelId", Entries: [] }] } } });
-    const f = fakeFetch({ [labelQueryUrl(SITE)]: [{ status: 200, body: total(100) }], [documentQueryUrl(SITE)]: [{ status: 200, body: total(130) }] });
+    expect(otherTypesOf(body(0).PrimaryQueryResult.RefinementResults.Refiners[1]!.Entries)).toEqual({ txt: 25, zip: 5 });
+    expect(otherTypesOf([{ RefinementName: "", RefinementCount: 2 }, { RefinementName: ".PDF", RefinementCount: 3 }])).toEqual({ "(none)": 2 });
+  });
+
+  it("reads the counts and the newest files with GET, page by page up to the limit", async () => {
+    const page1 = body(130, { Table: { Rows: [row("a.txt", "txt", "2026-12-01T10:00:00Z"), row("b.zip", "zip", "2026-11-30T10:00:00Z")] } });
+    const page2 = body(130, { Table: { Rows: { results: [row("c.txt", "txt", "2026-11-29T10:00:00Z")] } } });
+    const f = fakeFetch({
+      [labelQueryUrl(SITE)]: [{ status: 200, body: body(100) }],
+      [documentQueryUrl(SITE)]: [{ status: 200, body: body(130) }],
+      [otherListUrl(SITE, 0, 3)]: [{ status: 200, body: page1 }],
+      [otherListUrl(SITE, 2, 1)]: [{ status: 200, body: page2 }],
+    });
     const c = new ReadOnlyClient({ fetch: f.fetch, token: async () => "t" });
-    expect(await collectLabels(c, { id: "s1", url: SITE }, new Map())).toMatchObject({ files: 100, otherFiles: 30, complete: true });
+    const got = await collectLabels(c, { id: "s1", url: SITE }, new Map(), 3);
+    expect(got).toMatchObject({ files: 100, otherFiles: 30, otherTypes: { txt: 25, zip: 5 }, complete: true });
+    expect(got.otherList).toEqual([
+      { name: "a.txt", type: "txt", url: `${SITE}/Shared Documents/a.txt`, modified: "2026-12-01T10:00:00Z" },
+      { name: "b.zip", type: "zip", url: `${SITE}/Shared Documents/b.zip`, modified: "2026-11-30T10:00:00Z" },
+      { name: "c.txt", type: "txt", url: `${SITE}/Shared Documents/c.txt`, modified: "2026-11-29T10:00:00Z" },
+    ]);
     expect(f.calls.every((x) => x.method === "GET")).toBe(true);
-    // A failed total leaves the other files unknown; the label counts stay.
-    const g = fakeFetch({ [labelQueryUrl(SITE)]: [{ status: 200, body: total(100) }] });
+  });
+
+  it("keeps the label counts when a later request fails", async () => {
+    const g = fakeFetch({ [labelQueryUrl(SITE)]: [{ status: 200, body: body(100) }] });
     const d = new ReadOnlyClient({ fetch: g.fetch, token: async () => "t" });
-    expect(await collectLabels(d, { id: "s1", url: SITE }, new Map())).toMatchObject({ files: 100, otherFiles: null });
+    expect(await collectLabels(d, { id: "s1", url: SITE }, new Map(), 3)).toMatchObject({ files: 100, otherFiles: null, otherTypes: null, otherList: null });
+    // Counts read, list failed: the counts stay, the list is null.
+    const h = fakeFetch({ [labelQueryUrl(SITE)]: [{ status: 200, body: body(100) }], [documentQueryUrl(SITE)]: [{ status: 200, body: body(130) }] });
+    const e = new ReadOnlyClient({ fetch: h.fetch, token: async () => "t" });
+    expect(await collectLabels(e, { id: "s1", url: SITE }, new Map(), 3)).toMatchObject({ otherFiles: 30, otherTypes: { txt: 25, zip: 5 }, otherList: null });
+  });
+
+  it("reads a file from a search row; a row without an address is skipped", () => {
+    expect(otherFileOf(new Map([["Path", `${SITE}/x/report`], ["FileExtension", ""], ["Filename", null], ["LastModifiedTime", null]]))).toEqual({ name: "report", type: "(none)", url: `${SITE}/x/report`, modified: null });
+    expect(otherFileOf(new Map([["Filename", "a.txt"]]))).toBeNull();
   });
 });

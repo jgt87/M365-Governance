@@ -11,6 +11,8 @@ export const RISK_ICON: Record<RiskLevel, IconName> = { high: "shield-alert", me
 export const SCAN_ICON: IconName = "scan-search";
 /** The icon of a link that downloads a file (CSV export, item report). */
 export const DOWNLOAD_ICON: IconName = "download";
+/** The icon after a link that opens in a new tab (site address, folder of a listed file). */
+export const EXTERNAL_LINK_ICON: IconName = "external-link";
 
 /** The tooltip of SCANNED_EARLIER beside a scan time in a table. */
 /** The tooltip of an item report link. */

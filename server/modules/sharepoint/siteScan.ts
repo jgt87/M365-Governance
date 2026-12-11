@@ -31,6 +31,8 @@ export interface ScanOptions {
   labelNames: LabelCatalog;
   /** Shared items per site whose links are read; the usage report still counts all links. */
   maxLinkItems: number;
+  /** Files of a type that cannot take a label, listed per site (newest first); counts stay complete. */
+  maxOtherFiles: number;
 }
 
 export interface ScanResult {
@@ -77,7 +79,7 @@ export async function scanSite(c: ReadOnlyClient, site: Site, o: ScanOptions): P
     if (v.read < v.items) steps.notes.push(`Links read for ${v.read} of ${v.items} shared items (limit per site).`);
   });
   await steps.run("broad", () => collectBroad(c, ref), (v) => { b.broad = v; });
-  await steps.run("labels", () => collectLabels(c, ref, o.labelNames), (v) => { b.labels = [v]; });
+  await steps.run("labels", () => collectLabels(c, ref, o.labelNames, o.maxOtherFiles), (v) => { b.labels = [v]; });
   const partial = steps.failed.length > 0 || steps.notes.length > 0;
   b.site = { ...s, title: p.title, owners, readability: partial ? "partial" : "full", readError: steps.readError() };
   return { bundle: b, errors: steps.errors };

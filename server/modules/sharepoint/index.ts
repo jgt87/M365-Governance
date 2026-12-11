@@ -34,7 +34,7 @@ async function scan(m: ModuleRun): Promise<void> {
   const waiting = (m.run.pending("sharepoint", only ? Number.MAX_SAFE_INTEGER : m.limits.sitesPerRun) as SiteBundle[])
     .map((b) => b.site)
     .filter((s) => !only || only.has(urlKey(s.url)));
-  const options: ScanOptions = { labelNames: await namesOf(m), maxLinkItems: m.limits.linkItemsPerSite };
+  const options: ScanOptions = { labelNames: await namesOf(m), maxLinkItems: m.limits.linkItemsPerSite, maxOtherFiles: m.limits.otherFilesPerSite };
   let done = 0;
   await mapPool(waiting, m.limits.parallelSites, async (site) => {
     const r = await scanSite(m.client, site, options).catch((err: unknown) => ({

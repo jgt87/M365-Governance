@@ -24,12 +24,5 @@ export function siteFacts(site: Site): [string, string][] {
   ];
 }
 
-/** Only https links are rendered as links (security rules: URLs in href). */
-export function safeHref(url: string): string | null {
-  try {
-    const u = new URL(url);
-    return u.protocol === "https:" ? u.href : null;
-  } catch {
-    return null;
-  }
-}
+/** Only https links are rendered as links; one check for the panel and the item report. */
+export { safeHref } from "../../../shared/itemSections";

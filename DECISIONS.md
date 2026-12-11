@@ -163,3 +163,10 @@ Format and checks: CommonShared docs/09 §8, `templates/scripts/decisions.mjs`.
 - Intent: "Many files without a sensitivity label" counts only files that could have one; text files, archives and pictures do not make it.
 - Decision: the label query of each site keeps to the extensions in `LABEL_FILE_TYPES` (shared SharePoint model): the Office types whose label SharePoint reads on upload, and PDF, as Microsoft Learn lists them. A second search query counts all documents; the difference is "Cannot take a label" in the File labels view (empty when that query fails). MP4 is left out: a tenant turns it on, and a read-only run cannot see that setting. Runs before this count all documents as files.
 - Revisit when: Microsoft adds file types, or the operator wants MP4 counted.
+
+## D-022 Files that cannot take a label: counts per type, the newest files listed — active
+- Date: 2026-12-11
+- By: operator ("a to all": site panel and site report; 200 newest files per site, a setting; name, folder link, last change; commit first)
+- Intent: the site owner sees which documents can never carry a label, per file type, and can open each type to find them.
+- Decision: the all-documents query of D-021 also counts per extension (refiner `FileExtension(filter=600/0/*)`). A third search query, run only when the site has such files, reads the newest of them (`sortlist=LastModifiedTime:descending`, pages of 500) up to `M365GOV_OTHER_FILES_PER_SITE` (default 200, 0 lists none); the counts stay complete. Per file the run keeps its name, address and last change, not who changed it. Modules give such groups through `ModuleDef.sections`; the item panel shows them as kit accordions and the item report as `<details>`, which need no script; folder links are https only.
+- Revisit when: the operator wants the files in a view of their own (sortable, CSV), more details per file, or a different limit.

@@ -4,6 +4,7 @@ import type { ModuleDef } from "../../moduleDef";
 import { MAX_SELECTED_SITES, siteBundleSchema, siteUrlSchema, type Site, type SiteBundle } from "./model";
 import { rowsForBundle } from "./rows";
 import { RULES, RULES_VERSION } from "./rules";
+import { siteSections } from "./sections";
 import { SP_VIEWS } from "./views";
 import { SP_NOUN } from "./words";
 
@@ -26,5 +27,6 @@ export const sharepoint: ModuleDef<SiteBundle> = {
   bundleSchema: siteBundleSchema,
   item: (b) => ({ id: b.site.id, title: b.site.title, readability: b.site.readability, priority: scanPriority(b.site) }),
   rowsFor: rowsForBundle,
+  sections: siteSections,
   selectionSchema: z.array(siteUrlSchema).min(1).max(MAX_SELECTED_SITES),
 };

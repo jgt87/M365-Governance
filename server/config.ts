@@ -2,6 +2,7 @@
 import path from "node:path";
 import { z } from "zod";
 import { MODULE_IDS, type ModuleId } from "../shared/model";
+import type { RunLimits } from "./modules/collector";
 
 const flag = z.enum(["0", "1"]).default("0").transform((v) => v === "1");
 
@@ -15,6 +16,8 @@ const envSchema = z.object({
   // are read, sites scanned at once.
   M365GOV_SITES_PER_RUN: z.coerce.number().int().min(1).max(1_000_000).default(5000),
   M365GOV_LINK_ITEMS_PER_SITE: z.coerce.number().int().min(1).max(100_000).default(500),
+  // Files of a type that cannot take a label, listed per site, newest first; 0 lists none (D-022).
+  M365GOV_OTHER_FILES_PER_SITE: z.coerce.number().int().min(0).max(100_000).default(200),
   M365GOV_PARALLEL_SITES: z.coerce.number().int().min(1).max(32).default(8),
   M365GOV_DEMO_SITES: z.coerce.number().int().min(1).max(200_000).default(20),
   // The modules a run reads, comma-separated; sign-in asks only for their scopes.
@@ -35,7 +38,7 @@ export interface Config {
   tenantId: string | null;
   dataDir: string;
   distDir: string;
-  limits: { sitesPerRun: number; linkItemsPerSite: number; parallelSites: number };
+  limits: RunLimits;
 }
 
 export class ConfigError extends Error {}
@@ -55,7 +58,10 @@ export function loadConfig(env: NodeJS.ProcessEnv, root: string): Config {
     demo: e.M365GOV_DEMO,
     demoSites: e.M365GOV_DEMO_SITES,
     modules: e.M365GOV_MODULES,
-    limits: { sitesPerRun: e.M365GOV_SITES_PER_RUN, linkItemsPerSite: e.M365GOV_LINK_ITEMS_PER_SITE, parallelSites: e.M365GOV_PARALLEL_SITES },
+    limits: {
+      sitesPerRun: e.M365GOV_SITES_PER_RUN, linkItemsPerSite: e.M365GOV_LINK_ITEMS_PER_SITE,
+      otherFilesPerSite: e.M365GOV_OTHER_FILES_PER_SITE, parallelSites: e.M365GOV_PARALLEL_SITES,
+    },
     clientId: e.M365GOV_CLIENT_ID ?? null,
     tenantId: e.M365GOV_TENANT_ID ?? null,
     dataDir: path.resolve(root, e.M365GOV_DATA_DIR),

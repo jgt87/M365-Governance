@@ -3,6 +3,7 @@
 // shared/modules.ts; nothing else in the common code names a module.
 import type { z } from "zod";
 import type { Finding, RiskRule } from "./findings";
+import type { ItemSection } from "./itemSections";
 import type { ModuleId, Readability } from "./model";
 import type { Row } from "./rows";
 import type { ViewDef } from "./viewDefs";
@@ -35,6 +36,8 @@ export interface ModuleDef<B = unknown> {
   item(bundle: B): ItemFacts;
   /** The bundle's rows in the module's own views (not the findings view), and its findings. */
   rowsFor(bundle: B, now: number): { findings: Finding[]; rows: Record<string, Row[]> };
+  /** Extra groups for one item, shown in the item panel and the item report; [] for none. */
+  sections(bundle: B): ItemSection[];
   /** The items an operator may name for a scan of only those (SharePoint: site addresses). */
   selectionSchema: z.ZodType<string[]>;
 }

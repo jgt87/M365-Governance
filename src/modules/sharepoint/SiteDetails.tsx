@@ -1,7 +1,7 @@
 // SharePoint in the dashboard: view icons and the site facts in the item panel.
 import { siteBundleSchema, type SiteBundle } from "../../../shared/modules/sharepoint/model";
 import { formatDateTime } from "../../lib/format";
-import { NO_VALUE } from "../../lib/wording";
+import { EXTERNAL_LINK_ICON, NO_VALUE } from "../../lib/wording";
 import { Icon } from "../../styles/kit/react/Icon";
 import type { ItemProps, ModuleUi } from "../moduleUi";
 import { safeHref, siteFacts } from "./siteFacts";
@@ -24,7 +24,7 @@ function SiteDetails({ bundle, scannedAt }: ItemProps<SiteBundle>) {
       <dd>
         {href ? (
           <a className="kit-link" href={href} rel="noreferrer" target="_blank">
-            {site.url} <Icon label="opens in a new tab" name="external-link" />
+            {site.url} <Icon label="opens in a new tab" name={EXTERNAL_LINK_ICON} />
           </a>
         ) : (
           site.url

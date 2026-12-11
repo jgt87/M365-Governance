@@ -2,7 +2,7 @@
 // reserved `.example` domain. Deterministic: the same seed gives the same tenant.
 import { DEMO_DOMAIN, DEMO_START, rng } from "../../demoData";
 import type { CollectError, Person } from "../../model";
-import { EDIT_LINK, type BroadGrant, type LibraryLabels, type SharingLink, type Site, type SiteRecords } from "./model";
+import { EDIT_LINK, type BroadGrant, type LibraryLabels, type OtherFile, type SharingLink, type Site, type SiteRecords } from "./model";
 
 export { DEMO_DOMAIN };
 const HOST = "https://demo-tenant.sharepoint.example";
@@ -101,14 +101,47 @@ function demoLinks(R: Rand, site: Site, now: number): SharingLink[] {
   }));
 }
 
-function demoLabels(R: Rand, site: Site): LibraryLabels {
+/** Demo file types that cannot take a label: share of the other files and a file name. */
+const OTHER_TYPES = [
+  { type: "txt", share: 0.4, name: "notes" },
+  { type: "png", share: 0.25, name: "screenshot" },
+  { type: "zip", share: 0.15, name: "export" },
+  { type: "csv", share: 0.2, name: "data" },
+] as const;
+/** Demo files listed per type: few, so a type shows "the newest … listed". */
+const DEMO_LISTED = 6;
+const HOUR_MS = 3_600_000;
+
+/** Counts per type and the newest files, from the count alone: no random draw (the draw order stays). */
+function demoOthers(site: Site, otherFiles: number, now: number): Pick<LibraryLabels, "otherTypes" | "otherList"> {
+  const otherTypes: Record<string, number> = {};
+  const otherList: OtherFile[] = [];
+  let left = otherFiles;
+  OTHER_TYPES.forEach((t, k) => {
+    const count = k === OTHER_TYPES.length - 1 ? left : Math.floor(otherFiles * t.share);
+    left -= count;
+    if (count === 0) return;
+    otherTypes[t.type] = count;
+    for (let i = 0; i < Math.min(count, DEMO_LISTED); i++) {
+      const name = `${t.name}-${i + 1}.${t.type}`;
+      otherList.push({ name, type: t.type, url: `${site.url}/Shared Documents/Archive/${name}`, modified: new Date(now - (i * OTHER_TYPES.length + k + 1) * 26 * HOUR_MS).toISOString() });
+    }
+  });
+  otherList.sort((a, b) => (b.modified ?? "").localeCompare(a.modified ?? ""));
+  return { otherTypes, otherList };
+}
+
+function demoLabels(R: Rand, site: Site, now: number): LibraryLabels {
   const files = Math.floor(R.r() * 5000);
   const labelled = Math.floor(files * R.r());
   const internal = Math.floor(labelled * 0.6);
   const byLabel = { [INTERNAL.name]: internal, [CONFIDENTIAL.name]: labelled - internal };
   // Documents of other types: a share of the files, with no random draw (the draw order stays).
   const otherFiles = Math.floor(files / 6);
-  return { siteId: site.id, driveId: `${site.id}-drive`, library: "Documents", files, labelled, byLabel, complete: site.readability === "full", top: topOf(internal, labelled - internal), otherFiles };
+  return {
+    siteId: site.id, driveId: `${site.id}-drive`, library: "Documents", files, labelled, byLabel, complete: site.readability === "full",
+    top: topOf(internal, labelled - internal), otherFiles, ...demoOthers(site, otherFiles, now),
+  };
 }
 
 function demoBroad(R: Rand, siteId: string): BroadGrant[] {
@@ -141,7 +174,7 @@ export function demoTenant(seed = 7, now = DEMO_START, count = SITE_NAMES.length
     sites.push(site);
     if (site.readability === "none" || site.readability === "pending") continue;
     links.push(...demoLinks(R, site, now));
-    labels.push(demoLabels(R, site));
+    labels.push(demoLabels(R, site, now));
     broad.push(...demoBroad(R, site.id));
   }
   return {

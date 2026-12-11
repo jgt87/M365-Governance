@@ -54,7 +54,8 @@ The site report for a site owner, to put in the site's Site Pages library:
 - File labels: labelled and unlabelled files per site, counted by SharePoint search over the
   file types SharePoint can label (Word, Excel, PowerPoint and PDF), with the other documents
   counted apart, and a finding when the site label does not match the most sensitive label on
-  its files.
+  its files. The site panel and the site report count the other documents per file type; open a
+  type to see its newest files, with a link to their folder.
 - Broad access: sites open to "Everyone", "Everyone except external users" or large groups.
 - A risk level (high, medium, low) with its reason for each finding.
 - Large tenants: the usage report scores every site; the detailed scan takes the highest-risk
@@ -141,6 +142,7 @@ Limits for large tenants (D-007), all optional:
 |---|---|---|
 | `M365GOV_SITES_PER_RUN` | 5000 | Sites scanned in detail per run, highest risk first; the rest wait for the next run |
 | `M365GOV_LINK_ITEMS_PER_SITE` | 500 | Shared items per site whose links are read; a site over it is marked "Partly read" |
+| `M365GOV_OTHER_FILES_PER_SITE` | 200 | Files of a type that cannot take a label, listed per site, newest first (0 lists none); the counts per type are always complete |
 | `M365GOV_PARALLEL_SITES` | 8 | Sites scanned at once; requests slow down together when Microsoft asks |
 | `M365GOV_DEMO_SITES` | 20 | Sites in the demo tenant |
 | `M365GOV_MODULES` | `sharepoint` | Modules a run reads, comma-separated (`sharepoint`, `licenses`); sign-in asks only for their permissions |

@@ -16,6 +16,8 @@ export interface RunLimits {
   sitesPerRun: number;
   /** Shared items per site whose links are read. */
   linkItemsPerSite: number;
+  /** Files of a type that cannot take a label, listed per site (counts stay complete). */
+  otherFilesPerSite: number;
   /** Items scanned at once (requests are limited again by the throttle). */
   parallelSites: number;
 }

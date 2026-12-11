@@ -2,7 +2,7 @@
 // the findings list is the same for every module.
 import { useEffect, useState } from "react";
 import type { ModuleId } from "../../shared/model";
-import { ruleFor } from "../../shared/registry";
+import { moduleDef, ruleFor } from "../../shared/registry";
 import { errorText, type Load } from "../hooks/useAppData";
 import { api, type ItemDetail } from "../lib/api";
 import { formatDate, formatNumber } from "../lib/format";
@@ -11,6 +11,7 @@ import { moduleUi } from "../modules/registry";
 import { Drawer } from "../styles/kit/react/Drawer";
 import { Icon } from "../styles/kit/react/Icon";
 import { Loading } from "../styles/kit/react/Loading";
+import { ItemSections } from "./ItemSections";
 import { RiskBadge } from "./RiskBadge";
 
 /** The item a row opens. */
@@ -68,6 +69,7 @@ function ItemBody({ loaded, onRescan, runId, itemId }: { loaded: Loaded; onResca
         {ui.reportLabel ? <ReportLink label={ui.reportLabel} module={detail.module} runId={runId} itemId={itemId} /> : null}
       </div>
       <Findings detail={detail} />
+      <ItemSections sections={moduleDef(detail.module).sections(bundle)} />
     </>
   );
 }

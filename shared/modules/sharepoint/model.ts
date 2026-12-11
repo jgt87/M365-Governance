@@ -66,6 +66,16 @@ export const LABEL_FILE_TYPES = [
   "pdf",
 ] as const;
 
+/** One document of a type that cannot take a label, as search gives it. */
+export const otherFileSchema = z.object({
+  name: z.string().max(400),
+  /** The extension, lower case, without the dot. */
+  type: z.string().max(32),
+  url: z.string().max(2048),
+  modified: z.string().max(40).nullable(),
+});
+export type OtherFile = z.infer<typeof otherFileSchema>;
+
 export const libraryLabelsSchema = z.object({
   siteId: z.string().max(512),
   driveId: z.string().max(256),
@@ -75,6 +85,10 @@ export const libraryLabelsSchema = z.object({
   labelled: z.number().int().nonnegative(),
   /** Documents of other types, which cannot take a label; null: not counted (absent in older runs). */
   otherFiles: z.number().int().nonnegative().nullable().optional(),
+  /** otherFiles per extension (lower case, no dot); null: not counted (absent in older runs). */
+  otherTypes: z.record(z.string().max(32), z.number().int().nonnegative()).nullable().optional(),
+  /** The newest of those files, up to the limit per site (D-022); null: the list could not be read. */
+  otherList: z.array(otherFileSchema).max(100_000).nullable().optional(),
   byLabel: z.record(z.string().max(256), z.number().int().nonnegative()),
   complete: z.boolean(),
   /** The most sensitive label on the files, by Graph's sensitivity value; null: none with a known value (absent in older runs). */

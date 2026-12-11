@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { esc, itemReport, REPORT_COLOURS, reportFileName, type ReportInput } from "./itemReport";
+import type { ItemSection, SectionCell } from "./itemSections";
 import { col, RISK_COLUMN } from "./viewDefs";
 
 const HOSTILE = `<script>alert('x')</script> "a" & =1+1 ../ $(id)`;
@@ -14,7 +15,13 @@ const input = (over: Partial<ReportInput> = {}): ReportInput => ({
   scannedAt: "2026-12-01T09:10:00Z",
   findings: [{ id: "f1", kind: "anyoneLink", module: "sharepoint", level: "high", itemId: "s1", target: "/Shared Documents/a.xlsx", count: 2, firstSeen: null }],
   views: [{ def: { title: "Sharing links", intro: "Links.", noun: "link", columns: [RISK_COLUMN, col("file", "File")] }, rows: [{ key: "r1", module: "sharepoint", itemId: "s1", level: "high", cells: { file: "a.xlsx" } }], total: 1 }],
+  sections: [],
   ...over,
+});
+
+const section = (rows: SectionCell[][], count: number): ItemSection => ({
+  title: "Files that cannot take a label", intro: "Per file type.", noun: "file", columns: ["File", "Folder"],
+  groups: [{ label: ".txt", count, rows }],
 });
 
 describe("item report", () => {
@@ -67,6 +74,18 @@ describe("item report", () => {
     const html = itemReport(input());
     expect(html).toContain("color-scheme:light");
     expect(html).toContain('<meta name="color-scheme" content="light">');
+  });
+
+  it("shows a module's groups as rows that open without a script, with https links only and every value escaped", () => {
+    const html = itemReport(input({ sections: [section([[{ text: HOSTILE, href: null }, { text: "/Archive", href: "https://x.sharepoint.example/sites/a/Archive" }]], 3)] }));
+    expect(html).toContain("<h2>Files that cannot take a label</h2>");
+    expect(html).toContain(`<details class="group"><summary><span class="group__label">.txt</span> <span class="muted">3 files, the newest 1 listed</span></summary>`);
+    expect(html).toContain(`<td>${esc(HOSTILE)}</td>`);
+    expect(html).toContain(`<a href="https://x.sharepoint.example/sites/a/Archive" rel="noreferrer" target="_blank">/Archive</a>`);
+    expect(html).not.toContain("<script>");
+    // A type with no files kept is a plain row; a section with no groups is left out.
+    expect(itemReport(input({ sections: [section([], 2)] }))).toContain(`<div class="group group--empty"><span class="group__label">.txt</span> <span class="muted">2 files</span></div>`);
+    expect(itemReport(input({ sections: [{ ...section([], 2), groups: [] }] }))).not.toContain("Files that cannot take a label");
   });
 
   it("names the file with letters, digits and dashes only", () => {

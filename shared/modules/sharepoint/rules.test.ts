@@ -98,9 +98,9 @@ describe("SharePoint rules", () => {
     const hash = (seed: number) => {
       const t = demoTenant(seed);
       // Fields that draw no random number are left out: label sensitivity values, the top file label
-      // and the count of files that cannot take a label.
+      // and the files that cannot take a label (count, per type, list).
       const sites = t.sites.map((s) => (s.label ? { ...s, label: { id: s.label.id, name: s.label.name } } : s));
-      const labels = t.labels.map(({ top: _top, otherFiles: _other, ...rest }) => rest);
+      const labels = t.labels.map(({ top: _top, otherFiles: _other, otherTypes: _types, otherList: _list, ...rest }) => rest);
       return createHash("sha256").update(JSON.stringify({ sites, links: t.links, labels, broad: t.broad })).digest("hex").slice(0, 16);
     };
     expect([1, 7, 42].map(hash)).toEqual(["bcbc44134e2618c9", "c3228a70f937e24b", "731eb390fc699115"]);

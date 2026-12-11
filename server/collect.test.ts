@@ -26,7 +26,7 @@ function deps(calls: string[], over: Partial<Collector> = {}): { d: CollectDeps;
   const d: CollectDeps = {
     client: new ReadOnlyClient({ fetch: async () => new Response("{}"), token: async () => "t" }),
     store: { create: (meta: RunMeta) => { const r = RunDb.create(":memory:", meta); runs.push(r); return r; }, previous: () => null },
-    tenantId: "tenant", limits: { sitesPerRun: 10, linkItemsPerSite: 10, parallelSites: 1 },
+    tenantId: "tenant", limits: { sitesPerRun: 10, linkItemsPerSite: 10, otherFilesPerSite: 10, parallelSites: 1 },
     setSharePointHost: () => {}, onProgress: () => {}, now: () => new Date("2026-12-10T10:00:00Z"),
     collectors: { sharepoint: fake(calls, over) } as Record<ModuleId, Collector>,
   };

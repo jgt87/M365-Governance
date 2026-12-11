@@ -7,27 +7,16 @@
 import { LABEL_FILE_TYPES, type LibraryLabels } from "../../../../shared/modules/sharepoint/model";
 import { UNKNOWN_LABEL } from "../../../../shared/modules/sharepoint/words";
 import type { ReadOnlyClient } from "../../../graph/client";
-import { spPath, spString } from "./sharepoint";
+import { collectOther } from "./otherFiles";
+import { refiner, searchUrl, siteQuery, totalRows, type RefinerEntry as Entry, type SearchBody } from "./search";
+import { spString } from "./sharepoint";
 import { labelById, type LabelCatalog } from "./sites";
-
-interface SearchBody {
-  PrimaryQueryResult?: {
-    RelevantResults?: { TotalRows?: number };
-    RefinementResults?: { Refiners?: { Name: string; Entries?: { RefinementName: string; RefinementCount: string | number }[] }[] } | null;
-  };
-}
 
 export const ALL_LIBRARIES = "All libraries";
 /** driveId of a count that covers every library of the site. */
 export const ALL_DRIVES = "*";
 
-type Entry = { RefinementName: string; RefinementCount: string | number };
-
-function labelRefiner(body: SearchBody): Entry[] | null {
-  const refiners = body.PrimaryQueryResult?.RefinementResults?.Refiners ?? [];
-  const r = refiners.find((x) => x.Name === "InformationProtectionLabelId");
-  return r ? (r.Entries ?? []) : null;
-}
+const LABEL_REFINER = "InformationProtectionLabelId";
 
 /** File counts per label name; entries without a label id are unlabelled files. */
 export function tallyLabels(entries: Entry[], labels: LabelCatalog): Record<string, number> {
@@ -54,39 +43,22 @@ export function topLabel(entries: Entry[], labels: LabelCatalog): LibraryLabels[
 }
 
 export function labelsFromSearch(body: SearchBody, siteId: string, labels: LabelCatalog): LibraryLabels {
-  const files = Number(body.PrimaryQueryResult?.RelevantResults?.TotalRows ?? 0);
-  const entries = labelRefiner(body);
+  const files = totalRows(body);
+  const entries = refiner(body, LABEL_REFINER);
   const byLabel = tallyLabels(entries ?? [], labels);
   const labelled = Object.values(byLabel).reduce((a, b) => a + b, 0);
   return { siteId, driveId: ALL_DRIVES, library: ALL_LIBRARIES, files, labelled: Math.min(labelled, files), byLabel, complete: entries !== null, top: topLabel(entries ?? [], labels) };
 }
 
-/** Every document of the site, by search (no refiner: only the total is read). */
-export function documentQueryUrl(siteUrl: string): string {
-  return searchUrl(siteUrl, `path:"${siteUrl.replace(/"/g, "")}" IsDocument:true`, []);
-}
-
 /** The documents of a type that can take a label (LABEL_FILE_TYPES), with the label refiner. */
 export function labelQueryUrl(siteUrl: string): string {
   const types = LABEL_FILE_TYPES.map((t) => `FileExtension:${t}`).join(" OR ");
-  return searchUrl(siteUrl, `path:"${siteUrl.replace(/"/g, "")}" IsDocument:true (${types})`, [`refiners=${spString("InformationProtectionLabelId")}`]);
+  return searchUrl(siteUrl, siteQuery(siteUrl, `(${types})`), [`refiners=${spString(LABEL_REFINER)}`]);
 }
 
-function searchUrl(siteUrl: string, query: string, extra: string[]): string {
-  const params = [`querytext=${spString(query)}`, ...extra, "rowlimit=0", "trimduplicates=false"].join("&");
-  return `${spPath(siteUrl, "/_api/search/query")}?${params}`;
-}
-
-/** Documents that cannot take a label: all documents less the labelable ones; null when unknown. */
-export const otherFilesOf = (all: number | null, labelable: number): number | null => (all === null ? null : Math.max(0, all - labelable));
-
-export async function collectLabels(c: ReadOnlyClient, site: { id: string; url: string }, labels: LabelCatalog): Promise<LibraryLabels> {
+/** Label counts over the labelable types, then the documents of other types (otherFiles.ts). */
+export async function collectLabels(c: ReadOnlyClient, site: { id: string; url: string }, labels: LabelCatalog, maxOtherFiles: number): Promise<LibraryLabels> {
   const body = await c.get<SearchBody>("sharepoint", labelQueryUrl(site.url));
   const counted = labelsFromSearch(body, site.id, labels);
-  // The total is a second, smaller query; when it fails, the count of other files stays unknown (shown empty).
-  const all = await c.get<SearchBody>("sharepoint", documentQueryUrl(site.url)).then(
-    (b) => Number(b.PrimaryQueryResult?.RelevantResults?.TotalRows ?? 0),
-    () => null,
-  );
-  return { ...counted, otherFiles: otherFilesOf(all, counted.files) };
+  return { ...counted, ...(await collectOther(c, site.url, counted.files, maxOtherFiles)) };
 }

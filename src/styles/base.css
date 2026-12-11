@@ -101,6 +101,15 @@
 .finding-list__why { margin: var(--kit-space-1) 0 0; }
 .finding-list__target { margin: var(--kit-space-1) 0 0; overflow-wrap: anywhere; }
 .finding-list__seen { margin: var(--kit-space-1) 0 0; }
+/* Item sections (ItemSections.tsx): one accordion per group under the item's findings. */
+.item-section { margin-top: var(--kit-space-6); }
+.item-section > .kit-muted { margin: var(--kit-space-1) 0 var(--kit-space-3); }
+.item-section__count { margin-left: var(--kit-space-2); color: var(--kit-text-muted); font-weight: 400; font-variant-numeric: tabular-nums; }
+.item-section__empty { margin: 0; padding: var(--kit-space-2) var(--kit-space-4); }
+.item-section .kit-accordion__body.kit-table-wrap { padding: 0; border: 0; border-top: 1px solid var(--kit-border); border-radius: 0 0 var(--kit-radius) var(--kit-radius); }
+/* design: break-word, not anywhere, so a file name breaks between words and only splits when it must (as .table-open). */
+.item-section td { overflow-wrap: break-word; }
+.item-section td:first-child { min-width: 8em; }
 
 /* Settings: the button at the bottom of the side menu, the choices in its side panel */
 .settings__button { width: 100%; border: 0; background: none; font: inherit; font-size: var(--kit-text-sm); cursor: pointer; }

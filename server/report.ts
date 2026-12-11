@@ -30,6 +30,7 @@ export function reportFor(run: RunDb, module: ModuleId, itemId: string): { html:
   const html = itemReport({
     runId: meta.id, tenantDomain: meta.tenantDomain, runStartedAt: meta.startedAt, title: facts.title,
     readability: facts.readability, scannedAt: d.scannedAt, findings: d.findings, views,
+    sections: moduleDef(module).sections(d.bundle),
   });
   return { html, title: facts.title };
 }

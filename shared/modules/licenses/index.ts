@@ -25,6 +25,7 @@ export const licenses: ModuleDef<LicenseBundle> = {
   // Activity or sign-in that could not be read makes a user "partly read" (D-005): unknown, not "none".
   item: (b) => ({ ...facts(b), readability: b.kind === "user" && !(b.user.activityKnown && b.user.signInKnown) ? "partial" : "full", priority: 0 }),
   rowsFor: rowsForBundle,
+  sections: () => [],
   // The module reads every product and user in one pass; nothing to name for a partial scan.
   selectionSchema: z.array(z.string()).max(0),
 };
