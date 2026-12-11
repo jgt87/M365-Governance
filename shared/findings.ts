@@ -23,6 +23,9 @@ export interface ItemFinding extends Finding {
   module: ModuleId;
 }
 
+/** One day in milliseconds: rules count days since a date. */
+export const DAY_MS = 86_400_000;
+
 const LEVEL_ORDER: Record<RiskLevel, number> = { high: 0, medium: 1, low: 2 };
 
 export function sortByRisk<F extends Finding>(findings: F[]): F[] {

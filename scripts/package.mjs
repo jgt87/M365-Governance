@@ -8,7 +8,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } fr
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
-import { DIST_DIR } from './paths.mjs';
+import { DIST_DIR, INDEX_FILE, PACKAGE_DIR } from './paths.mjs';
 
 /** package.json of the package: only what the server reads (its version) and how Node loads it. */
 export function packageManifest(pkg) {
@@ -31,8 +31,8 @@ export const CMD_FILES = ['Start M365 Governance.cmd', 'update.cmd'];
 // The bundle is ESM; CommonJS packages in it (MSAL) call require() for Node's own modules.
 const REQUIRE_BANNER = "import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);";
 
-export async function makePackage(root, out = join(root, 'package')) {
-  if (!existsSync(join(root, DIST_DIR, 'index.html'))) throw new Error(`${DIST_DIR}/index.html missing: run vite build first`);
+export async function makePackage(root, out = join(root, PACKAGE_DIR)) {
+  if (!existsSync(join(root, DIST_DIR, INDEX_FILE))) throw new Error(`${DIST_DIR}/${INDEX_FILE} missing: run vite build first`);
   rmSync(out, { recursive: true, force: true });
   mkdirSync(join(out, 'tools'), { recursive: true });
   await build({

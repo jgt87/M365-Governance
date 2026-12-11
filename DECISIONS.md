@@ -65,7 +65,8 @@ Format and checks: CommonShared docs/09 §8, `templates/scripts/decisions.mjs`.
 - Decision: keep delegated sign-in (D-002). The usage report scores every site; the detailed scan takes the highest-risk readable sites first, within a limit per run, and later runs scan again only sites with new activity. Runs are stored in SQLite, read through paged server queries, and continue after a stop. No app-only access and no Graph Data Connect.
 - Revisit when: the share of "Not readable" sites in the live run is too high to act on.
 
-## D-008 Install and automatic update from the private repo with the GitHub CLI — superseded by D-013
+## D-008 Install and automatic update from the private repo with the GitHub CLI — replaced
+- Replaced by: D-013
 - Date: 2026-12-10
 - By: operator
 - Intent: one command installs the tool, and each start takes the newest release, while the repo stays private.
@@ -113,3 +114,17 @@ Format and checks: CommonShared docs/09 §8, `templates/scripts/decisions.mjs`.
 - Intent: a site with many links or folders fills one row, not many, and its details open on request.
 - Decision: these views show one row per item (site) with its top risk, name, a tag per kind of row with its count, and the number of rows; a row expands to the item's own rows, with the table's filter and sort. The stored rows do not change: the server groups them per query. The CSV export keeps one line per row.
 - Revisit when: a view needs a grouping other than per item.
+
+## D-015 Scope after v1: governance features and a Licenses module — active
+- Date: 2026-12-11
+- By: operator ("1b": all 8 features and Licenses)
+- Intent: cover what governance products offer that a read-only tool can do: change over time, tenant settings, exposure, guests, groups and Teams, permissions, storage and licenses.
+- Decision: build compare runs, the SharePoint tenant settings baseline, an exposure score with Copilot readiness, guests, groups and Teams, a permissions view (broken inheritance, access per user), storage with inactive and archived sites and a cost estimate, an action list, and a Licenses module (Entra ID). Each new read uses a read scope only (D-006). Order and details: `tasks/todo.md`. Amends D-003.
+- Revisit when: a feature needs a scope that can write.
+
+## D-016 Fix actions: an action list and a generated PowerShell script the tool never runs — active
+- Date: 2026-12-11
+- By: operator ("2b")
+- Intent: the administrator gets the fix for each finding ready to review and run, while the tool itself still never changes the tenant (D-006).
+- Decision: the dashboard exports an action list (CSV) and a PowerShell script built from the selected findings. The tool only writes the script as text for download; it never runs it, holds no write scope and sends no write call. The operator reads the script and runs it with their own sign-in. Script safety details: `tasks/todo.md`. Amends D-003 ("remediation out").
+- Revisit when: the operator wants the tool to apply fixes itself (that would replace D-006).

@@ -1,7 +1,7 @@
 // SharePoint module risk rules: findings from what a run read for one site. Pure, no I/O.
 // Each finding kind has one entry in RULES (total over FindingKind), so a new kind does not
 // compile until it names its level and wording.
-import { rulesVersion, sortByRisk, type Finding, type RiskRule } from "../../findings";
+import { DAY_MS, rulesVersion, sortByRisk, type Finding, type RiskRule } from "../../findings";
 import type { BroadGrant, LibraryLabels, LinkScope, SharingLink, Site, SiteBundle } from "./model";
 
 export type FindingKind =
@@ -46,7 +46,6 @@ export const LIMITS = {
 
 export const RULES_VERSION = rulesVersion(RULES, LIMITS);
 
-const DAY_MS = 86_400_000;
 
 /** Target text for a finding counted by the usage report instead of a detailed read. */
 export const REPORT_TARGET = "Counted by the usage report";

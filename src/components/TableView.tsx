@@ -6,7 +6,7 @@ import type { Load } from "../hooks/useAppData";
 import { PAGE_SIZE, useGroups, useRows, type RowFilter } from "../hooks/useRows";
 import { api } from "../lib/api";
 import { formatCount, formatNumber } from "../lib/format";
-import { RISK_WORD } from "../lib/wording";
+import { DOWNLOAD_ICON, RISK_WORD } from "../lib/wording";
 import { Icon } from "../styles/kit/react/Icon";
 import { MultiSelect } from "../styles/kit/react/MultiSelect";
 import { DataTable, type Sort } from "./DataTable";
@@ -116,7 +116,7 @@ function Toolbar({ view, runId, f, set, count, rows }: { view: ViewId; runId: st
       <MultiSelect label="Risk" onChange={(v) => set({ levels: v as RiskLevel[] })} options={LEVEL_OPTIONS} value={f.levels} />
       <span className="kit-muted view__count" role="status">{count}</span>
       <a aria-disabled={!href || undefined} className="kit-btn view__export" download href={href}>
-        <Icon name="download" />
+        <Icon name={DOWNLOAD_ICON} />
         Export CSV
       </a>
     </div>

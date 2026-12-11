@@ -3,6 +3,8 @@
 // as an install runs it, then check the page, the API and the guard. Stops the server it started.
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { DIST_DIR, INDEX_FILE, PACKAGE_DIR } from "./paths.mjs";
 
 const PORT = 5239; // test port: never the dev (5231) or live (5230) instance
 const BASE = `http://127.0.0.1:${PORT}`;
@@ -56,19 +58,22 @@ async function checks() {
   const csv = await fetch(`${BASE}/api/runs/${id}/export?view=sharepoint%2Fsites`);
   if (!(csv.headers.get("content-type") ?? "").includes("text/csv")) fail("CSV export did not answer");
   if ((await fetch(`${BASE}/api/collect`, { method: "POST" })).status !== 403) fail("POST without the app header was not refused");
-  const item = await fetch(`${BASE}/api/runs/${id}/items/sharepoint/${encodeURIComponent(page.rows[0].itemId)}`);
+  const first = page.rows[0];
+  const item = await fetch(`${BASE}/api/runs/${id}/items/${first.module}/${encodeURIComponent(first.itemId)}`);
   if (item.status !== 200) fail("item detail did not answer");
   if ((await fetch(`${BASE}/..%2Fpackage.json`)).status !== 404) fail("a path outside dist/ was served");
   return sites;
 }
 
-if (!existsSync("package/server.mjs") || !existsSync("package/dist/index.html")) {
-  fail("package/ missing — run `npm run build` first");
-} else if (!/<script[^>]+src="[^"]+\.js"/.test(readFileSync("package/dist/index.html", "utf8"))) {
-  fail("no script bundle referenced in package/dist/index.html");
+const INDEX = path.join(PACKAGE_DIR, DIST_DIR, INDEX_FILE);
+
+if (!existsSync(path.join(PACKAGE_DIR, "server.mjs")) || !existsSync(INDEX)) {
+  fail(`${PACKAGE_DIR}/ missing — run \`npm run build\` first`);
+} else if (!/<script[^>]+src="[^"]+\.js"/.test(readFileSync(INDEX, "utf8"))) {
+  fail(`no script bundle referenced in ${INDEX}`);
 } else {
   const child = spawn(process.execPath, ["server.mjs", "--demo"], {
-    cwd: "package",
+    cwd: PACKAGE_DIR,
     env: { ...process.env, M365GOV_PORT: String(PORT) },
     stdio: ["ignore", "ignore", "pipe"],
   });

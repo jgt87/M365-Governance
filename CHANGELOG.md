@@ -6,6 +6,9 @@ versions follow [SemVer](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Licenses module (turn it on with `M365GOV_MODULES=sharepoint,licenses`): a Products view with licenses bought, assigned and unused per subscription, and a Licensed users view with account state, last use and last sign-in. Findings for unused licenses, expiring or suspended subscriptions, disabled or inactive users with a license, and guests with a license. Last sign-in needs Entra ID P1; without it the tool shows "Not available", not "never". The demo shows the module too.
+- Licenses: products show their Microsoft name ("Microsoft 365 E3") with the code in its own column, from a copy of Microsoft's product list; `npm run skus` refreshes the copy and lists the products added, removed or renamed. Licenses sit in the navigation under "Microsoft 365", not beside SharePoint.
+- Site report: "Download site report" in a site's panel saves one HTML file with the site's findings, sharing links and labels from the run, for the site owner. It holds no scripts and loads nothing, so it can go in the site's Site Pages library as a page. The tool never uploads it.
 - The Sites table has a "Scanned" column: when each site was last scanned in detail. "(earlier run)" marks a site with no activity since, whose results this run kept from an earlier run. Open runs show it too.
 
 ## [0.1.0] - 2026-12-11

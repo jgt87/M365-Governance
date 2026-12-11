@@ -26,5 +26,9 @@ export const ICON_NAMES = [
   "info",
   "circle-alert",
   "circle-check",
+  "id-card",
+  "building-2",
+  "package",
+  "user-round",
 ] as const;
 export type IconName = (typeof ICON_NAMES)[number];

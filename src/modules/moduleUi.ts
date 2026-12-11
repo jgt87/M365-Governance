@@ -13,6 +13,10 @@ export interface ModuleUi<B = unknown> {
   icon: IconName;
   /** An icon for each of the module's views, by view key. */
   viewIcons: Record<string, IconName>;
+  /** The navigation section that holds the module, when not one of its own (title and icon of the
+   *  module): modules for the whole tenant share "Microsoft 365". Modules of one section are
+   *  consecutive in MODULE_IDS. */
+  section?: { title: string; icon: IconName };
   /** The subsection each view sits under in the module's navigation section, by view key; views of
    *  one subsection are consecutive in the module's view order. None: no subsections. */
   viewSections?: Record<string, string>;
@@ -24,4 +28,6 @@ export interface ModuleUi<B = unknown> {
   rescan?(b: B): string[];
   /** The rescan button's text: "Scan this site again". */
   rescanLabel?: string;
+  /** The item report link's text ("Download site report"); none: the module offers no report. */
+  reportLabel?: string;
 }

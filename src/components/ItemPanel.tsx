@@ -6,7 +6,7 @@ import { ruleFor } from "../../shared/registry";
 import { errorText, type Load } from "../hooks/useAppData";
 import { api, type ItemDetail } from "../lib/api";
 import { formatNumber } from "../lib/format";
-import { SCAN_ICON } from "../lib/wording";
+import { DOWNLOAD_ICON, REPORT_HINT, SCAN_ICON } from "../lib/wording";
 import { moduleUi } from "../modules/registry";
 import { Drawer } from "../styles/kit/react/Drawer";
 import { Icon } from "../styles/kit/react/Icon";
@@ -47,25 +47,37 @@ export function ItemPanel({ runId, item, onClose, onRescan }: { runId: string; i
     <Drawer onClose={onClose} open={item !== null} title={title}>
       {d?.state === "loading" ? <Loading text="Loading…" /> : null}
       {d?.state === "error" ? <p className="kit-error-text" role="alert">{d.message}</p> : null}
-      {d?.state === "ready" ? <ItemBody loaded={d.value} onRescan={onRescan} /> : null}
+      {d?.state === "ready" && item ? <ItemBody itemId={item.itemId} loaded={d.value} onRescan={onRescan} runId={runId} /> : null}
     </Drawer>
   );
 }
 
-function ItemBody({ loaded, onRescan }: { loaded: Loaded; onRescan?: (module: ModuleId, names: string[]) => void }) {
+function ItemBody({ loaded, onRescan, runId, itemId }: { loaded: Loaded; onRescan?: (module: ModuleId, names: string[]) => void; runId: string; itemId: string }) {
   const { detail, bundle } = loaded;
   const ui = moduleUi(detail.module);
   const names = ui.rescan?.(bundle);
   return (
     <>
       <ui.Details bundle={bundle} scannedAt={detail.scannedAt} />
-      {onRescan && names ? (
-        <button className="kit-btn" onClick={() => onRescan(detail.module, names)} type="button">
-          <Icon name={SCAN_ICON} /> {ui.rescanLabel ?? "Scan again"}
-        </button>
-      ) : null}
+      <div className="kit-toolbar">
+        {onRescan && names ? (
+          <button className="kit-btn" onClick={() => onRescan(detail.module, names)} type="button">
+            <Icon name={SCAN_ICON} /> {ui.rescanLabel ?? "Scan again"}
+          </button>
+        ) : null}
+        {ui.reportLabel ? <ReportLink label={ui.reportLabel} module={detail.module} runId={runId} itemId={itemId} /> : null}
+      </div>
       <Findings detail={detail} />
     </>
+  );
+}
+
+/** One HTML file for the item's owner; the operator uploads or sends it (D-006). */
+function ReportLink({ label, module, runId, itemId }: { label: string; module: ModuleId; runId: string; itemId: string }) {
+  return (
+    <a className="kit-btn" download href={api.reportUrl(runId, module, itemId)} title={REPORT_HINT}>
+      <Icon name={DOWNLOAD_ICON} /> {label}
+    </a>
   );
 }
 

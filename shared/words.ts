@@ -13,3 +13,6 @@ export const NOUN = { finding: "finding", readError: "read error", object: "obje
 
 /** Between the values of a group tag: "Anyone · edit". */
 export const TAG_JOIN = " · ";
+
+/** Beside a scan time: the item had no activity since, so this run kept that scan. */
+export const SCANNED_EARLIER = "earlier run";

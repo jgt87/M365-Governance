@@ -5,11 +5,13 @@ import { promises as fs } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { z } from "zod";
 import { csvFileName, csvHeader, csvLine } from "../shared/csv";
+import { reportFileName } from "../shared/itemReport";
 import { MODULE_IDS, RISK_LEVELS, type ModuleId } from "../shared/model";
 import { collectRequestSchema, isColumn, isGroupSort, VIEW_DEFS, VIEW_IDS, type CollectRequest } from "../shared/registry";
 import { RISK_KEY } from "../shared/viewDefs";
 import { APP_HEADER, refuseReason } from "./http/guard";
 import type { StaticFile } from "./http/static";
+import { reportFor } from "./report";
 import type { RowQuery } from "./store/runDb";
 import { UnknownRunError, type RunSource } from "./store/runStore";
 
@@ -139,6 +141,7 @@ const ROUTES: { method: string; re: RegExp; run: (c: Ctx) => Promise<void> | voi
   { method: "GET", re: new RegExp(`^/api/runs/${RUN}/rows$`), run: ({ deps, res, m, url }) => send(res, 200, deps.runs.get(m[1]!).rows(parseRowQuery(url.searchParams))) },
   { method: "GET", re: new RegExp(`^/api/runs/${RUN}/groups$`), run: ({ deps, res, m, url }) => send(res, 200, deps.runs.get(m[1]!).groups(parseRowQuery(url.searchParams, true))) },
   { method: "GET", re: new RegExp(`^/api/runs/${RUN}/export$`), run: ({ deps, res, m, url }) => sendCsv(deps, res, m[1]!, { ...parseRowQuery(url.searchParams), offset: 0, limit: 0 }) },
+  { method: "GET", re: new RegExp(`^/api/runs/${RUN}/items/${MODULE}/([^/]{1,1536})/report$`), run: ({ deps, res, m }) => sendReport(deps, res, m[1]!, m[2] as ModuleId, decodeURIComponent(m[3]!)) },
   { method: "GET", re: new RegExp(`^/api/runs/${RUN}/items/${MODULE}/([^/]{1,1536})$`), run: ({ deps, res, m }) => itemDetail(deps, res, m[1]!, m[2] as ModuleId, decodeURIComponent(m[3]!)) },
   { method: "POST", re: /^\/api\/signin$/, run: async ({ deps, res }) => send(res, 200, { user: await deps.signIn() }) },
   { method: "POST", re: /^\/api\/signout$/, run: async ({ deps, res }) => { await deps.signOut(); send(res, 200, { user: null }); } },
@@ -149,6 +152,18 @@ function itemDetail(deps: AppDeps, res: ServerResponse, runId: string, module: M
   const d = deps.runs.get(runId).itemDetail(module, itemId);
   if (!d) throw new HttpStatusError(404, "No such item in this run.");
   send(res, 200, d);
+}
+
+/** The item report as a download: attachment, so this origin never shows it as a page. */
+function sendReport(deps: AppDeps, res: ServerResponse, runId: string, module: ModuleId, itemId: string): void {
+  const r = reportFor(deps.runs.get(runId), module, itemId);
+  if (!r) throw new HttpStatusError(404, "No such item in this run.");
+  res.writeHead(200, {
+    ...SECURITY_HEADERS,
+    "Content-Type": "text/html; charset=utf-8",
+    "Content-Disposition": `attachment; filename="${reportFileName(r.title, runId)}"`,
+  });
+  res.end(r.html);
 }
 
 /** A collect request, for modules that are on only. */

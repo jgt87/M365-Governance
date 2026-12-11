@@ -77,6 +77,8 @@ export const api = {
   /** A grouped view's page: one row per item over the rows that match. */
   groups: (id: string, r: RowRequest) => call(groupsPageSchema, `${run(id)}/groups?${rowParams(r)}`),
   item: (id: string, module: ModuleId, itemId: string) => call(itemDetailSchema, `${run(id)}/items/${module}/${encodeURIComponent(itemId)}`),
+  /** The item report, one HTML file for the item's owner. */
+  reportUrl: (id: string, module: ModuleId, itemId: string) => `${run(id)}/items/${module}/${encodeURIComponent(itemId)}/report`,
   exportUrl: (id: string, r: Omit<RowRequest, "offset" | "limit">) => `${run(id)}/export?${rowParams(r)}`,
   signIn: () => call(z.object({ user: z.string().nullable() }), "/api/signin", post()),
   signOut: () => call(z.object({ user: z.null() }), "/api/signout", post()),

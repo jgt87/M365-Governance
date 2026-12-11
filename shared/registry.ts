@@ -4,11 +4,12 @@ import { z } from "zod";
 import type { RiskRule } from "./findings";
 import type { ModuleDef } from "./moduleDef";
 import { MODULE_IDS, type ModuleId } from "./model";
+import { licenses } from "./modules/licenses";
 import { sharepoint } from "./modules/sharepoint";
 import { col, GROUP_ROWS_KEY, MODULE_KEY, RISK_COLUMN, RISK_KEY, type ColumnDef, type ViewDef } from "./viewDefs";
 import { NOUN } from "./words";
 
-export const MODULES: Record<ModuleId, ModuleDef<never>> = { sharepoint } as Record<ModuleId, ModuleDef<never>>;
+export const MODULES: Record<ModuleId, ModuleDef<never>> = { sharepoint, licenses } as Record<ModuleId, ModuleDef<never>>;
 
 /** A module's own definition with its bundle type unknown: the common code passes bundles through. */
 export const moduleDef = (id: ModuleId): ModuleDef<unknown> => MODULES[id] as unknown as ModuleDef<unknown>;
@@ -21,19 +22,25 @@ export type ViewId = string;
 
 export const viewId = (module: ModuleId, key: string): ViewId => `${module}/${key}`;
 
+/** The findings view's column with the rule's title. */
+export const FINDING_KEY = "finding";
+
 /** The findings view's columns: a module column only when there is more than one module. */
 function findingsColumns(ids: readonly ModuleId[]): ColumnDef[] {
   const item = ids.length === 1 ? MODULES[ids[0]!].itemLabel : "Object";
   const module = ids.length > 1 ? [col(MODULE_KEY, "Module", "module")] : [];
-  return [RISK_COLUMN, col("finding", "Finding", "text", true), ...module, col("item", item), col("target", "Where"), col("count", "Count", "number")];
+  return [RISK_COLUMN, col(FINDING_KEY, "Finding", "text", true), ...module, col("item", item), col("target", "Where"), col("count", "Count", "number")];
 }
+
+/** What one findings group counts: the module's item when there is one module, else "object". */
+const groupNoun = (ids: readonly ModuleId[]): string => (ids.length === 1 ? MODULES[ids[0]!].itemNoun : NOUN.object);
 
 const FINDINGS_DEF: ViewDef = {
   title: "Findings",
   intro: "Every finding in this run, one row per object, highest risk first. Expand a row to see where each finding is.",
   noun: NOUN.finding,
   columns: findingsColumns(MODULE_IDS),
-  group: { title: "item", tag: ["finding"], tagLabel: "Findings", noun: MODULE_IDS.length === 1 ? MODULES[MODULE_IDS[0]].itemNoun : NOUN.object },
+  group: { title: "item", tag: [FINDING_KEY], tagLabel: "Findings", noun: groupNoun(MODULE_IDS) },
 };
 
 /** Every view, in navigation order: findings first, then each module's views. */

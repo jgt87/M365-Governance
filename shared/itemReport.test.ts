@@ -1,0 +1,58 @@
+import { describe, expect, it } from "vitest";
+import { esc, itemReport, reportFileName, type ReportInput } from "./itemReport";
+import { col, RISK_COLUMN } from "./viewDefs";
+
+const HOSTILE = `<script>alert('x')</script> "a" & =1+1 ../ $(id)`;
+
+const input = (over: Partial<ReportInput> = {}): ReportInput => ({
+  runId: "2026-12-01T09-00-00Z",
+  tenantDomain: "demo-tenant.example",
+  runStartedAt: "2026-12-01T09:00:00Z",
+  title: "Finance",
+  readability: "full",
+  scannedAt: "2026-12-01T09:10:00Z",
+  findings: [{ id: "f1", kind: "anyoneLink", module: "sharepoint", level: "high", itemId: "s1", target: "/Shared Documents/a.xlsx", count: 2 }],
+  views: [{ def: { title: "Sharing links", intro: "Links.", noun: "link", columns: [RISK_COLUMN, col("file", "File")] }, rows: [{ key: "r1", module: "sharepoint", itemId: "s1", level: "high", cells: { file: "a.xlsx" } }], total: 1 }],
+  ...over,
+});
+
+describe("item report", () => {
+  it("escapes every tenant value, so a hostile name stays text", () => {
+    const html = itemReport(input({
+      title: HOSTILE,
+      findings: [{ ...input().findings[0]!, target: HOSTILE }],
+      views: [{ ...input().views[0]!, rows: [{ ...input().views[0]!.rows[0]!, cells: { file: HOSTILE } }] }],
+    }));
+    expect(html).not.toContain("<script>");
+    expect(html).toContain(esc(HOSTILE));
+    expect(esc(HOSTILE)).toBe("&lt;script&gt;alert(&#39;x&#39;)&lt;/script&gt; &quot;a&quot; &amp; =1+1 ../ $(id)");
+  });
+
+  it("holds no script and loads nothing: SharePoint shows it without network access", () => {
+    const html = itemReport(input());
+    expect(html).not.toMatch(/<script|<link|<img|src=|href=|@import|url\(/i);
+    expect(html).toContain("default-src 'none'");
+  });
+
+  it("shows the findings, the item's rows, the run and that it does not update", () => {
+    const html = itemReport(input());
+    expect(html).toContain("Finance");
+    expect(html).toContain("/Shared Documents/a.xlsx");
+    expect(html).toContain("<h2>Sharing links</h2>");
+    expect(html).toContain("a.xlsx");
+    expect(html).toContain("demo-tenant.example");
+    expect(html).toContain("does not update");
+  });
+
+  it("says when parts could not be read and when rows were left out", () => {
+    const v = input().views[0]!;
+    const html = itemReport(input({ readability: "partial", findings: [], views: [{ ...v, total: 5000 }] }));
+    expect(html).toContain("a missing finding does not mean there is no risk");
+    expect(html).toContain("No findings.");
+    expect(html).toContain("The first 1 of 5,000 links");
+  });
+
+  it("names the file with letters, digits and dashes only", () => {
+    expect(reportFileName(`Fin/ance "Team"`, "2026-12-01T09-00-00Z")).toBe("Fin-ance-Team-2026-12-01T09-00-00Z.html");
+  });
+});

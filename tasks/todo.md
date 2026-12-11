@@ -117,3 +117,52 @@ Today the Findings and Sharing links views show a row per link or folder, so one
 4. [x] Same grouping in Sharing links and Broad access.
 5. [x] CSV export: one line per finding, as today.
 6. [x] Tests: groups per site, tags, item rows; stored rows and golden hashes unchanged (grouped per query).
+
+## Governance features and Licenses (D-015, D-016; operator chose 1b, 2b on 2026-12-11)
+Plan agreed 2026-12-11 with the order changed ("1b"): step 5 (Licenses) first, then 1–4, then 6–10.
+Script safety for step 3: dry run (`-WhatIf`) by default, `-Apply` to change (operator, "2a", 2026-12-11).
+Each step: read scopes only (D-006), demo data, tests, CHANGELOG line, STATUS row; a step that adds
+a scope adds it to README → Configuration and `tests/readOnly.test.ts` checks it.
+
+Phase A — from the data a run already holds (no new scope)
+1. [ ] Compare runs: each finding gets "first seen" (the earliest run that had it); a run shows
+   New and Closed findings against the run before it; a "Changes" view per module.
+2. [ ] Action list (CSV): one line per selected finding: site, what to change, why, risk.
+3. [ ] PowerShell fix script (D-016): built from the same selection, downloaded as a `.ps1`.
+   Safety: every command runs with `-WhatIf` unless the operator starts it with `-Apply`; the
+   script names the tenant and stops on another tenant; one command per finding with its site
+   in a comment; only commands from an allow-list in code (rule test); no command removes a
+   site or a file. The server never runs it (test: no child process, no PowerShell host).
+4. [ ] Exposure score per site and for the tenant, from the risk rules (weights in one table),
+   and Copilot readiness: sites where broad access or Anyone links meet unlabelled content.
+
+Phase B — new reads
+5. [x] Licenses module (Entra ID; done in code 2026-12-11, not yet run on the tenant): subscribed SKUs, assigned and unused counts, users with a
+   license and no activity (usage report, Reports.Read.All); last sign-in only with
+   AuditLog.Read.All and Entra ID P1, else "not available" (not "never").
+6. [ ] Guests: guest users, invite state, last sign-in (same P1 rule), the sites and groups
+   they can reach (User.Read.All, GroupMember.Read.All).
+7. [ ] Groups and Teams module: owners, owner-less groups, public groups, guests in groups,
+   inactive teams (Group.Read.All, Team.ReadBasic.All, usage report).
+8. [ ] SharePoint tenant settings baseline: sharing level, default link type, link expiry,
+   guest settings against a recommended baseline, a finding per gap
+   (SharePointTenantSettings.Read.All). Settings Graph does not give wait for D-012.
+9. [ ] Storage: inactive sites, archived sites, storage per site and a cost estimate from a
+   price per GB the operator sets (setting, no fixed price in code).
+10. [ ] Permissions: items with broken inheritance and access per user ("what can this person
+    reach"), with read calls only; first a probe of which calls work with Sites.Read.All
+    (D-006 leaves out `/sites/{id}/permissions`). Last, because it reads the most.
+
+11. [x] Product names (operator "2a", 2026-12-11): `npm run skus` copies Microsoft's product list
+    (MIT) into `shared/modules/licenses/skuNames.json`; the collector stores the name with the item,
+    so the list stays out of the dashboard bundle.
+12. [x] Site report for the site owner (operator "1a", 2026-12-11): the item panel of a site offers
+    "Download site report": one self-contained HTML file (no scripts, no web requests, under 10 MB)
+    with the run date, the site's findings with reason, its links, broad access, labels, owners and
+    what could not be read. Every tenant value is HTML-escaped (test with hostile values). The tool
+    never uploads it (D-006): the operator puts it in the site's Site Pages, readable by owners only,
+    or sends it to the owner. An SPFx web part that reads live is not planned (it needs the app
+    catalog and its own package).
+
+Operator, before Phase B: add the new delegated permissions to the app registration and grant
+admin consent; the README lists them.

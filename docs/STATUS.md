@@ -18,6 +18,9 @@ Updated: 2026-12-10. Status values: `todo` / `done (code)` / `verified` / `unver
 | 7f | One row per site in grouped views (D-014) | done | `npm test` (groups in runDb and API tests), smoke checks the groups route |
 | 7e | Install and update from public releases (D-013) | released v0.1.0 | `npm run test:ps` 21 Pester tests; bundled server checked by smoke; the release script checked the published package; installer not yet run from the release on a target machine |
 | 7g | "Scanned" column in Sites, "(earlier run)" mark for kept results | done (code) | runDb test; rows of open runs rebuilt once (ROWS_VERSION) |
+| 7h | Licenses module: products, licensed users, last use, last sign-in (D-015) | done (code) | licenses rules and collector tests (fake Graph: 403 without P1, report mapping); demo run and smoke; permissions checked on Microsoft Learn; no tenant run |
+| 7i | Product names from Microsoft's product list (MIT), `npm run skus` | done (code) | parser tests; 620 products copied on 11 Dec 2026 (list dated 19 Aug 2026) |
+| 7j | Site report: one HTML file per site for its owner (operator "1a") | done (code) | report tests (hostile values escaped, no script or load); demo download checked and rendered in Edge; not yet uploaded to a real Site Pages library |
 | 8 | Design checks and CommonShared audit | todo | `design-check.json` needs API stubs |
 | 9 | Live run on the tenant | todo | operator: app registration, role, concealed names off |
 

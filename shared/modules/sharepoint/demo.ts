@@ -1,9 +1,10 @@
 // A fictional tenant for demo mode and tests. Every name is invented; addresses use the
 // reserved `.example` domain. Deterministic: the same seed gives the same tenant.
+import { DEMO_DOMAIN, DEMO_START, rng } from "../../demoData";
 import type { CollectError, Person } from "../../model";
 import type { BroadGrant, LibraryLabels, SharingLink, Site, SiteRecords } from "./model";
 
-export const DEMO_DOMAIN = "demo-tenant.example";
+export { DEMO_DOMAIN };
 const HOST = "https://demo-tenant.sharepoint.example";
 
 const PEOPLE = ["Ada Verhoef", "Bram Oosting", "Chloe Marsh", "Dev Patel", "Eline Kort", "Farid Nassar", "Greta Lind", "Hugo Brandt"];
@@ -19,18 +20,6 @@ const LABELS = [
   { id: "lbl-highly", name: "Highly confidential" },
 ];
 const LINK_TYPES = ["view", "edit"];
-
-/** mulberry32: small seeded PRNG, so demo data is stable across runs. */
-function rng(seed: number) {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 function person(name: string): Person {
   return { name, email: `${name.toLowerCase().replace(/\s+/g, ".")}@${DEMO_DOMAIN}` };
@@ -129,7 +118,7 @@ export interface DemoTenant extends SiteRecords {
   errors: CollectError[];
 }
 
-export function demoTenant(seed = 7, now = Date.parse("2026-12-01T09:00:00Z"), count = SITE_NAMES.length): DemoTenant {
+export function demoTenant(seed = 7, now = DEMO_START, count = SITE_NAMES.length): DemoTenant {
   const r = rng(seed);
   const R: Rand = { r, pick: (xs) => xs[Math.floor(r() * xs.length)]! };
   const sites: Site[] = [];

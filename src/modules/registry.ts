@@ -3,9 +3,10 @@ import { MODULE_IDS, type ModuleId } from "../../shared/model";
 import { FINDINGS_VIEW, MODULES, VIEW_DEFS, viewId, type ViewId } from "../../shared/registry";
 import type { IconName } from "../lib/icons";
 import type { ModuleUi } from "./moduleUi";
+import { licensesUi } from "./licenses/LicenseDetails";
 import { sharepointUi } from "./sharepoint/SiteDetails";
 
-export const MODULE_UI = { sharepoint: sharepointUi } satisfies Record<ModuleId, unknown>;
+export const MODULE_UI = { sharepoint: sharepointUi, licenses: licensesUi } satisfies Record<ModuleId, unknown>;
 
 /** A module's dashboard part with its item type unknown: the common code passes items through. */
 export const moduleUi = (id: ModuleId): ModuleUi<unknown> => MODULE_UI[id] as unknown as ModuleUi<unknown>;
@@ -14,7 +15,7 @@ export interface NavView {
   id: ViewId;
   label: string;
   icon: IconName;
-  /** The navigation section: the module title; undefined for the findings view, above all sections. */
+  /** The navigation section: the module's section, else its title; undefined for the findings view, above all sections. */
   section?: string;
   /** The section's icon: the module's icon. */
   sectionIcon?: IconName;
@@ -30,8 +31,8 @@ export const VIEWS: NavView[] = [
       id: viewId(m, k),
       label: VIEW_DEFS[viewId(m, k)]!.title,
       icon: MODULE_UI[m].viewIcons[k] ?? "folder",
-      section: MODULES[m].title,
-      sectionIcon: MODULE_UI[m].icon,
+      section: moduleUi(m).section?.title ?? MODULES[m].title,
+      sectionIcon: moduleUi(m).section?.icon ?? MODULE_UI[m].icon,
       subsection: MODULE_UI[m].viewSections?.[k],
     })),
   ),

@@ -67,9 +67,9 @@ describe("csv", () => {
 
   it("writes the risk as a word and the columns in view order", () => {
     const def = VIEW_DEFS[FINDINGS_VIEW]!;
-    expect(csvHeader(def)).toBe('"Risk","Finding","Site","Where","Count"\r\n');
+    expect(csvHeader(def)).toBe('"Risk","Finding","Module","Object","Where","Count"\r\n');
     const r: Row = { key: "k", module: "sharepoint", itemId: "s", level: "high", cells: { risk: 3, finding: "Anyone link", item: "=x", target: null, count: 2 } };
-    expect(csvLine(def, r)).toBe('"High","Anyone link","\'=x",,"2"\r\n');
+    expect(csvLine(def, r)).toBe('"High","Anyone link","SharePoint","\'=x",,"2"\r\n');
   });
 
   it("makes safe file names", () => {

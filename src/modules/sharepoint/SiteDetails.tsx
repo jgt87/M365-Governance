@@ -47,4 +47,5 @@ export const sharepointUi: ModuleUi<SiteBundle> = {
   Details: SiteDetails,
   rescan: (b) => [b.site.url],
   rescanLabel: "Scan this site again",
+  reportLabel: "Download site report",
 };

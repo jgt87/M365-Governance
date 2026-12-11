@@ -9,6 +9,7 @@
     "serve": "node --env-file-if-exists=.env --import tsx server/index.ts",
     "demo": "node --import tsx server/index.ts --demo",
     "icons": "node scripts/build-icons.mjs",
+    "skus": "node scripts/skus.mjs",
     "build": "tsc -b && vite build && node scripts/check-gzip-budget.mjs && node scripts/package.mjs",
     "preview": "vite preview",
     "typecheck": "tsc -b --noEmit",

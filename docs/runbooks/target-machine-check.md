@@ -34,8 +34,8 @@ installs nothing. It writes a log with private values masked, which is safe to s
 | Language mode is not `FullLanguage` | The install and update scripts cannot run. |
 | Unsigned program in user folder: FAIL | A program built for this tool (a Rust `.exe`, for example) is blocked unless IT allows or signs it. |
 | Signed program in user folder: FAIL | A copied `node.exe` in a user folder is blocked too; Node must come from IT. |
-| Node.js not found or older than v26 | Node 26 must be installed before the tool (D-008). |
-| GitHub CLI not found or not signed in | The install and update cannot download the release (D-008). |
+| Node.js not found or older than v26 | Node 26 must be installed before the tool (D-013). |
+| GitHub CLI shows INFO "(not needed)" | The install and update download public releases; they do not need the GitHub CLI (D-013). |
 | A Microsoft or GitHub address is not reachable | A proxy or firewall blocks it; ask IT to allow it. |
 | Local port 5230 in use | Another program holds the port; the tool's port can be changed in `.env`. |
 | Folder encryption (EFS): FAIL | The tool will not start: it stores tenant data only in an encrypted folder (D-010). Windows Home has no EFS; otherwise ask IT whether EFS is allowed. |

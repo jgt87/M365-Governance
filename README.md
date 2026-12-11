@@ -41,6 +41,17 @@ port 5231 sends `/api` to the server on port 5230.
 - Findings, Sharing links and Broad access show one row per site with a tag per kind of finding; expand a site to see where each one is.
 - Filters, sorting, a site detail panel and CSV export in every view; tables load one page at a
   time from the server and fill the window.
+- Licenses (module `licenses`, off by default): every subscribed product with licenses bought,
+  assigned and unused, and every licensed user with account state, last use of a service and last
+  sign-in. Findings: unused licenses, expiring or suspended subscriptions, disabled or inactive
+  users with a license, guests with a license. A value the tenant does not give shows "Not available".
+  Products show their Microsoft name ("Microsoft 365 E3") beside the code, from a copy of
+  Microsoft's product list in the repo; a product the copy does not know shows its code.
+- Site report: "Download site report" in a site's panel gives one HTML file with that site's
+  findings, links and labels from the run, for the site owner. It has no scripts and loads
+  nothing, so SharePoint can show it as a page: upload it to the site's Site Pages library
+  (HTML pages must be allowed there) with access for the owners only, or send it. The tool never
+  uploads it. The file does not update; it shows the run date.
 
 ## Commands
 | Command | What it does |
@@ -49,7 +60,17 @@ port 5231 sends `/api` to the server on port 5230.
 | `npm run demo` | Same server with the invented demo tenant |
 | `npm run dev` | Vite dev server on port 5231 |
 | `npm run icons` | Rebuilds `src/styles/kit/kit-icons.js` from the icons the code uses |
+| `npm run skus` | Refreshes the product names (`shared/modules/licenses/skuNames.json`) from Microsoft's product list; prints what was added, removed or renamed and writes only on a change |
 | `npm test` · `npm run lint` · `npm run build` · `npm run smoke` | Checks |
+
+Refresh the product names when Microsoft updates its list (the page says when, under
+"Product names and service plan identifiers for licensing"):
+1. Run `npm run skus`.
+2. If it says "nothing written", stop: the copy is current.
+3. Read the lines with `+`, `-` and `~`, then run `npm test`.
+4. Add a CHANGELOG line and commit `shared/modules/licenses/skuNames.json`.
+
+New runs show the new names; a run already stored keeps the names it was read with.
 
 Before an install on a managed machine, run `validation/Check-TargetMachine.ps1` there; see
 `docs/runbooks/target-machine-check.md`.
@@ -71,6 +92,15 @@ browser; you enter your password and MFA there, never in the tool.
 | Microsoft Graph | InformationProtectionPolicy.Read | Label names |
 | SharePoint | AllSites.Read | Role assignments ("Everyone", large groups) |
 
+With the Licenses module on (`M365GOV_MODULES=sharepoint,licenses`), also:
+
+| API | Permission | Used for |
+|---|---|---|
+| Microsoft Graph | LicenseAssignment.Read.All | Subscribed products and their license counts |
+| Microsoft Graph | User.Read.All | Users and their assigned licenses |
+| Microsoft Graph | Reports.Read.All | Last use per user from the active user report (180 days) |
+| Microsoft Graph | AuditLog.Read.All | Last sign-in; it also needs Entra ID P1, else "Not available" |
+
 The account must hold the SharePoint Administrator or Reports Reader role. Delegated access
 shows only what this account can open: other sites appear as "Not readable" (D-005). The tool
 asks for no permission that can write and sends only GET requests (D-006); `tests/readOnly.test.ts`
@@ -84,13 +114,13 @@ Limits for large tenants (D-007), all optional:
 | `M365GOV_LINK_ITEMS_PER_SITE` | 500 | Shared items per site whose links are read; a site over it is marked "Partly read" |
 | `M365GOV_PARALLEL_SITES` | 8 | Sites scanned at once; requests slow down together when Microsoft asks |
 | `M365GOV_DEMO_SITES` | 20 | Sites in the demo tenant |
-| `M365GOV_MODULES` | `sharepoint` | Modules a run reads, comma-separated; sign-in asks only for their permissions |
+| `M365GOV_MODULES` | `sharepoint` | Modules a run reads, comma-separated (`sharepoint`, `licenses`); sign-in asks only for their permissions |
 
 ## Privacy
 Tenant data stays on this machine, in `data/` (never committed). The tool calls only Microsoft
 sign-in and Microsoft Graph, and only reads. Sign-in tokens stay in memory only and are gone
 when the tool closes, so you sign in at each start (D-009). The data folder is encrypted for
-your Windows user with EFS; the server does not start when that fails (D-010). CSV exports are
+your Windows user with EFS; the server does not start when that fails (D-010). CSV exports and site reports are
 saved where you choose and are not encrypted by the tool.
 
 ## Project layout
