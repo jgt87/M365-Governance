@@ -43,8 +43,10 @@ export function navSections(links: ShellLink[]): NavSection[] {
  * An app with sections: the band header (title, then actions such as ThemeToggle), the navigation at the
  * side (behind a menu button on a narrow screen: a link or Escape closes it) and the main part. Links
  * with a section go under a heading that folds them; a subsection adds a smaller heading inside it.
+ * navFooter (a settings button, the signed-in account) sits at the end of the navigation and stays
+ * in view at the bottom of the window.
  */
-export function AppShell({ title, links, actions, children, navLabel = "Sections", mainId = "main" }: { title: ReactNode; links: ShellLink[]; actions?: ReactNode; children: ReactNode; navLabel?: string; mainId?: string }) {
+export function AppShell({ title, links, actions, children, navLabel = "Sections", mainId = "main", navFooter }: { title: ReactNode; links: ShellLink[]; actions?: ReactNode; children: ReactNode; navLabel?: string; mainId?: string; navFooter?: ReactNode }) {
   const [open, setOpen] = useState(false);
   const navId = useId();
   const button = useRef<HTMLButtonElement>(null);
@@ -80,6 +82,7 @@ export function AppShell({ title, links, actions, children, navLabel = "Sections
         {navSections(links).map((s, i) =>
           s.name === undefined ? <NavLinks key={"top" + i} links={s.parts.flatMap((p) => p.links)} onPick={pick} /> : <ShellSection key={s.name} onPick={pick} section={s} />,
         )}
+        {navFooter ? <div className="kit-shell__nav-foot">{navFooter}</div> : null}
       </nav>
       <main className="kit-shell__main kit-container" id={mainId} tabIndex={-1}>
         {children}

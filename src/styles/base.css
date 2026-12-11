@@ -99,3 +99,9 @@
 .finding-list__title { margin: 0; font-weight: 600; }
 .finding-list__why { margin: var(--kit-space-1) 0 0; }
 .finding-list__target { margin: var(--kit-space-1) 0 0; overflow-wrap: anywhere; }
+
+/* Settings: the button at the bottom of the side menu, the choices in its side panel */
+.settings__button { width: 100%; border: 0; background: none; font: inherit; font-size: var(--kit-text-sm); cursor: pointer; }
+.settings__group { margin: 0 0 var(--kit-space-4); }
+.settings__label { margin: 0 0 var(--kit-space-2); font-weight: 600; }
+.settings__hint { margin: var(--kit-space-2) 0 0; }

@@ -85,13 +85,46 @@ function readNote(r: Readability): string {
   return `<p class="note"><strong>${READABILITY_WORD[r]}.</strong> Parts of this could not be read, so a missing finding does not mean there is no risk.</p>`;
 }
 
-const STYLE = `body{font:14px/1.5 "Segoe UI",system-ui,sans-serif;color:#1f1f1f;background:#fff;margin:0 auto;max-width:1100px;padding:24px}
-h1{font-size:22px;margin:0 0 4px}h2{font-size:17px;margin:28px 0 6px}.muted{color:#616161}
-.note{background:#f5f5f5;border-left:3px solid #8a8a8a;padding:8px 12px}
-table{border-collapse:collapse;width:100%;margin-top:8px}th,td{border-bottom:1px solid #e0e0e0;padding:6px 8px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
-th{background:#fafafa;font-weight:600;white-space:nowrap}.num,.findings :is(td,th):last-child{text-align:right;font-variant-numeric:tabular-nums}.risk{border-radius:4px;padding:1px 6px;font-size:12px;font-weight:600;white-space:nowrap}
-.risk--high{background:#fde7e9;color:#a4262c}.risk--medium{background:#fff4ce;color:#7a5b00}.risk--low{background:#f0f0f0;color:#424242}
-@media print{body{padding:0}.note{border-color:#000}}`;
+/**
+ * The report's colours: always light, with the blue palette, whatever the reader's or SharePoint's
+ * mode (operator, 11 Dec 2026). Values from the light block of src/styles/kit/tokens-blue.css and the
+ * light risk colours of src/styles/theme.css; itemReport.test.ts holds them equal to those files.
+ */
+export const REPORT_COLOURS = {
+  "--kit-accent": "#10069f",
+  "--kit-accent-soft": "#e5f6fc",
+  "--kit-on-accent": "#ffffff",
+  "--kit-gradient-from": "#007fa9",
+  "--kit-gradient-to": "#10069f",
+  "--kit-bg": "#f5f5f6",
+  "--kit-surface": "#ffffff",
+  "--kit-surface-2": "#edeeee",
+  "--kit-border": "#d6d7d9",
+  "--kit-text": "#000000",
+  "--kit-text-muted": "#5a5b5e",
+  "--risk-high": "#b42318",
+  "--risk-high-soft": "#fbe9e7",
+  "--risk-medium": "#8a5a00",
+  "--risk-medium-soft": "#fbf1dc",
+  "--risk-low": "#5a5f66",
+  "--risk-low-soft": "#ececee",
+} as const;
+
+const COLOURS = Object.entries(REPORT_COLOURS).map(([k, v]) => `${k}:${v}`).join(";");
+
+// design: the header band uses the kit's one gradient, as the dashboard's header does in the blue palette.
+const STYLE = `:root{color-scheme:light;${COLOURS}}
+body{font:14px/1.5 "Segoe UI",system-ui,sans-serif;color:var(--kit-text);background:var(--kit-bg);margin:0}
+.band{background:linear-gradient(45deg,var(--kit-gradient-from) 0%,var(--kit-gradient-to) 100%);color:var(--kit-on-accent);padding:16px 24px}
+.band h1{font-size:22px;margin:0 0 4px}.band p{margin:0}
+main{background:var(--kit-surface);margin:0 auto;max-width:1100px;padding:8px 24px 24px}
+h2{font-size:17px;margin:28px 0 6px;color:var(--kit-accent)}.muted{color:var(--kit-text-muted)}
+.note{background:var(--kit-accent-soft);border-left:3px solid var(--kit-accent);padding:8px 12px}
+table{border-collapse:collapse;width:100%;margin-top:8px}th,td{border-bottom:1px solid var(--kit-border);padding:6px 8px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+th{background:var(--kit-surface-2);font-weight:600;white-space:nowrap}.num,.findings :is(td,th):last-child{text-align:right;font-variant-numeric:tabular-nums}
+.risk{border-radius:4px;padding:1px 6px;font-size:12px;font-weight:600;white-space:nowrap}
+.risk--high{background:var(--risk-high-soft);color:var(--risk-high)}.risk--medium{background:var(--risk-medium-soft);color:var(--risk-medium)}.risk--low{background:var(--risk-low-soft);color:var(--risk-low)}
+@media print{.band{background:none;color:var(--kit-text);padding:0}main{padding:0}.note{border-color:var(--kit-text)}}`;
 
 /** The whole file. Every value from the tenant passes esc(). */
 export function itemReport(r: ReportInput): string {
@@ -104,11 +137,12 @@ export function itemReport(r: ReportInput): string {
 <html lang="en"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
 <title>${esc(r.title)}: risk report</title><style>${STYLE}</style></head>
-<body><h1>${esc(r.title)}</h1><p class="muted">${facts}</p>
+<body><header class="band"><h1>${esc(r.title)}</h1><p>${facts}</p></header><main>
 <p class="note">This report shows the state at the time of the run above; it does not update. It names files, links and people: keep it readable for the owners only.</p>
 ${readNote(r.readability)}${findingsPart(r.findings)}${r.views.map(viewPart).join("\n")}
-<p class="muted">Made by M365 Governance, read-only, from run ${esc(r.runId)}.</p></body></html>
+<p class="muted">Made by M365 Governance, read-only, from run ${esc(r.runId)}.</p></main></body></html>
 `;
 }
 

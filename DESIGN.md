@@ -39,9 +39,12 @@ components:
 ## Overview
 Creative North Star: **"Audit ledger"**. A dense, grey working surface like a well-kept
 spreadsheet. Tables carry the page; colour appears only where a finding has a risk level
-(D-004). Light and dark themes, both whole: the page follows the computer's setting until the
-header button (kit ThemeToggle) sets one, which the browser keeps; `public/theme-init.js`
-applies a kept choice before the first paint.
+(D-004). Light and dark modes, both whole, and two palettes: the kit's blue tokens
+(`kit/tokens-blue.css`, the default, operator 11 Dec 2026) and its neutral grey tokens, scoped to
+`<html data-palette="grey">` in the generated `palette-grey.css` (`npm run palettes`). Settings at
+the bottom of the side menu choose Mode (System follows the computer, Light, Dark) and Theme; the
+browser keeps both, and `public/theme-init.js` applies them before the first paint. The site report
+is always light with the blue palette (`REPORT_COLOURS`, held to the token files by a test).
 
 Tokens live in `src/styles/tokens.css` (copied from CommonShared `templates/tokens.css`).
 No hard-coded colours or sizes in components.

@@ -7,7 +7,7 @@ import { VIEWS } from "../modules/registry";
 import { AppShell } from "../styles/kit/react/AppShell";
 import { Icon } from "../styles/kit/react/Icon";
 import { Loading } from "../styles/kit/react/Loading";
-import { ThemeToggle } from "../styles/kit/react/ThemeToggle";
+import { Settings } from "./Settings";
 import { CoverageNotice } from "./CoverageNotice";
 import { RunControls, useAction, type Action } from "./RunControls";
 import { ItemPanel, type ItemRef } from "./ItemPanel";
@@ -34,18 +34,11 @@ export function App() {
   const action = useAction(data.refreshStatus);
   const run = data.run?.state === "ready" ? data.run.value : null;
   const links = VIEWS.map((v) => ({ href: `#${v.id}`, label: v.label, current: v.id === view, icon: <Icon name={v.icon} />, section: v.section, sectionIcon: v.sectionIcon ? <Icon name={v.sectionIcon} /> : undefined, subsection: v.subsection }));
-  // The theme follows the computer until the button is used (kit ThemeToggle; public/theme-init.js
-  // applies a kept choice before the first paint).
-  const actions = (
-    <>
-      {data.status.state === "ready" ? (
-        <RunControls action={action} list={data.list.state === "ready" ? data.list.value : null} onSelect={data.setSelected} selected={data.selected} status={data.status.value} />
-      ) : null}
-      <ThemeToggle />
-    </>
-  );
+  const actions = data.status.state === "ready" ? (
+    <RunControls action={action} list={data.list.state === "ready" ? data.list.value : null} onSelect={data.setSelected} selected={data.selected} status={data.status.value} />
+  ) : null;
   return (
-    <AppShell actions={actions} links={links} title="M365 Governance">
+    <AppShell actions={actions} links={links} navFooter={<Settings />} title="M365 Governance">
       <Body data={data} />
       {run ? <RunView action={action} data={data} run={run} view={view} /> : null}
     </AppShell>

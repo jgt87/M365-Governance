@@ -615,6 +615,10 @@ html:has(> body.kit-page) { scrollbar-width: thin; scrollbar-color: var(--kit-sc
 .kit-shell__nav { padding: var(--kit-space-4); border-right: 1px solid var(--kit-border); background: var(--kit-surface); align-self: start; position: sticky; top: 0; }
 .kit-shell__main { min-width: 0; }
 .kit-shell__menu { display: none; }
+/* A footer at the end of the navigation (settings, the account): <div class="kit-shell__nav-foot">.
+   The navigation then runs the full height and the footer stays in view at the bottom of the window. */
+.kit-shell__nav:has(> .kit-shell__nav-foot) { align-self: stretch; position: static; }
+.kit-shell__nav-foot { margin-top: auto; position: sticky; bottom: 0; padding-top: var(--kit-space-3); border-top: 1px solid var(--kit-border); background: var(--kit-surface); }
 @media (max-width: 860px) {
   .kit-shell { grid-template-columns: minmax(0, 1fr); }
   .kit-shell__menu { display: inline-flex; }

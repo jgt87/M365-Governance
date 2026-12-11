@@ -39,7 +39,8 @@ port 5231 sends `/api` to the server on port 5230.
 - Scan sites: paste site addresses or import a CSV (at most 5,000), or "Scan this site again".
 - Runs: each run is one SQLite file in `data/runs/` (an install: `%LOCALAPPDATA%\M365 Governance\data\runs`); pick one in the header.
 - Findings, Sharing links and Broad access show one row per site with a tag per kind of finding; expand a site to see where each one is.
-- Light and dark theme: it follows the computer's setting; the header button switches and keeps one.
+- Settings (bottom of the side menu): Mode System, Light or Dark (System follows the computer) and
+  Theme Blue (the default) or Grey; the browser keeps them. The site report is always light and blue.
 - Filters, sorting, a site detail panel and CSV export in every view; tables load one page at a
   time from the server and fill the window.
 - Licenses (module `licenses`, off by default): every subscribed product with licenses bought,
@@ -61,6 +62,7 @@ port 5231 sends `/api` to the server on port 5230.
 | `npm run demo` | Same server with the invented demo tenant |
 | `npm run dev` | Vite dev server on port 5231 |
 | `npm run icons` | Rebuilds `src/styles/kit/kit-icons.js` from the icons the code uses |
+| `npm run palettes` | Rebuilds the grey palette (`src/styles/palette-grey.css`) from the kit tokens; run it after a kit sync changes them |
 | `npm run skus` | Refreshes the product names (`shared/modules/licenses/skuNames.json`) from Microsoft's product list; prints what was added, removed or renamed and writes only on a change |
 | `npm test` · `npm run lint` · `npm run build` · `npm run smoke` | Checks |
 

@@ -128,3 +128,10 @@ Format and checks: CommonShared docs/09 §8, `templates/scripts/decisions.mjs`.
 - Intent: the administrator gets the fix for each finding ready to review and run, while the tool itself still never changes the tenant (D-006).
 - Decision: the dashboard exports an action list (CSV) and a PowerShell script built from the selected findings. The tool only writes the script as text for download; it never runs it, holds no write scope and sends no write call. The operator reads the script and runs it with their own sign-in. Script safety details: `tasks/todo.md`. Amends D-003 ("remediation out").
 - Revisit when: the operator wants the tool to apply fixes itself (that would replace D-006).
+
+## D-017 Blue palette by default, grey as a choice; light, dark or the computer's mode — active
+- Date: 2026-12-11
+- By: operator
+- Intent: the dashboard looks like the other tools built on the shared kit, and each user picks the mode and palette that suit them.
+- Decision: the kit's blue tokens are the default palette and its neutral grey tokens a choice; Settings at the bottom of the side menu choose Mode (System, the default, follows the computer; Light; Dark) and Theme (Blue, Grey), kept in the browser. The site report is always light and blue. The risk colour scale of D-004 is unchanged in both palettes. Amends D-004 ("grey chrome").
+- Revisit when: a palette is added or the risk colours change.

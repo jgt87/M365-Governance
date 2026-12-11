@@ -514,11 +514,14 @@ async function closeBrowser(ws, wait) {
   await Promise.race([closed, wait(3000)]);
 }
 
-// Deletes the temp profile, retrying for up to 5 s while the closing browser releases its files;
+// Deletes the temp profile, retrying for up to 20 s while the closing browser releases its files;
 // after 1 s it stops any process still running with this profile (Windows). One try left a profile
-// of up to 17 MB behind on most runs (19 Nov 2026: 304 folders, 1.5 GB in TEMP). Says so when it stays.
+// of up to 17 MB behind on most runs (19 Nov 2026: 304 folders, 1.5 GB in TEMP). 5 s was still too
+// short: on Windows the folder refused deletion (EPERM) for about 8 s in 2 of 6 runs with no process
+// holding it, then went (11 Dec 2026: 53 folders, 821 MB in TEMP). It returns once the folder is
+// gone, so a normal run does not wait. Says so when it stays.
 async function removeProfile(profile, wait) {
-  for (let k = 0; k < 20; k++) {
+  for (let k = 0; k < 80; k++) {
     if (k === 4 && process.platform === 'win32') {
       const p = profile.replace(/'/g, "''");
       spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',

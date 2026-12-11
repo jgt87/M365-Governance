@@ -1,5 +1,6 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { esc, itemReport, reportFileName, type ReportInput } from "./itemReport";
+import { esc, itemReport, REPORT_COLOURS, reportFileName, type ReportInput } from "./itemReport";
 import { col, RISK_COLUMN } from "./viewDefs";
 
 const HOSTILE = `<script>alert('x')</script> "a" & =1+1 ../ $(id)`;
@@ -50,6 +51,19 @@ describe("item report", () => {
     expect(html).toContain("a missing finding does not mean there is no risk");
     expect(html).toContain("No findings.");
     expect(html).toContain("The first 1 of 5,000 links");
+  });
+
+  it("is always light with the blue palette, the values of the kit's blue tokens and the app's risk colours", () => {
+    const firstRoot = (file: string) => {
+      const css = readFileSync(new URL(file, import.meta.url), "utf8");
+      const block = /(^|\n):root\s*\{([\s\S]*?)\n\}/.exec(css)![2]!;
+      return Object.fromEntries([...block.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2]!.trim()]));
+    };
+    const source = { ...firstRoot("../src/styles/kit/tokens-blue.css"), ...firstRoot("../src/styles/theme.css") };
+    for (const [k, v] of Object.entries(REPORT_COLOURS)) expect(`${k}: ${v}`).toBe(`${k}: ${source[k]}`);
+    const html = itemReport(input());
+    expect(html).toContain("color-scheme:light");
+    expect(html).toContain('<meta name="color-scheme" content="light">');
   });
 
   it("names the file with letters, digits and dashes only", () => {

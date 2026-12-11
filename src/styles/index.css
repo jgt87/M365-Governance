@@ -1,5 +1,7 @@
 @import "tailwindcss";
-@import "./kit/tokens.css";
+/* Palettes: blue by default, grey on <html data-palette="grey"> (Settings; scripts/palettes.mjs). */
+@import "./kit/tokens-blue.css";
+@import "./palette-grey.css";
 @import "./tokens.css";
 @import "./theme.css";
 @import "./kit/kit.css";
