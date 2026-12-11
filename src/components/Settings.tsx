@@ -20,7 +20,7 @@ export function Settings({ status, onChanged }: { status: ServerStatus | null; o
         <Icon name="settings" />
         Settings
       </button>
-      <SettingsWindow onClose={() => setOpen(false)} open={open} tabs={tabs} title="Settings" />
+      <SettingsWindow foot={`Version ${__APP_VERSION__}`} onClose={() => setOpen(false)} open={open} tabs={tabs} title="Settings" />
     </>
   );
 }

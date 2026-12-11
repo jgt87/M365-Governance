@@ -134,9 +134,17 @@
 .settings-window--narrow .settings-window__bar { cursor: auto; touch-action: auto; }
 .settings-window__title { margin: 0; font-size: 1.125rem; font-weight: 600; }
 .settings-window__main { display: flex; flex: 1; min-height: 0; }
+.settings-window__side {
+  display: flex; flex-direction: column; flex-shrink: 0; width: 12rem; box-sizing: border-box;
+  border-right: 1px solid var(--kit-border); background: var(--kit-surface-2);
+}
 .settings-window__rail {
-  display: flex; flex-direction: column; gap: var(--kit-space-1); flex-shrink: 0; width: 12rem; box-sizing: border-box;
-  padding: var(--kit-space-3) var(--kit-space-2); border-right: 1px solid var(--kit-border); background: var(--kit-surface-2); overflow-y: auto;
+  display: flex; flex-direction: column; gap: var(--kit-space-1); flex: 1; min-height: 0;
+  padding: var(--kit-space-3) var(--kit-space-2); overflow-y: auto;
+}
+.settings-window__foot {
+  margin: 0; padding: var(--kit-space-2) var(--kit-space-5) var(--kit-space-3);
+  font-size: var(--kit-text-xs); color: var(--kit-text-muted); font-variant-numeric: tabular-nums;
 }
 .settings-window__tab {
   display: inline-flex; align-items: center; gap: var(--kit-space-2); min-height: 2rem; padding: 0 var(--kit-space-3);
@@ -154,7 +162,9 @@
 }
 @media (max-width: 40rem) {
   .settings-window__main { flex-direction: column; }
-  .settings-window__rail { flex-direction: row; width: auto; border-right: 0; border-bottom: 1px solid var(--kit-border); overflow-x: auto; }
+  .settings-window__side { flex-direction: row; align-items: center; width: auto; border-right: 0; border-bottom: 1px solid var(--kit-border); }
+  .settings-window__rail { flex-direction: row; min-width: 0; overflow-x: auto; }
+  .settings-window__foot { flex-shrink: 0; padding: 0 var(--kit-space-3); }
 }
 .settings-section { margin: 0 0 var(--kit-space-6); }
 .settings-section:last-child { margin-bottom: 0; }

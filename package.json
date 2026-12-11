@@ -21,7 +21,8 @@
     "smoke": "node scripts/smoke.mjs",
     "test:ps": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/run-tests.ps1",
     "release": "node scripts/release.mjs --dir package --title \"M365 Governance\"",
-    "check:design": "npm run build && node tools/design/design-checks.mjs --root dist --config design-check.json --interaction --a11y --elements"
+    "check:design": "npm run build && node tools/design/design-checks.mjs --root dist --config design-check.json --interaction --a11y --elements",
+    "check:a11y": "npm run build && node --import tsx scripts/check-a11y-all.mjs"
   },
   "dependencies": {
     "@azure/msal-node": "7.2.4",

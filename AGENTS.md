@@ -23,6 +23,7 @@ never writes to the tenant. Plan and progress: `tasks/todo.md`, `docs/STATUS.md`
 - Smoke (install package from the build): `npm run smoke`; it starts the server from `package/`, so run `npm run build` first
 - PowerShell tests (installer, updater; Windows PowerShell 5.1, Pester 3.4): `npm run test:ps`
 - Design checks (built app, headless Edge or Chrome): `npm run check:design`; views, elements, drag, zoom and context menus in `design-check.json`
+- WCAG scan of every screen with demo data (each view, item panel, open group, Settings tabs, Scan sites; light and dark, 1440 and 390 px): `npm run check:a11y`; `check:design` has no data and sees the first screen only
 
 "Done" means the check commands above pass. Report the command and its output, not just "tests pass".
 

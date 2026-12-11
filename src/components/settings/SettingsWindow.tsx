@@ -125,7 +125,8 @@ function TabRail({ tabs, value, onChange, idOf }: { tabs: WindowTab[]; value: nu
   );
 }
 
-export function SettingsWindow({ open, onClose, title, tabs }: { open: boolean; onClose: () => void; title: string; tabs: WindowTab[] }) {
+/** `foot`: a short line below the tabs, at the bottom of the rail (the app version). */
+export function SettingsWindow({ open, onClose, title, tabs, foot }: { open: boolean; onClose: () => void; title: string; tabs: WindowTab[]; foot?: string }) {
   const modal = useModal(open, onClose);
   const { rect, setRect, narrow } = useWindowRect(open);
   const [tab, setTab] = useState(0);
@@ -154,7 +155,10 @@ export function SettingsWindow({ open, onClose, title, tabs }: { open: boolean; 
         </button>
       </header>
       <div className="settings-window__main">
-        <TabRail idOf={idOf} onChange={setTab} tabs={tabs} value={tab} />
+        <div className="settings-window__side">
+          <TabRail idOf={idOf} onChange={setTab} tabs={tabs} value={tab} />
+          {foot ? <p className="settings-window__foot">{foot}</p> : null}
+        </div>
         <div aria-labelledby={idOf(tab).tab} className="settings-window__body" id={idOf(tab).panel} role="tabpanel" tabIndex={0}>
           {open ? current.body : null}
         </div>
