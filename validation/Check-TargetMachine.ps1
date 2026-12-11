@@ -198,6 +198,34 @@ function Test-Endpoint([string]$Name, [string]$Url) {
     }
 }
 
+function Get-PageTitle([string]$Text) {
+    <# The <title> of an HTML page (a proxy or filter block page), else ''. #>
+    $m = [regex]::Match($Text, '(?is)<title>\s*(.{0,80}?)\s*</title>')
+    if ($m.Success) { return $m.Groups[1].Value } else { return '' }
+}
+
+function Test-InstallerFile([string]$Name, [string]$Url, [string]$Start) {
+    <# Downloads one installer file as the install command does (irm), and says what came back:
+       an empty text makes "irm ... | iex" fail with "Cannot bind argument to parameter 'Command'". #>
+    try {
+        $r = Invoke-WebRequest -Uri $Url -UseBasicParsing -TimeoutSec 30 -ErrorAction Stop
+        $text = [string]$r.Content
+        $detail = 'HTTP {0}, {1}, {2} characters' -f [int]$r.StatusCode, $r.Headers['Content-Type'], $text.Length
+        if ($text.StartsWith($Start)) { Write-Check 'OK' $Name $detail }
+        elseif ($text.Length -eq 0) { Write-Check 'FAIL' $Name "$detail; the download is empty (a proxy or web filter may block it)" }
+        else { Write-Check 'FAIL' $Name ("{0}; not the installer, page title: '{1}'" -f $detail, (Get-PageTitle $text)) }
+    } catch {
+        Write-Check 'FAIL' $Name ("download failed: {0}" -f $_.Exception.Message)
+    }
+    try {
+        $irm = Invoke-RestMethod -Uri $Url -TimeoutSec 30 -ErrorAction Stop
+        $kind = if ($null -eq $irm) { 'nothing' } else { $irm.GetType().Name }
+        Write-Check 'INFO' "$Name (irm)" ("returns {0}, {1} characters" -f $kind, ([string]$irm).Length)
+    } catch {
+        Write-Check 'FAIL' "$Name (irm)" ("failed: {0}" -f $_.Exception.Message)
+    }
+}
+
 function Test-Network {
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
     $proxy = [Net.WebRequest]::DefaultWebProxy
@@ -210,6 +238,9 @@ function Test-Network {
     Test-Endpoint 'GitHub API' 'https://api.github.com/'
     Test-Endpoint 'GitHub raw files (installer)' 'https://raw.githubusercontent.com/'
     Test-Endpoint 'GitHub release downloads' 'https://objects.githubusercontent.com/'
+    $raw = 'https://raw.githubusercontent.com/jgt87/M365-Governance/main'
+    Test-InstallerFile 'Installer start file' "$raw/install.ps1" '# M365 Governance installer'
+    Test-InstallerFile 'Installer main file' "$raw/tools/install-main.ps1" '# M365 Governance installer'
 }
 
 function Test-Port([int]$Port) {

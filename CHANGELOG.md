@@ -5,6 +5,9 @@ versions follow [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- The target machine check (`validation/Check-TargetMachine.ps1`) also downloads the two installer files as the install command does, and logs what came back: status, type, size, and the title of a block page. An empty download makes the install command fail with "Cannot bind argument to parameter 'Command'".
+
 ## [0.3.1] - 2026-12-11
 
 ### Added
