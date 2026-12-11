@@ -5,7 +5,7 @@ import type { ModuleId } from "../../shared/model";
 import { ruleFor } from "../../shared/registry";
 import { errorText, type Load } from "../hooks/useAppData";
 import { api, type ItemDetail } from "../lib/api";
-import { formatNumber } from "../lib/format";
+import { formatDate, formatNumber } from "../lib/format";
 import { DOWNLOAD_ICON, REPORT_HINT, SCAN_ICON } from "../lib/wording";
 import { moduleUi } from "../modules/registry";
 import { Drawer } from "../styles/kit/react/Drawer";
@@ -98,6 +98,7 @@ function Findings({ detail }: { detail: ItemDetail }) {
                   <p className="finding-list__title">{rule?.title ?? f.kind}{f.count > 1 ? ` (${formatNumber(f.count)})` : ""}</p>
                   <p className="kit-muted finding-list__why">{rule?.why ?? ""}</p>
                   {f.target ? <p className="kit-mono finding-list__target">{f.target}</p> : null}
+                  {f.firstSeen ? <p className="kit-muted finding-list__seen">First seen {formatDate(f.firstSeen)}</p> : null}
                 </div>
               </li>
             );

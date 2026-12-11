@@ -12,7 +12,7 @@ const input = (over: Partial<ReportInput> = {}): ReportInput => ({
   title: "Finance",
   readability: "full",
   scannedAt: "2026-12-01T09:10:00Z",
-  findings: [{ id: "f1", kind: "anyoneLink", module: "sharepoint", level: "high", itemId: "s1", target: "/Shared Documents/a.xlsx", count: 2 }],
+  findings: [{ id: "f1", kind: "anyoneLink", module: "sharepoint", level: "high", itemId: "s1", target: "/Shared Documents/a.xlsx", count: 2, firstSeen: null }],
   views: [{ def: { title: "Sharing links", intro: "Links.", noun: "link", columns: [RISK_COLUMN, col("file", "File")] }, rows: [{ key: "r1", module: "sharepoint", itemId: "s1", level: "high", cells: { file: "a.xlsx" } }], total: 1 }],
   ...over,
 });

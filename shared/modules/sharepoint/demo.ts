@@ -2,7 +2,7 @@
 // reserved `.example` domain. Deterministic: the same seed gives the same tenant.
 import { DEMO_DOMAIN, DEMO_START, rng } from "../../demoData";
 import type { CollectError, Person } from "../../model";
-import type { BroadGrant, LibraryLabels, SharingLink, Site, SiteRecords } from "./model";
+import { EDIT_LINK, type BroadGrant, type LibraryLabels, type SharingLink, type Site, type SiteRecords } from "./model";
 
 export { DEMO_DOMAIN };
 const HOST = "https://demo-tenant.sharepoint.example";
@@ -19,7 +19,7 @@ const LABELS = [
   { id: "lbl-confidential", name: "Confidential" },
   { id: "lbl-highly", name: "Highly confidential" },
 ];
-const LINK_TYPES = ["view", "edit"];
+const LINK_TYPES = ["view", EDIT_LINK];
 
 function person(name: string): Person {
   return { name, email: `${name.toLowerCase().replace(/\s+/g, ".")}@${DEMO_DOMAIN}` };

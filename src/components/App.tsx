@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { ModuleId, RunDetail } from "../../shared/model";
-import { FINDINGS_VIEW, type ViewId } from "../../shared/registry";
+import { CHANGES_VIEW, FINDINGS_VIEW, type ViewId } from "../../shared/registry";
+import { compareText } from "../lib/compareText";
 import { useAppData, type AppData } from "../hooks/useAppData";
 import { api } from "../lib/api";
 import { VIEWS } from "../modules/registry";
@@ -57,7 +58,7 @@ function RunView({ run, view, data, action }: { run: RunDetail; view: ViewId; da
   return (
     <>
       <CoverageNotice run={run} />
-      <TableView key={`${run.id}:${view}`} onOpenItem={setItem} runId={run.id} view={view} />
+      <TableView key={`${run.id}:${view}`} note={view === CHANGES_VIEW ? compareText(run.compare) : undefined} onOpenItem={setItem} runId={run.id} view={view} />
       <ItemPanel item={item} onClose={() => setItem(null)} onRescan={canScan ? rescan : undefined} runId={run.id} />
     </>
   );

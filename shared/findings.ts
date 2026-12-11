@@ -18,10 +18,14 @@ export interface Finding {
   count: number;
 }
 
-/** A finding as the API sends it for one item: with its module. */
+/** A finding as the API sends it for one item: with its module, and when it was first seen (null: not compared yet). */
 export interface ItemFinding extends Finding {
   module: ModuleId;
+  firstSeen: string | null;
 }
+
+/** A finding's key across runs and in the findings and changes views: the module and its id. */
+export const findingKey = (module: ModuleId, id: string): string => `${module}:${id}`;
 
 /** One day in milliseconds: rules count days since a date. */
 export const DAY_MS = 86_400_000;

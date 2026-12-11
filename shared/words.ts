@@ -9,10 +9,17 @@ export const READABILITY_WORD: Record<Readability, string> = { full: "Read", par
 export const NO_VALUE = "—";
 
 /** Nouns counted in the interface ("20 findings"); formatCount adds the plural. */
-export const NOUN = { finding: "finding", readError: "read error", object: "object" } as const;
+export const NOUN = { finding: "finding", change: "change", readError: "read error", object: "object" } as const;
 
 /** Between the values of a group tag: "Anyone · edit". */
 export const TAG_JOIN = " · ";
+
+/**
+ * How a finding changed against the earlier run. "Not checked": the earlier run had it, and this
+ * run did not read its item in full, so it may still be there; never counted as closed.
+ */
+export const CHANGE_WORD = { new: "New", closed: "Closed", unchecked: "Not checked" } as const;
+export type Change = keyof typeof CHANGE_WORD;
 
 /** Beside a scan time: the item had no activity since, so this run kept that scan. */
 export const SCANNED_EARLIER = "earlier run";

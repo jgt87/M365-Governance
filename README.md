@@ -6,10 +6,14 @@ SharePoint, how it is shared and how it is labelled, for one tenant.
 Status: v1 built and checked on invented demo data; not yet run against a live tenant.
 
 ## Install
-On the target machine, with Node.js 26 or newer installed, run in a PowerShell window:
+On the target machine, with Node.js 24 or newer installed, run in a PowerShell window:
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/jgt87/M365-Governance/main/install.ps1 | iex"
 ```
+- Node.js: the installer and each start try to put the newest Node 26 in
+  `%LOCALAPPDATA%\M365 Governance\node`, for this user only (no admin rights), from nodejs.org,
+  checked against its `SHASUMS256.txt`. When that fails (no network, or the machine does not let a
+  user folder run programs), they say why and the tool runs on the Node 24 or newer already installed.
 - The tool goes to `%LOCALAPPDATA%\Programs\M365 Governance` (no admin rights), with a shortcut
   on the desktop and in the Start menu. The download is checked against the release's `SHA256SUMS`.
 - Settings and run data go to `%LOCALAPPDATA%\M365 Governance` (`settings.env`, `data\`), which
@@ -54,6 +58,9 @@ The site report for a site owner, to put in the site's Site Pages library:
 - Scan sites: paste site addresses or import a CSV (at most 5,000), or "Scan this site again".
 - Runs: each run is one SQLite file in `data/runs/` (an install: `%LOCALAPPDATA%\M365 Governance\data\runs`); pick one in the header.
 - Findings, Sharing links and Broad access show one row per site with a tag per kind of finding; expand a site to see where each one is.
+- Changes: what is new, closed or not checked since the earlier finished run of the tenant. A
+  finding is "closed" only when this run read its site in full; otherwise it is "not checked".
+  Each finding shows when it was first seen (Changes view and the site panel).
 - Settings (bottom of the side menu): Mode System, Light or Dark (System follows the computer) and
   Theme Blue (the default) or Grey; the browser keeps them. The site report is always light and blue.
 - Filters, sorting, a site detail panel and CSV export in every view; tables load one page at a

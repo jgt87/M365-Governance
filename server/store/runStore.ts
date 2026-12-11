@@ -95,16 +95,34 @@ export class RunStore implements RunSource {
   }
 }
 
-/** One run held in memory: the demo tenant, or a test. */
+/** Runs held in memory: the demo tenant, or a test. */
 export class MemoryRunSource implements RunSource {
-  constructor(private readonly run: RunDb) {}
+  private readonly runs: RunDb[];
+
+  constructor(...runs: RunDb[]) {
+    this.runs = [...runs].sort((a, b) => b.meta().startedAt.localeCompare(a.meta().startedAt));
+  }
 
   list(): { items: RunSummary[]; unreadable: string[] } {
-    return { items: [this.run.summary()], unreadable: [] };
+    return { items: this.runs.map((r) => r.summary()), unreadable: [] };
   }
 
   get(id: string): RunDb {
-    if (id !== this.run.meta().id) throw new UnknownRunError("No such run.");
-    return this.run;
+    const run = this.runs.find((r) => r.meta().id === id);
+    if (!run) throw new UnknownRunError("No such run.");
+    return run;
   }
+}
+
+/**
+ * The run, compared with the newest finished run of the same tenant that started before it (each
+ * earlier run compared first, so "first seen" goes back through them). Only the first call after a
+ * change does the work (RunDb.compare).
+ */
+export function withChanges(source: RunSource, id: string): RunDb {
+  const run = source.get(id);
+  const m = run.meta();
+  const earlier = source.list().items.find((s) => s.startedAt < m.startedAt && s.state === "done" && s.demo === m.demo && source.get(s.id).meta().tenantId === m.tenantId);
+  run.compare(earlier ? withChanges(source, earlier.id) : null);
+  return run;
 }

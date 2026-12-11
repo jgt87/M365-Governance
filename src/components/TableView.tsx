@@ -21,6 +21,8 @@ interface ViewProps {
   runId: string;
   view: ViewId;
   onOpenItem: (item: ItemRef) => void;
+  /** A line under the intro about this run (the changes view: what it compares with). */
+  note?: string;
 }
 
 /** What the view parts share: the filter, its setter and a retry counter. */
@@ -37,24 +39,24 @@ export function TableView(p: ViewProps) {
   return VIEW_DEFS[p.view]!.group ? <GroupedView {...p} /> : <FlatView {...p} />;
 }
 
-function ViewHead({ view }: { view: ViewId }) {
+function ViewHead({ view, note }: { view: ViewId; note?: string }) {
   const def = VIEW_DEFS[view]!;
   return (
     <div className="view__head">
       <h1 className="kit-h1" id={`${view}-title`}>{def.title}</h1>
-      <p className="kit-muted view__intro">{def.intro}</p>
+      <p className="kit-muted view__intro">{def.intro}{note ? ` ${note}` : ""}</p>
     </div>
   );
 }
 
-function FlatView({ runId, view, onOpenItem }: ViewProps) {
+function FlatView({ runId, view, onOpenItem, note }: ViewProps) {
   const def = VIEW_DEFS[view]!;
   const s = useViewState();
   const { page } = useRows(runId, view, s.f, s.attempt);
   const ready = page.state === "ready" ? page.value : null;
   return (
     <section aria-labelledby={`${view}-title`} className="view">
-      <ViewHead view={view} />
+      <ViewHead note={note} view={view} />
       <Toolbar count={ready ? formatCount(ready.total, def.noun) : ""} f={s.f} rows={ready?.total ?? null} runId={runId} set={s.set} view={view} />
       <LoadError page={page} onRetry={s.retry} />
       <DataTable
@@ -72,7 +74,7 @@ function FlatView({ runId, view, onOpenItem }: ViewProps) {
   );
 }
 
-function GroupedView({ runId, view, onOpenItem }: ViewProps) {
+function GroupedView({ runId, view, onOpenItem, note }: ViewProps) {
   const def = VIEW_DEFS[view]!;
   const s = useViewState();
   const { page, req } = useGroups(runId, view, s.f, s.attempt);
@@ -80,7 +82,7 @@ function GroupedView({ runId, view, onOpenItem }: ViewProps) {
   const count = ready ? `${formatCount(ready.total, def.group!.noun)} · ${formatCount(ready.rows, def.noun)}` : "";
   return (
     <section aria-labelledby={`${view}-title`} className="view">
-      <ViewHead view={view} />
+      <ViewHead note={note} view={view} />
       <Toolbar count={count} f={s.f} rows={ready?.rows ?? null} runId={runId} set={s.set} view={view} />
       <LoadError page={page} onRetry={s.retry} />
       <GroupTable

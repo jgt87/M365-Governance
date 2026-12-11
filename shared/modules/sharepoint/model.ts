@@ -35,6 +35,9 @@ export const siteSchema = z.object({
 });
 export type Site = z.infer<typeof siteSchema>;
 
+/** The link type that lets people change the file (Graph's `link.type`). */
+export const EDIT_LINK = "edit";
+
 export const sharingLinkSchema = z.object({
   id: z.string().max(256),
   siteId: z.string().max(512),

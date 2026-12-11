@@ -1,7 +1,7 @@
 # Pester 3.4 tests for the install files: the bootstrap stays one line of code, every script
 # parses in Windows PowerShell 5.1, the files are ASCII, and the start files hold one ( ) block.
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-$scripts = @('install.ps1', 'tools\install-main.ps1', 'tools\update.ps1', 'tools\Release.psm1', 'validation\Check-TargetMachine.ps1')
+$scripts = @('install.ps1', 'tools\install-main.ps1', 'tools\update.ps1', 'tools\Release.psm1', 'tools\NodeRuntime.psm1', 'validation\Check-TargetMachine.ps1')
 
 Describe 'install bootstrap' {
     It 'is one line of code with no blank line (irm | iex may run it line by line)' {
@@ -26,7 +26,7 @@ Describe 'scripts' {
         }
     }
     It 'the installer and the updater never call a write verb of the GitHub API' {
-        foreach ($s in @('tools\install-main.ps1', 'tools\update.ps1', 'tools\Release.psm1')) {
+        foreach ($s in @('tools\install-main.ps1', 'tools\update.ps1', 'tools\Release.psm1', 'tools\NodeRuntime.psm1')) {
             (Get-Content -Raw -LiteralPath (Join-Path $root $s)) | Should Not Match '-Method\s+(Post|Put|Patch|Delete)'
         }
     }

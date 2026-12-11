@@ -43,9 +43,28 @@ const FINDINGS_DEF: ViewDef = {
   group: { title: "item", tag: [FINDING_KEY], tagLabel: "Findings", noun: groupNoun(MODULE_IDS) },
 };
 
-/** Every view, in navigation order: findings first, then each module's views. */
+/** The one view that lists, for every module, what changed against the earlier run. */
+export const CHANGES_VIEW = "changes";
+/** The changes view's column with the change word (New, Closed, Not checked). */
+export const CHANGE_KEY = "change";
+/** When a finding was first seen: the start of the earliest run in an unbroken line of runs that had it. */
+export const FIRST_SEEN_KEY = "firstSeen";
+
+const CHANGES_DEF: ViewDef = {
+  title: "Changes",
+  intro: "Findings that are new, closed or not checked since the earlier run of this tenant. Expand a row to see each one.",
+  noun: NOUN.change,
+  columns: [col(CHANGE_KEY, "Change"), ...findingsColumns(MODULE_IDS), col(FIRST_SEEN_KEY, "First seen", "date")],
+  group: { title: "item", tag: [CHANGE_KEY, FINDING_KEY], tagLabel: "Changes", noun: groupNoun(MODULE_IDS) },
+};
+
+/** The views that list every module: their ids have no module part. */
+export const COMMON_VIEWS: readonly ViewId[] = [FINDINGS_VIEW, CHANGES_VIEW];
+
+/** Every view, in navigation order: findings and changes first, then each module's views. */
 export const VIEW_DEFS: Record<ViewId, ViewDef> = Object.fromEntries([
   [FINDINGS_VIEW, FINDINGS_DEF],
+  [CHANGES_VIEW, CHANGES_DEF],
   ...MODULE_IDS.flatMap((m) => Object.entries(MODULES[m].views).map(([k, d]) => [viewId(m, k), d] as const)),
 ]);
 
@@ -54,7 +73,7 @@ export const VIEW_IDS = Object.keys(VIEW_DEFS) as [ViewId, ...ViewId[]];
 /** The module a view belongs to, or null for the findings view. */
 export function viewModule(view: ViewId): ModuleId | null {
   const m = view.split("/")[0] as ModuleId;
-  return view !== FINDINGS_VIEW && (MODULE_IDS as readonly string[]).includes(m) ? m : null;
+  return !COMMON_VIEWS.includes(view) && (MODULE_IDS as readonly string[]).includes(m) ? m : null;
 }
 
 /** True when `key` is a column of the view: the server sorts only by these (an allow-list). */

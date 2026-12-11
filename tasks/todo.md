@@ -65,7 +65,7 @@ Not checked live: a run against a real tenant (item 9 of the status file).
 ## Install and automatic update (agreed 2026-12-10, D-013)
 1. [x] Package: `server.mjs` bundle (no `node_modules`), `dist/`, `package.json`, start files.
 2. [x] Data and settings in `%LOCALAPPDATA%\M365 Governance`, outside the mirrored app folder.
-3. [x] `install.ps1` one-line bootstrap + `tools/install-main.ps1`: Node 26 and language-mode
+3. [x] `install.ps1` one-line bootstrap + `tools/install-main.ps1`: Node 24+ (tries Node 26, D-018) and language-mode
    checks, latest release, `SHA256SUMS`, mirror, shortcuts, `settings.env` template.
 4. [x] `tools/update.ps1`: latest release at each start, backup and undo on a failed copy,
    `-To vX.Y.Z`, `"autoUpdate": false` in `update.json`; never fails the start.
@@ -125,7 +125,7 @@ Each step: read scopes only (D-006), demo data, tests, CHANGELOG line, STATUS ro
 a scope adds it to README → Configuration and `tests/readOnly.test.ts` checks it.
 
 Phase A — from the data a run already holds (no new scope)
-1. [ ] Compare runs: each finding gets "first seen" (the earliest run that had it); a run shows
+1. [x] Compare runs (D-019; done in code 2026-12-11): each finding gets "first seen" (the earliest run that had it); a run shows
    New and Closed findings against the run before it; a "Changes" view per module.
 2. [ ] Action list (CSV): one line per selected finding: site, what to change, why, risk.
 3. [ ] PowerShell fix script (D-016): built from the same selection, downloaded as a `.ps1`.

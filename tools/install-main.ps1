@@ -15,23 +15,25 @@ $branch = 'https://raw.githubusercontent.com/jgt87/M365-Governance/main'
 if ($ExecutionContext.SessionState.LanguageMode -ne 'FullLanguage') {
     throw "Constrained Language mode ($($ExecutionContext.SessionState.LanguageMode)) blocks the installer (AppLocker or WDAC). Ask IT whether scripts may run in Full Language mode."
 }
-$nodeVersion = try { (& node --version) 2>$null } catch { '' }
-if (-not ("$nodeVersion" -match '^v(\d+)\.') -or [int]$Matches[1] -lt 26) {
-    Write-Host "  Node.js 26 or newer is needed$(if ($nodeVersion) { " (found $nodeVersion)" } else { ' (not found)' }). Install it from https://nodejs.org, then run this installer again." -ForegroundColor Red
-    return
-}
-
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 $tmp = Join-Path $env:TEMP ('m365gov-install-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
 $null = New-Item -ItemType Directory -Path $tmp
 try {
-    # The release helpers: the same module the updater uses.
-    $module = Join-Path $tmp 'Release.psm1'
-    Invoke-WebRequest "$branch/tools/Release.psm1" -OutFile $module -UseBasicParsing
-    Import-Module $module -Force
+    # The release and Node helpers: the same modules the updater uses.
+    foreach ($name in @('Release.psm1', 'NodeRuntime.psm1')) {
+        $module = Join-Path $tmp $name
+        Invoke-WebRequest "$branch/tools/$name" -OutFile $module -UseBasicParsing
+        Import-Module $module -Force
+    }
     Initialize-Web
     $dir = Get-M365GovAppDir
     $homeDir = Get-M365GovHome
+    # Node 26 for this user if it can be installed; else the Node 24 or newer already here (D-018).
+    $node = Update-Node $homeDir { param($m) Write-Host "  $m" }
+    if (-not $node) {
+        Write-Host "  Node.js $(Get-NodeMinMajor) or newer is needed. Install it from https://nodejs.org, then run this installer again." -ForegroundColor Red
+        return
+    }
     Write-Host "Installing M365 Governance into $dir" -ForegroundColor Cyan
     $release = Get-Release 'latest'
     Write-Host "Downloading $($release.tag_name)..."
@@ -56,6 +58,7 @@ if ($env:M365GOV_NO_SHORTCUTS -ne '1') {
 
 Write-Host ''
 Write-Host "M365 Governance $($release.tag_name) is installed." -ForegroundColor Green
+Write-Host "  Node.js:   $($node.Version)$(if ($node.Exe -ne 'node') { ' (for this tool, in the settings folder)' })"
 Write-Host "  Settings:  $(Join-Path $homeDir 'settings.env')$(if ($newSettings) { ' (new: fill in the two IDs, see the README)' })"
 Write-Host '  Start it:  M365 Governance shortcut on the desktop or in the Start menu'
 Write-Host '  Demo:      "Start M365 Governance.cmd" --demo, in the app folder'

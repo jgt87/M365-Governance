@@ -22,6 +22,7 @@ export const crlf = (text) => text.replace(/\r?\n/g, '\r\n');
 export const FILES = [
   ['tools/update.ps1', 'tools/update.ps1'],
   ['tools/Release.psm1', 'tools/Release.psm1'],
+  ['tools/NodeRuntime.psm1', 'tools/NodeRuntime.psm1'],
   ['THIRD_PARTY_NOTICES.md', 'THIRD_PARTY_NOTICES.md'],
   ['README.md', 'README.md'],
 ];
@@ -41,7 +42,8 @@ export async function makePackage(root, out = join(root, PACKAGE_DIR)) {
     bundle: true,
     platform: 'node',
     format: 'esm',
-    target: 'node26',
+    // The oldest Node the tool runs on (D-018); the installer tries Node 26 for the user.
+    target: 'node24',
     banner: { js: REQUIRE_BANNER },
     legalComments: 'external',
     logLevel: 'warning',

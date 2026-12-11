@@ -161,7 +161,8 @@ function Test-Node {
     try {
         $v = (& $cmd.Source --version 2>&1 | Select-Object -First 1)
         $level = 'OK'
-        if ("$v" -notmatch '^v(2[6-9]|[3-9]\d)\.') { $level = 'WARN' }
+        # 24 or newer runs the tool; the installer tries Node 26 for the user (D-018).
+        if ("$v" -notmatch '^v(2[4-9]|[3-9]\d)\.') { $level = 'WARN' }
         Write-Check $level 'Node.js' ("{0}, in {1}" -f $v, (Get-PathKind $cmd.Source))
     } catch { Write-Check 'FAIL' 'Node.js' ("found, but did not start: {0}" -f $_.Exception.Message) }
     $sig = Get-AuthenticodeSignature -FilePath $cmd.Source

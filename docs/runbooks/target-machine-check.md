@@ -33,8 +33,8 @@ installs nothing. It writes a log with private values masked, which is safe to s
 |---|---|
 | Language mode is not `FullLanguage` | The install and update scripts cannot run. |
 | Unsigned program in user folder: FAIL | A program built for this tool (a Rust `.exe`, for example) is blocked unless IT allows or signs it. |
-| Signed program in user folder: FAIL | A copied `node.exe` in a user folder is blocked too; Node must come from IT. |
-| Node.js not found or older than v26 | Node 26 must be installed before the tool (D-013). |
+| Signed program in user folder: FAIL | A copied `node.exe` in a user folder is blocked too: the installer cannot add Node 26 for the user, and the tool uses the Node from IT (D-018). |
+| Node.js not found or older than v24 | The tool needs Node 24 or newer. The installer tries Node 26 for the user; when a user folder may not run programs, Node must come from IT (D-018). |
 | GitHub CLI shows INFO "(not needed)" | The install and update download public releases; they do not need the GitHub CLI (D-013). |
 | A Microsoft or GitHub address is not reachable | A proxy or firewall blocks it; ask IT to allow it. |
 | Local port 5230 in use | Another program holds the port; the tool's port can be changed in `.env`. |

@@ -1,6 +1,6 @@
 // The dashboard's module registry, total over ModuleId, and the navigation that follows from it.
 import { MODULE_IDS, type ModuleId } from "../../shared/model";
-import { FINDINGS_VIEW, MODULES, VIEW_DEFS, viewId, type ViewId } from "../../shared/registry";
+import { CHANGES_VIEW, FINDINGS_VIEW, MODULES, VIEW_DEFS, viewId, type ViewId } from "../../shared/registry";
 import type { IconName } from "../lib/icons";
 import type { ModuleUi } from "./moduleUi";
 import { licensesUi } from "./licenses/LicenseDetails";
@@ -23,9 +23,10 @@ export interface NavView {
   subsection?: string;
 }
 
-/** The navigation: the findings view, then a section per module with its views, named by the view's title. */
+/** The navigation: the findings and changes views, then a section per module with its views, named by the view's title. */
 export const VIEWS: NavView[] = [
   { id: FINDINGS_VIEW, label: VIEW_DEFS[FINDINGS_VIEW]!.title, icon: "shield-alert" },
+  { id: CHANGES_VIEW, label: VIEW_DEFS[CHANGES_VIEW]!.title, icon: "history" },
   ...MODULE_IDS.flatMap((m) =>
     Object.keys(MODULES[m].views).map((k) => ({
       id: viewId(m, k),

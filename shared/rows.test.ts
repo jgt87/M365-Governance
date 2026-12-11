@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { csvCell, csvFileName, csvHeader, csvLine, toCsv } from "./csv";
 import { MODULE_IDS } from "./model";
-import { collectRequestSchema, FINDINGS_VIEW, isColumn, MODULES, VIEW_DEFS, VIEW_IDS, viewModule } from "./registry";
+import { CHANGES_VIEW, collectRequestSchema, FINDINGS_VIEW, isColumn, MODULES, VIEW_DEFS, VIEW_IDS, viewModule } from "./registry";
 import { findingRows, levelRank, makeRow, rankLevel, searchText, type Row } from "./rows";
 
 describe("rows", () => {
@@ -19,11 +19,12 @@ describe("rows", () => {
 });
 
 describe("registry", () => {
-  it("lists the findings view first, then every module view as module/key", () => {
-    expect(VIEW_IDS[0]).toBe(FINDINGS_VIEW);
+  it("lists the findings and changes views first, then every module view as module/key", () => {
+    expect(VIEW_IDS.slice(0, 2)).toEqual([FINDINGS_VIEW, CHANGES_VIEW]);
     expect(VIEW_IDS).toContain("sharepoint/sites");
-    for (const v of VIEW_IDS.slice(1)) expect(MODULE_IDS).toContain(viewModule(v));
+    for (const v of VIEW_IDS.slice(2)) expect(MODULE_IDS).toContain(viewModule(v));
     expect(viewModule(FINDINGS_VIEW)).toBeNull();
+    expect(viewModule(CHANGES_VIEW)).toBeNull();
     expect(viewModule("nope/sites")).toBeNull();
   });
 

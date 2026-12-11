@@ -22,6 +22,9 @@ Updated: 2026-12-10. Status values: `todo` / `done (code)` / `verified` / `unver
 | 7i | Product names from Microsoft's product list (MIT), `npm run skus` | done (code) | parser tests; 620 products copied on 11 Dec 2026 (list dated 19 Aug 2026) |
 | 7k | Settings: Mode (System, Light, Dark) and Theme (Blue default, Grey); site report light and blue | done (code) | appearance and palette tests; checked in the demo: both choices kept, System and Blue clear them; report rendered light with a dark system setting |
 | 7l | Settings switches on the title row, sliding; report counts per level with their noun; app icon; README screenshots; site names no longer break inside a word | done (code) | report count test; kit Segmented resize test; checked in the demo in light and dark |
+| 7m | v0.2.0 released | done | release gates: typecheck, lint, test, build, smoke; zip and SHA256SUMS on GitHub |
+| 7n | Compare runs: Changes view (New, Closed, Not checked) and "first seen" (D-019) | done (code) | compare tests on two demo runs; checked in the demo; not run on two live runs |
+| 7o | Node 24 or newer; installer and updater try Node 26 for the user (D-018) | done (code) | Pester tests; v0.2.0 package and the new build pass smoke on Node 24.20.0; the Node 26 download itself not run yet |
 | 7j | Site report: one HTML file per site for its owner (operator "1a") | done (code) | report tests (hostile values escaped, no script or load); demo download checked and rendered in Edge; not yet uploaded to a real Site Pages library |
 | 8 | Design checks and CommonShared audit | todo | `design-check.json` needs API stubs |
 | 9 | Live run on the tenant | todo | operator: app registration, role, concealed names off |

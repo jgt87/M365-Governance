@@ -12,8 +12,8 @@ import { RISK_KEY } from "../shared/viewDefs";
 import { APP_HEADER, refuseReason } from "./http/guard";
 import type { StaticFile } from "./http/static";
 import { reportFor } from "./report";
-import type { RowQuery } from "./store/runDb";
-import { UnknownRunError, type RunSource } from "./store/runStore";
+import type { RowQuery, RunDb } from "./store/runDb";
+import { UnknownRunError, withChanges, type RunSource } from "./store/runStore";
 
 export interface JobState {
   status: "idle" | "running" | "done" | "failed";
@@ -110,8 +110,11 @@ export function parseRowQuery(params: URLSearchParams, groups = false): RowQuery
   return { view: v.view, text: v.q, levels: v.levels, sort: v.sort, dir: v.dir, offset: v.offset, limit: v.limit, ...item };
 }
 
+/** A run for a route: compared with its earlier run first, so the changes view and "first seen" are there. */
+const open = (deps: AppDeps, runId: string): RunDb => withChanges(deps.runs, runId);
+
 function sendCsv(deps: AppDeps, res: ServerResponse, runId: string, q: RowQuery): void {
-  const run = deps.runs.get(runId);
+  const run = open(deps, runId);
   const def = VIEW_DEFS[q.view]!;
   res.writeHead(200, {
     ...SECURITY_HEADERS,
@@ -137,9 +140,9 @@ const MODULE = `(${MODULE_IDS.join("|")})`;
 const ROUTES: { method: string; re: RegExp; run: (c: Ctx) => Promise<void> | void }[] = [
   { method: "GET", re: /^\/api\/status$/, run: ({ deps, res }) => send(res, 200, { demo: deps.demo, modules: deps.modules, user: deps.user(), job: deps.job(), resumable: deps.resumable() }) },
   { method: "GET", re: /^\/api\/runs$/, run: ({ deps, res }) => send(res, 200, deps.runs.list()) },
-  { method: "GET", re: new RegExp(`^/api/runs/${RUN}$`), run: ({ deps, res, m }) => send(res, 200, deps.runs.get(m[1]!).detail()) },
-  { method: "GET", re: new RegExp(`^/api/runs/${RUN}/rows$`), run: ({ deps, res, m, url }) => send(res, 200, deps.runs.get(m[1]!).rows(parseRowQuery(url.searchParams))) },
-  { method: "GET", re: new RegExp(`^/api/runs/${RUN}/groups$`), run: ({ deps, res, m, url }) => send(res, 200, deps.runs.get(m[1]!).groups(parseRowQuery(url.searchParams, true))) },
+  { method: "GET", re: new RegExp(`^/api/runs/${RUN}$`), run: ({ deps, res, m }) => send(res, 200, open(deps, m[1]!).detail()) },
+  { method: "GET", re: new RegExp(`^/api/runs/${RUN}/rows$`), run: ({ deps, res, m, url }) => send(res, 200, open(deps, m[1]!).rows(parseRowQuery(url.searchParams))) },
+  { method: "GET", re: new RegExp(`^/api/runs/${RUN}/groups$`), run: ({ deps, res, m, url }) => send(res, 200, open(deps, m[1]!).groups(parseRowQuery(url.searchParams, true))) },
   { method: "GET", re: new RegExp(`^/api/runs/${RUN}/export$`), run: ({ deps, res, m, url }) => sendCsv(deps, res, m[1]!, { ...parseRowQuery(url.searchParams), offset: 0, limit: 0 }) },
   { method: "GET", re: new RegExp(`^/api/runs/${RUN}/items/${MODULE}/([^/]{1,1536})/report$`), run: ({ deps, res, m }) => sendReport(deps, res, m[1]!, m[2] as ModuleId, decodeURIComponent(m[3]!)) },
   { method: "GET", re: new RegExp(`^/api/runs/${RUN}/items/${MODULE}/([^/]{1,1536})$`), run: ({ deps, res, m }) => itemDetail(deps, res, m[1]!, m[2] as ModuleId, decodeURIComponent(m[3]!)) },
@@ -149,14 +152,14 @@ const ROUTES: { method: string; re: RegExp; run: (c: Ctx) => Promise<void> | voi
 ];
 
 function itemDetail(deps: AppDeps, res: ServerResponse, runId: string, module: ModuleId, itemId: string): void {
-  const d = deps.runs.get(runId).itemDetail(module, itemId);
+  const d = open(deps, runId).itemDetail(module, itemId);
   if (!d) throw new HttpStatusError(404, "No such item in this run.");
   send(res, 200, d);
 }
 
 /** The item report as a download: attachment, so this origin never shows it as a page. */
 function sendReport(deps: AppDeps, res: ServerResponse, runId: string, module: ModuleId, itemId: string): void {
-  const r = reportFor(deps.runs.get(runId), module, itemId);
+  const r = reportFor(open(deps, runId), module, itemId);
   if (!r) throw new HttpStatusError(404, "No such item in this run.");
   res.writeHead(200, {
     ...SECURITY_HEADERS,

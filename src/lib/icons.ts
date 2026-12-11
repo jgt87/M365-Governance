@@ -31,5 +31,6 @@ export const ICON_NAMES = [
   "settings",
   "package",
   "user-round",
+  "history",
 ] as const;
 export type IconName = (typeof ICON_NAMES)[number];

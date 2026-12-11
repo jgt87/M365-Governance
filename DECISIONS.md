@@ -135,3 +135,17 @@ Format and checks: CommonShared docs/09 §8, `templates/scripts/decisions.mjs`.
 - Intent: the dashboard looks like the other tools built on the shared kit, and each user picks the mode and palette that suit them.
 - Decision: the kit's blue tokens are the default palette and its neutral grey tokens a choice; Settings at the bottom of the side menu choose Mode (System, the default, follows the computer; Light; Dark) and Theme (Blue, Grey), kept in the browser. The site report is always light and blue. The risk colour scale of D-004 is unchanged in both palettes. Amends D-004 ("grey chrome").
 - Revisit when: a palette is added or the risk colours change.
+
+## D-018 Node 24 or newer; the installer and the updater try Node 26 for the user — active
+- Date: 2026-12-11
+- By: operator ("1a", then: install Node 26 through the script if possible, else go on with Node 24)
+- Intent: the tool installs on a target machine that has only Node 24, and moves to Node 26 without admin rights when it can.
+- Decision: the server runs on Node 24 or newer (bundle target `node24`; CI tests Node 24 and 26). The installer and the updater try to put the newest Node 26 in `%LOCALAPPDATA%\M365 Governance\node`, for this user only, from nodejs.org, checked against its `SHASUMS256.txt`; the start file uses it when it is there. When the download or the check fails, they say why and go on with the Node 24 or newer on PATH; with neither, the installer stops. A Node 26 on PATH is used as it is. Amends D-013 ("Node is not shipped; the installer checks for Node 26").
+- Revisit when: Node 24 leaves maintenance (April 2028), or the tool needs a Node 26 feature.
+
+## D-019 Changes since the earlier run: "closed" only for an item read in full — active
+- Date: 2026-12-11
+- By: agent (to confirm)
+- Intent: compare runs (D-015) never reports a risk as gone when the run could not see it (the "not readable" invariant).
+- Decision: one Changes view for every module, beside Findings. It compares a finished run with the newest finished run of the same tenant before it: New (not in the earlier run), Closed (gone, and this run read its item in full), Not checked (gone, but the item was not read in full; kept for the next comparison). Each finding has "first seen": the earliest run in an unbroken line of runs that had it (or could not check it), shown in the Changes view and the item panel.
+- Revisit when: the operator wants a Changes view per module, or a comparison with a run they pick.

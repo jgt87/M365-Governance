@@ -1,6 +1,6 @@
 // Table rows: what the server stores, filters, sorts and pages, and the dashboard renders. Each
 // module builds the rows of its own views; the findings view is built here for every module.
-import type { Finding, RiskRule } from "./findings";
+import { findingKey, type Finding, type RiskRule } from "./findings";
 import type { ModuleId, RiskLevel } from "./model";
 import { RISK_KEY } from "./viewDefs";
 
@@ -33,7 +33,7 @@ export function topLevel(findings: Finding[]): RiskLevel | null {
 
 /** The findings view's rows for one item; the same columns for every module. */
 export function findingRows(module: ModuleId, findings: Finding[], itemTitle: string, rules: Record<string, RiskRule>): Row[] {
-  return findings.map((f) => makeRow(module, `${module}:${f.id}`, f.itemId, f.level, { finding: rules[f.kind]?.title ?? f.kind, item: itemTitle, target: f.target || null, count: f.count }));
+  return findings.map((f) => makeRow(module, findingKey(module, f.id), f.itemId, f.level, { finding: rules[f.kind]?.title ?? f.kind, item: itemTitle, target: f.target || null, count: f.count }));
 }
 
 /** The text a row is found by: every cell, lower case. */

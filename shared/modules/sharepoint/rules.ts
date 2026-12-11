@@ -2,7 +2,7 @@
 // Each finding kind has one entry in RULES (total over FindingKind), so a new kind does not
 // compile until it names its level and wording.
 import { DAY_MS, rulesVersion, sortByRisk, type Finding, type RiskRule } from "../../findings";
-import type { BroadGrant, LibraryLabels, LinkScope, SharingLink, Site, SiteBundle } from "./model";
+import { EDIT_LINK, type BroadGrant, type LibraryLabels, type LinkScope, type SharingLink, type Site, type SiteBundle } from "./model";
 
 export type FindingKind =
   | "anyoneLink"
@@ -82,7 +82,7 @@ function siteFindings(site: Site, now: number): Finding[] {
 }
 
 function linkKind(scope: LinkScope, type: string, expires: string | null): FindingKind | null {
-  if (scope === "anonymous") return type === "edit" ? "anyoneEditLink" : "anyoneLink";
+  if (scope === "anonymous") return type === EDIT_LINK ? "anyoneEditLink" : "anyoneLink";
   if (scope === "organization" && !expires) return "orgLinkNoExpiry";
   return null;
 }

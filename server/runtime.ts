@@ -9,7 +9,7 @@ import { ReadOnlyClient } from "./graph/client";
 import { Throttle } from "./graph/throttle";
 import { scopesFor } from "./modules/registry";
 import { protectFolder } from "./store/dataProtection";
-import { demoRun } from "./store/demoRun";
+import { demoRuns } from "./store/demoRun";
 import { MemoryRunSource, RunStore } from "./store/runStore";
 
 const IDLE: JobState = { status: "idle", phase: "", done: 0, total: 0, startedAt: null, runId: null, error: null };
@@ -23,7 +23,7 @@ function demoDeps(cfg: Config, ports: number[], files: StaticLookup): AppDeps {
     throw new HttpStatusError(409, DEMO_OFF);
   };
   return {
-    ports, demo: true, modules: cfg.modules, runs: new MemoryRunSource(demoRun(cfg.demoSites)), files, user: () => null, job: () => IDLE,
+    ports, demo: true, modules: cfg.modules, runs: new MemoryRunSource(...demoRuns(cfg.demoSites)), files, user: () => null, job: () => IDLE,
     resumable: () => false, signIn: off, signOut: off,
     startCollect: () => { throw new HttpStatusError(409, DEMO_OFF); },
   };

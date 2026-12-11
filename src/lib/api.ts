@@ -20,7 +20,7 @@ export type ServerStatus = z.infer<typeof statusSchema>;
 const listSchema = z.object({ items: z.array(runSummarySchema), unreadable: z.array(z.string()) });
 export type RunList = z.infer<typeof listSchema>;
 
-const findingSchema = z.object({ id: z.string(), kind: z.string(), level: z.enum(RISK_LEVELS), module: z.enum(MODULE_IDS), itemId: z.string(), target: z.string(), count: z.number() });
+const findingSchema = z.object({ id: z.string(), kind: z.string(), level: z.enum(RISK_LEVELS), module: z.enum(MODULE_IDS), itemId: z.string(), target: z.string(), count: z.number(), firstSeen: z.string().nullable() });
 /** One item for its panel; the module checks `bundle` with its own schema. */
 const itemDetailSchema = z.object({ module: z.enum(MODULE_IDS), bundle: z.unknown(), findings: z.array(findingSchema), scannedAt: z.string().nullable() });
 export type ItemDetail = z.infer<typeof itemDetailSchema>;

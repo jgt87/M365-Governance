@@ -5,12 +5,12 @@
 // or the way rows are built change (ROWS_VERSION), so a changed rule applies to old runs too. Only the module named in a call
 // reads its bundles; this file never looks inside one.
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
-import type { ItemFinding } from "../../shared/findings";
+import { findingKey, type ItemFinding } from "../../shared/findings";
 import type { CollectError, Coverage, GroupRow, GroupsPage, GroupTag, ModuleId, RunDetail, RunState, RunSummary } from "../../shared/model";
-import { FINDINGS_VIEW, moduleDef, RULES_VERSION, VIEW_DEFS, viewId, VIEW_IDS, type ViewId } from "../../shared/registry";
+import { CHANGE_KEY, CHANGES_VIEW, FINDINGS_VIEW, FIRST_SEEN_KEY, moduleDef, RULES_VERSION, VIEW_DEFS, viewId, VIEW_IDS, type ViewId } from "../../shared/registry";
 import { findingRows, levelRank, rankLevel, searchText, type Row } from "../../shared/rows";
 import { GROUP_ROWS_KEY, MODULE_KEY, RISK_KEY, SCANNED_EARLIER_KEY, SCANNED_KEY } from "../../shared/viewDefs";
-import { NO_VALUE, TAG_JOIN } from "../../shared/words";
+import { CHANGE_WORD, NO_VALUE, TAG_JOIN, type Change } from "../../shared/words";
 
 /** The rules of every module, and how rows are built here: "rows=2" adds the scan time to item rows. */
 const ROWS_VERSION = `${RULES_VERSION};rows=2`;
@@ -27,7 +27,14 @@ CREATE TABLE IF NOT EXISTS rows (view TEXT NOT NULL, key TEXT NOT NULL, module T
 CREATE INDEX IF NOT EXISTS rows_view_level ON rows (view, level);
 CREATE INDEX IF NOT EXISTS rows_item ON rows (module, item_id);
 CREATE INDEX IF NOT EXISTS rows_view_item ON rows (view, module, item_id, level);
+CREATE TABLE IF NOT EXISTS first_seen (key TEXT PRIMARY KEY, at TEXT NOT NULL);
 `;
+
+/** What the changes view of a run compares with (RunDetail.compare). */
+export type Compare = RunDetail["compare"];
+
+/** Writes one row of the changes view: the finding's row with its change and first-seen date. */
+type ChangeWriter = (r: Row, c: Change, at: string) => void;
 
 /** Sorts and indexes never spill to %TEMP%, which is outside the encrypted data folder (D-010). */
 const TEMP_IN_MEMORY = "PRAGMA temp_store = MEMORY;";
@@ -162,13 +169,89 @@ export class RunDb {
     const def = moduleDef(module);
     const item = def.item(bundle);
     this.db.prepare("DELETE FROM rows WHERE module = ? AND item_id = ?").run(module, item.id);
-    const insert = this.db.prepare("INSERT OR REPLACE INTO rows (view, key, module, item_id, level, cells, search) VALUES (?, ?, ?, ?, ?, ?, ?)");
-    const put = (view: ViewId, r: Row) => insert.run(view, r.key, r.module, r.itemId, levelRank(r.level), JSON.stringify(r.cells), searchText(r));
+    const put = this.rowWriter();
     const { findings, rows } = def.rowsFor(bundle, now);
     for (const r of findingRows(module, findings, item.title, def.rules)) put(FINDINGS_VIEW, r);
     const scan = { [SCANNED_KEY]: scannedAt, [SCANNED_EARLIER_KEY]: scannedAt !== null && scannedAt < this.meta().startedAt ? 1 : 0 };
     for (const [key, list] of Object.entries(rows)) {
       for (const r of list) put(viewId(module, key), key === def.itemView ? { ...r, cells: { ...r.cells, ...scan } } : r);
+    }
+  }
+
+  /** Stores one row of a view, with its search text. */
+  private rowWriter(): (view: ViewId, r: Row) => void {
+    const insert = this.db.prepare("INSERT OR REPLACE INTO rows (view, key, module, item_id, level, cells, search) VALUES (?, ?, ?, ?, ?, ?, ?)");
+    return (view, r) => insert.run(view, r.key, r.module, r.itemId, levelRank(r.level), JSON.stringify(r.cells), searchText(r));
+  }
+
+  private value<T>(key: string): T | undefined {
+    const r = this.db.prepare("SELECT value FROM meta WHERE key = ?").get(key) as { value: string } | undefined;
+    return r ? (JSON.parse(r.value) as T) : undefined;
+  }
+
+  /** When a finding (its findings row key) was first seen, as this run knows it; null: not known here. */
+  firstSeen(key: string): string | null {
+    const r = this.db.prepare("SELECT at FROM first_seen WHERE key = ?").get(key) as { at: string } | undefined;
+    return r?.at ?? null;
+  }
+
+  /**
+   * The findings a later run compares with: this run's findings, and the ones it could not check
+   * (an earlier run had them, this run did not read their item in full), so they are not lost.
+   */
+  private *comparable(): Generator<Row> {
+    const sql = `SELECT key, module, item_id, level, cells FROM rows WHERE view = ?
+      UNION ALL SELECT key, module, item_id, level, cells FROM rows WHERE view = ? AND json_extract(cells, ?) = ?`;
+    for (const r of this.db.prepare(sql).iterate(FINDINGS_VIEW, CHANGES_VIEW, `$."${CHANGE_KEY}"`, CHANGE_WORD.unchecked)) yield toRow(r as RowRecord);
+  }
+
+  /**
+   * Compares this run with an earlier run of the tenant (or with none): writes when each finding
+   * was first seen, and the changes view's rows. Kept until the run, the earlier run or the rules
+   * change, so calling it again costs one read.
+   */
+  compare(earlier: RunDb | null): void {
+    const m = this.meta();
+    const e = earlier?.meta() ?? null;
+    const stamp = JSON.stringify([ROWS_VERSION, m.state, m.finishedAt, e?.id ?? null, e?.finishedAt ?? null]);
+    if (this.value<string>("changesStamp") === stamp) return;
+    const status: Compare["status"] = m.state !== "done" ? "unfinished" : e ? "ready" : "first";
+    this.transaction(() => {
+      this.db.prepare("DELETE FROM rows WHERE view = ?").run(CHANGES_VIEW);
+      this.db.exec("DELETE FROM first_seen");
+      if (status !== "unfinished") this.writeChanges(m.startedAt, status === "ready" ? earlier : null);
+      this.setValue("compare", status === "ready" ? { status, id: e!.id, startedAt: e!.startedAt } : { status, id: null, startedAt: null });
+      this.setValue("changesStamp", stamp);
+    });
+  }
+
+  private writeChanges(startedAt: string, earlier: RunDb | null): void {
+    const seen = this.db.prepare("INSERT OR REPLACE INTO first_seen (key, at) VALUES (?, ?)");
+    const put = this.rowWriter();
+    const change: ChangeWriter = (r, c, at) => put(CHANGES_VIEW, { ...r, cells: { ...r.cells, [CHANGE_KEY]: CHANGE_WORD[c], [FIRST_SEEN_KEY]: at } });
+    const mark = (key: string, at: string) => seen.run(key, at);
+    const findings = this.db.prepare("SELECT key, module, item_id, level, cells FROM rows WHERE view = ?").iterate(FINDINGS_VIEW);
+    for (const rec of findings) {
+      const r = toRow(rec as RowRecord);
+      const before = earlier?.firstSeen(r.key) ?? null;
+      mark(r.key, before ?? startedAt);
+      // With no earlier run every finding would be new: the view stays empty instead.
+      if (earlier && !before) change(r, "new", startedAt);
+    }
+    if (earlier) this.writeGone(earlier, change, mark);
+  }
+
+  /** The earlier run's findings this run does not have: closed, or not checked when the item was not read in full. */
+  private writeGone(earlier: RunDb, change: ChangeWriter, mark: (key: string, at: string) => void): void {
+    const has = this.db.prepare("SELECT 1 AS x FROM rows WHERE view = ? AND key = ?");
+    const read = this.db.prepare("SELECT readability FROM items WHERE module = ? AND id = ?");
+    for (const r of earlier.comparable()) {
+      if (has.get(FINDINGS_VIEW, r.key)) continue;
+      const at = earlier.firstSeen(r.key) ?? earlier.meta().startedAt;
+      // Closed only when this run read the item in full: what was not read may still be there.
+      const full = (read.get(r.module, r.itemId) as { readability: string } | undefined)?.readability === "full";
+      if (!full) mark(r.key, at);
+      change(r, full ? "closed" : "unchecked", at);
     }
   }
 
@@ -218,7 +301,9 @@ export class RunDb {
     const totals = Object.fromEntries(VIEW_IDS.map((v) => [v, 0])) as Record<string, number>;
     for (const r of this.db.prepare("SELECT view, count(*) AS n FROM rows GROUP BY view").all() as { view: string; n: number }[]) totals[r.view] = Number(r.n);
     const coverage = Object.fromEntries(m.modules.map((mod) => [mod, this.coverage(mod)]));
-    return { ...this.summary(), tenantId: m.tenantId, coverage, totals };
+    // Before compare() runs: nothing compared yet.
+    const compare = this.value<Compare>("compare") ?? { status: m.state === "done" ? "first" : "unfinished", id: null, startedAt: null };
+    return { ...this.summary(), tenantId: m.tenantId, coverage, totals, compare };
   }
 
   /** WHERE clause and parameters for a row query; the sort key is checked by the caller. */
@@ -311,7 +396,7 @@ export class RunDb {
     const s = this.item(module, id);
     if (!s) return null;
     const { findings } = moduleDef(module).rowsFor(s.bundle, this.now());
-    return { module, bundle: s.bundle, findings: findings.map((f) => ({ ...f, module })), scannedAt: s.scannedAt };
+    return { module, bundle: s.bundle, findings: findings.map((f) => ({ ...f, module, firstSeen: this.firstSeen(findingKey(module, f.id)) })), scannedAt: s.scannedAt };
   }
 
   /** Builds every row again when the risk rules changed since the rows were stored. */

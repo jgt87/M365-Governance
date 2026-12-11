@@ -19,6 +19,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $appDir = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 Import-Module (Join-Path $PSScriptRoot 'Release.psm1') -Force
+Import-Module (Join-Path $PSScriptRoot 'NodeRuntime.psm1') -Force
 $homeDir = Get-M365GovHome
 
 function Say([string]$Message) { [Console]::Error.WriteLine("[M365 Governance update] $Message") }
@@ -41,6 +42,8 @@ try {
     if (Test-Path -LiteralPath (Join-Path $appDir '.git')) { if ($Report) { Say 'This is a source folder (git clone); update it with git.' }; exit 0 }
     if (-not $Force -and -not $To -and -not (Get-UpdateSettings $homeDir).autoUpdate) { exit 0 }
     Initialize-Web
+    # Node 26 for this user, kept on the newest 26; a failure keeps the Node there is (D-018).
+    $null = Update-Node $homeDir ${function:Say}
     $current = Get-InstalledVersion $appDir
     $release = Get-Target $current
     if (-not $release) { exit 0 }

@@ -69,6 +69,15 @@ export const runDetailSchema = runSummarySchema.extend({
   /** Coverage per module that the run read. */
   coverage: z.partialRecord(z.enum(MODULE_IDS), coverageSchema),
   totals: z.record(z.string(), z.number().int().nonnegative()),
+  /**
+   * What the changes view compares with. "ready": the earlier run named here; "first": no earlier
+   * finished run of this tenant; "unfinished": this run has not ended, so nothing is compared yet.
+   */
+  compare: z.object({
+    status: z.enum(["ready", "first", "unfinished"]),
+    id: z.string().nullable(),
+    startedAt: z.string().nullable(),
+  }),
 });
 export type RunDetail = z.infer<typeof runDetailSchema>;
 
