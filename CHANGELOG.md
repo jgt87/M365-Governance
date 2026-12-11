@@ -5,6 +5,8 @@ versions follow [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-11
+
 ### Added
 - Changes view (beside Findings): what is new, closed or not checked since the earlier finished run of the tenant. A finding counts as closed only when this run read its site in full; otherwise it shows as "Not checked". Each finding shows when it was first seen, in the Changes view and the site panel. The demo has an earlier run (24 Nov 2026) to compare with.
 - The installer and each start try to install the newest Node.js 26 for this user only (no admin rights), from nodejs.org, checked against its checksums. When that fails, they say why and the tool runs on the Node already installed.
