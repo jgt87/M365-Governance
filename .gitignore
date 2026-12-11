@@ -9,6 +9,8 @@
 .secrets/
 *.private.json
 evidence-private/
+# Hashes of the operator's own name and tenant name (tests/privateTerms.test.ts): this computer only
+/private-terms.sha256
 
 # Runtime output and local state
 # Tenant data: snapshots hold real site names, people and links; never commit them

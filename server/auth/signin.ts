@@ -8,6 +8,10 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { PublicClientApplication, type AccountInfo } from "@azure/msal-node";
 import type { Resource } from "../graph/client";
+import { CANCELLED, pendingFrom, sendCancel, SIGN_IN_TIMEOUT_MS, type PendingSignIn } from "./pendingSignIn";
+
+/** The message of a sign-in error, as the dashboard shows it. */
+const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
 export const sharePointScope = (host: string) => `https://${host}/AllSites.Read`;
 
@@ -71,6 +75,7 @@ export const PUBLIC_APP_SHAREPOINT =
 
 export class SignIn {
   private account: AccountInfo | null = null;
+  private pending: PendingSignIn | null = null;
   private spHost: string | null = null;
   /** Set after the first SharePoint token the public app did not get, so no run asks again per site. */
   private spRefused = false;
@@ -109,17 +114,47 @@ export class SignIn {
   }
 
   async interactive(): Promise<string> {
-    const result = await this.app.acquireTokenInteractive({
-      scopes: this.graphScopes,
-      // Always ask which account: the browser is often signed in with the operator's daily account,
-      // and the run needs the separate administrator account (SharePoint Administrator).
-      prompt: SIGN_IN_PROMPT,
-      openBrowser,
-      successTemplate: PAGE("Signed in. You can close this tab and go back to M365 Governance."),
-      errorTemplate: PAGE("Sign-in failed. Go back to M365 Governance and try again."),
-    });
+    const result = await this.waiting(() =>
+      this.app.acquireTokenInteractive({
+        scopes: this.graphScopes,
+        // Always ask which account: the browser is often signed in with the operator's daily account,
+        // and the run needs the separate administrator account (SharePoint Administrator).
+        prompt: SIGN_IN_PROMPT,
+        openBrowser: this.openTracked,
+        successTemplate: PAGE("Signed in. You can close this tab and go back to M365 Governance."),
+        errorTemplate: PAGE("Sign-in failed or cancelled. Go back to M365 Governance and try again."),
+      }),
+    );
     this.account = result.account;
     return result.account?.username ?? "";
+  }
+
+  /** Ends a sign-in that waits for the browser; false when none waits. */
+  async cancel(): Promise<boolean> {
+    const p = this.pending;
+    if (!p) return false;
+    this.pending = null;
+    // MSAL's own server on this computer answers, then the sign-in ends with an error.
+    await sendCancel(p);
+    return true;
+  }
+
+  private readonly openTracked = async (url: string): Promise<void> => {
+    this.pending = pendingFrom(url);
+    await openBrowser(url);
+  };
+
+  /** Runs an interactive sign-in that ends by itself after SIGN_IN_TIMEOUT_MS. */
+  private async waiting<T>(start: () => Promise<T>): Promise<T> {
+    const timer = setTimeout(() => void this.cancel(), SIGN_IN_TIMEOUT_MS);
+    try {
+      return await start();
+    } catch (err) {
+      throw new Error(err instanceof Error && err.message.includes(CANCELLED) ? CANCELLED : errorText(err));
+    } finally {
+      clearTimeout(timer);
+      this.pending = null;
+    }
   }
 
   async signOut(): Promise<void> {
@@ -153,13 +188,16 @@ export class SignIn {
     try {
       return (await this.app.acquireTokenSilent({ account: this.account, scopes })).accessToken;
     } catch {
-      const result = await this.app.acquireTokenInteractive({
-        scopes,
-        loginHint: this.account.username,
-        openBrowser,
-        successTemplate: PAGE("Permission given. You can close this tab and go back to M365 Governance."),
-        errorTemplate: PAGE("The permission was not given. Go back to M365 Governance."),
-      });
+      const account = this.account;
+      const result = await this.waiting(() =>
+        this.app.acquireTokenInteractive({
+          scopes,
+          loginHint: account.username,
+          openBrowser: this.openTracked,
+          successTemplate: PAGE("Permission given. You can close this tab and go back to M365 Governance."),
+          errorTemplate: PAGE("The permission was not given. Go back to M365 Governance."),
+        }),
+      );
       return result.accessToken;
     }
   }

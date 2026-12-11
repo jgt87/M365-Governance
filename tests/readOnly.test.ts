@@ -5,6 +5,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { MODULE_IDS } from "../shared/model";
+import { pendingFrom } from "../server/auth/pendingSignIn";
 import { APP_LIST_SCOPE, sharePointScope } from "../server/auth/signin";
 import { ReadOnlyClient } from "../server/graph/client";
 import { COLLECTORS, scopesFor } from "../server/modules/registry";
@@ -33,6 +34,21 @@ const server = sources("server");
 describe("read-only toward the tenant (D-006)", () => {
   it("calls the network only from the read-only client", () => {
     expect(hits(server.filter((f) => f !== CLIENT), /\bfetch\s*\(/)).toEqual([]);
+  });
+
+  it("makes the one other request, the sign-in cancel, only to this computer", () => {
+    // What the server takes from node:http/https: the server parts, and request only in
+    // pendingSignIn.ts (a form post to MSAL's own server on this computer, never the tenant).
+    const clientParts = server.flatMap((f) =>
+      [...code(f).join("\n").matchAll(/import\s*(?:type\s*)?\{([^}]*)\}\s*from\s*"(?:node:)?https?"/g)].flatMap((m) =>
+        m[1]!.split(",").map((s) => s.trim().replace(/^type\s+/, "")).filter((s) => s && !/^(createServer|Server|IncomingMessage|ServerResponse|RequestListener)$/.test(s)).map((s) => `${f}: ${s}`),
+      ),
+    );
+    expect(clientParts).toEqual(["server/auth/pendingSignIn.ts: request"]);
+    expect(hits(server, /import\s+\*\s+as\s+\w+\s+from\s+"(?:node:)?(https?|net|tls|dgram|undici)"/)).toEqual([]);
+    const auth = "https://login.microsoftonline.com/organizations/oauth2/v2.0/authorize";
+    expect(pendingFrom(`${auth}?redirect_uri=${encodeURIComponent("https://contoso.sharepoint.com/x")}&state=s`)).toBeNull();
+    expect(new URL(pendingFrom(`${auth}?redirect_uri=${encodeURIComponent("http://localhost:4000")}&state=s`)!.redirect).hostname).toBe("localhost");
   });
 
   it("the client sends GET and nothing else", () => {

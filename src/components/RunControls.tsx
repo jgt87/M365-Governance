@@ -66,9 +66,17 @@ function Account({ status, action }: { status: ServerStatus; action: Action }) {
   const [scanOpen, setScanOpen] = useState(false);
   if (!status.user) {
     return (
-      <button aria-disabled={busy !== null || undefined} className="kit-btn kit-btn--primary" onClick={run("signin", api.signIn)} type="button">
-        <Icon name="log-in" /> {busy === "signin" ? "Signing in…" : "Sign in"}
-      </button>
+      <>
+        <button aria-disabled={busy !== null || undefined} className="kit-btn kit-btn--primary" onClick={run("signin", api.signIn)} type="button">
+          <Icon name="log-in" /> {busy === "signin" ? "Signing in…" : "Sign in"}
+        </button>
+        {/* A closed or abandoned sign-in tab: ends the wait (the server also ends it after 5 minutes). */}
+        {busy === "signin" ? (
+          <button className="kit-btn" onClick={() => void api.cancelSignIn()} type="button">
+            Cancel sign-in
+          </button>
+        ) : null}
+      </>
     );
   }
   const blocked = status.job.status === "running" || busy !== null;

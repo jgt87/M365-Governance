@@ -88,6 +88,7 @@ export const api = {
   reportUrl: (id: string, module: ModuleId, itemId: string) => `${run(id)}/items/${module}/${encodeURIComponent(itemId)}/report`,
   exportUrl: (id: string, r: Omit<RowRequest, "offset" | "limit">) => `${run(id)}/export?${rowParams(r)}`,
   signIn: () => call(z.object({ user: z.string().nullable() }), "/api/signin", post()),
+  cancelSignIn: () => call(z.object({ cancelled: z.boolean() }), "/api/signin/cancel", post()),
   signOut: () => call(z.object({ user: z.null() }), "/api/signout", post()),
   /** Every item of the modules that are on (or continue a stopped run), or only the named items. */
   collect: (selected?: CollectRequest["selected"]) => call(jobSchema, "/api/collect", post(selected ? { selected } : {})),

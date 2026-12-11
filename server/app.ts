@@ -43,6 +43,8 @@ export interface AppDeps {
   /** True when the newest run stopped before its end; a new collection continues it. */
   resumable: () => boolean;
   signIn: () => Promise<string>;
+  /** Ends a sign-in that waits for the browser; false when none waits. */
+  cancelSignIn: () => Promise<boolean>;
   signOut: () => Promise<void>;
   startCollect: (request: CollectRequest) => JobState;
   /** The app the sign-in uses (D-023). */
@@ -164,6 +166,7 @@ const ROUTES: { method: string; re: RegExp; run: (c: Ctx) => Promise<void> | voi
   { method: "GET", re: new RegExp(`^/api/runs/${RUN}/items/${MODULE}/([^/]{1,1536})/report$`), run: ({ deps, res, m }) => sendReport(deps, res, m[1]!, m[2] as ModuleId, decodeURIComponent(m[3]!)) },
   { method: "GET", re: new RegExp(`^/api/runs/${RUN}/items/${MODULE}/([^/]{1,1536})$`), run: ({ deps, res, m }) => itemDetail(deps, res, m[1]!, m[2] as ModuleId, decodeURIComponent(m[3]!)) },
   { method: "POST", re: /^\/api\/signin$/, run: async ({ deps, res }) => send(res, 200, { user: await deps.signIn() }) },
+  { method: "POST", re: /^\/api\/signin\/cancel$/, run: async ({ deps, res }) => send(res, 200, { cancelled: await deps.cancelSignIn() }) },
   { method: "POST", re: /^\/api\/signout$/, run: async ({ deps, res }) => { await deps.signOut(); send(res, 200, { user: null }); } },
   { method: "POST", re: /^\/api\/collect$/, run: async ({ deps, req, res }) => send(res, 202, deps.startCollect(parseCollect(await readJson(req), deps.modules))) },
 ];

@@ -47,6 +47,7 @@ D-001.
 Each line: rule — reason (incident, YYYY-MM-DD). A later case rewords the line, never adds one.
 - Stop the server by the PID of its `node` process, not the `npm run` task — the npm wrapper stops and its node child keeps port 5230 (stale server, 2026-12-10).
 - Never name a non-UI module or folder `views`, `pages`, `components` or `screens` — the import-arrow rule in `tools/project-rules.check.mjs` reads it as UI (shared/views.ts, 2026-12-10).
+- Never write the operator's own name, user name or tenant name (from screenshots or paths) in files, comments, commits or replies; add a new word's SHA-256 to the gitignored `private-terms.sha256`, which `tests/privateTerms.test.ts` checks — the repo is public (operator, 2026-12-11).
 - The demo generator draws random numbers in a fixed order; keep the order in a refactor — golden hashes in `shared/modules/sharepoint/rules.test.ts` and `golden.test.ts` fail otherwise (split, modules, 2026-12-10).
 
 ## House rules

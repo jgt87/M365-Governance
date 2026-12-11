@@ -26,7 +26,7 @@ function demoDeps(cfg: Config, ports: number[], files: StaticLookup): AppDeps {
   };
   return {
     ports, demo: true, modules: cfg.modules, runs: new MemoryRunSource(...demoRuns(cfg.demoSites)), files, user: () => null, job: () => IDLE,
-    resumable: () => false, signIn: off, signOut: off,
+    resumable: () => false, signIn: off, cancelSignIn: off, signOut: off,
     startCollect: () => { throw new HttpStatusError(409, DEMO_OFF); },
     app: () => ({ mode: cfg.clientId ? "own" : "public", clientId: cfg.clientId, tenantId: cfg.tenantId }), findApps: off, setApp: off,
   };
@@ -106,7 +106,7 @@ export async function createDeps(cfg: Config, ports: number[], files: StaticLook
   return {
     ports, demo: false, modules: cfg.modules, runs: store, files, user: () => signin.user, job: () => job,
     resumable: () => job.status !== "running" && unfinished() !== null,
-    signIn: () => signin.interactive(), signOut: () => signin.signOut(), startCollect,
+    signIn: () => signin.interactive(), cancelSignIn: () => signin.cancel(), signOut: () => signin.signOut(), startCollect,
     app: appState, findApps, setApp,
   };
 }

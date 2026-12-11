@@ -32,7 +32,7 @@ beforeAll(async () => {
   const refuse = async (): Promise<never> => { throw new Error("off"); };
   const handler = createHandler({
     ports: [port], demo: true, modules: ["sharepoint"], runs: new MemoryRunSource(run), files, user: () => null, job: () => IDLE, resumable: () => false,
-    signIn: refuse, signOut: refuse, startCollect: (r) => { asked.push(r); return IDLE; },
+    signIn: refuse, cancelSignIn: async () => false, signOut: refuse, startCollect: (r) => { asked.push(r); return IDLE; },
     app: () => ({ mode: "public", clientId: null, tenantId: null }),
     findApps: async () => [{ clientId: APP_ID, name: "M365 Governance", fits: true }],
     setApp: async (clientId) => { setTo.push(clientId); return { mode: clientId ? "own" : "public", clientId, tenantId: null }; },
