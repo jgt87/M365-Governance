@@ -112,7 +112,8 @@ export async function namesConcealed(c: ReadOnlyClient): Promise<boolean> {
 }
 
 export async function reportRows(c: ReadOnlyClient): Promise<ReportRow[]> {
-  const raw = await c.getAll<unknown>("graph", `${G}/beta/reports/getSharePointSiteUsageDetail(period='D30')?$format=application/json`);
+  // The report's page tokens can be refused for good: start again from page one (client.ts).
+  const raw = await c.getAllRestarting<unknown>("graph", `${G}/beta/reports/getSharePointSiteUsageDetail(period='D30')?$format=application/json`);
   return raw.map((r) => reportRowSchema.parse(r));
 }
 

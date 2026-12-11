@@ -5,6 +5,10 @@ versions follow [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- A collection no longer stops with "503: The continuation cannot be processed currently. Retry this request." while it reads the SharePoint usage report (the list of all sites) or the active user report. Microsoft can refuse a page of a report for good; the tool now waits and reads the report again from its first page, at most two more times.
+- The "Scan sites" panel shows its title and its Close button again: they were white on white.
+
 ## [0.3.5] - 2026-12-11
 
 ### Fixed

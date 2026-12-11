@@ -103,7 +103,7 @@ export async function readUsers(c: ReadOnlyClient): Promise<{ users: RawUser[]; 
 
 /** Latest activity per sign-in name (lower case) from the active user report, over 180 days. */
 export async function readActivity(c: ReadOnlyClient): Promise<Map<string, string | null>> {
-  const raw = await c.getAll<Record<string, unknown>>("graph", `${G}/beta/reports/getOffice365ActiveUserDetail(period='D180')?$format=application/json`);
+  const raw = await c.getAllRestarting<Record<string, unknown>>("graph", `${G}/beta/reports/getOffice365ActiveUserDetail(period='D180')?$format=application/json`);
   const out = new Map<string, string | null>();
   for (const r of raw) {
     if (typeof r.userPrincipalName !== "string") continue;

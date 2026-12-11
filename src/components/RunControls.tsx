@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { api, type RunList, type ServerStatus } from "../lib/api";
 import { formatDateTime } from "../lib/format";
 import { SCAN_ICON } from "../lib/wording";
@@ -93,12 +94,17 @@ function Account({ status, action }: { status: ServerStatus; action: Action }) {
       <button aria-disabled={blocked || undefined} className="kit-btn kit-btn--primary" onClick={blocked ? undefined : run("collect", () => api.collect())} type="button">
         <Icon name="refresh-cw" /> {status.resumable ? "Continue collection" : "Run collection"}
       </button>
-      <ScanSites
-        blocked={blocked}
-        onClose={() => setScanOpen(false)}
-        onScan={(sites) => { setScanOpen(false); void run("collect", () => api.collect({ sharepoint: sites }))(); }}
-        open={scanOpen}
-      />
+      {/* design: rendered at the body, not inside the header band, whose white text made the
+          panel's title and Close button white on white (operator, 2026-12-11). */}
+      {createPortal(
+        <ScanSites
+          blocked={blocked}
+          onClose={() => setScanOpen(false)}
+          onScan={(sites) => { setScanOpen(false); void run("collect", () => api.collect({ sharepoint: sites }))(); }}
+          open={scanOpen}
+        />,
+        document.body,
+      )}
     </>
   );
 }

@@ -37,6 +37,28 @@ describe("ReadOnlyClient", () => {
     expect(await c.getAll("graph", "https://g.example/l")).toEqual([1, 2, 3]);
   });
 
+  it("starts a report again from page one when a later page keeps failing with a 5xx", async () => {
+    const refused = { status: 503, body: { error: { message: "The continuation cannot be processed currently. Retry this request." } } };
+    const first = { status: 200, body: { value: [1, 2], "@odata.nextLink": "https://g.example/r2" } };
+    const { c, calls, waits } = client({
+      "https://g.example/r": [first, { status: 200, body: { value: [1, 2], "@odata.nextLink": "https://g.example/r2b" } }],
+      "https://g.example/r2": Array(5).fill(refused),
+      "https://g.example/r2b": [{ status: 200, body: { value: [3] } }],
+    });
+    expect(await c.getAllRestarting("graph", "https://g.example/r")).toEqual([1, 2, 3]);
+    expect(calls.every((x) => x.method === "GET")).toBe(true);
+    expect(waits.at(-1)).toBe(20_000);
+  });
+
+  it("gives up after the restarts, and never restarts on a 4xx", async () => {
+    const refused = { status: 503, body: {} };
+    const { c } = client({ "https://g.example/r": Array(15).fill(refused) });
+    await expect(c.getAllRestarting("graph", "https://g.example/r")).rejects.toThrow(HttpError);
+    const denied = client({ "https://g.example/d": [{ status: 403, body: {} }] });
+    await expect(denied.c.getAllRestarting("graph", "https://g.example/d")).rejects.toThrow("403");
+    expect(denied.calls).toHaveLength(1);
+  });
+
   it("caps the wait and uses jittered backoff without Retry-After", () => {
     expect(retryDelay(0, "9999", () => 0)).toBe(60_000);
     expect(retryDelay(2, null, () => 0)).toBe(2000);

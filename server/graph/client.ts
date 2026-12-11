@@ -36,6 +36,8 @@ export class HttpError extends Error {
 
 const RETRY_STATUS = new Set([408, 429, 500, 502, 503, 504]);
 const MAX_WAIT_MS = 60_000;
+/** Pause before a list starts again from its first page (getAllRestarting). */
+const RESTART_WAIT_MS = 20_000;
 
 export function retryDelay(attempt: number, retryAfter: string | null, random: () => number): number {
   const seconds = retryAfter ? Number(retryAfter) : NaN;
@@ -104,6 +106,24 @@ export class ReadOnlyClient {
       next = body["@odata.nextLink"] ?? body["odata.nextLink"];
     }
     return out;
+  }
+
+  /**
+   * getAll that starts again from the first page when a later page keeps failing with a 5xx. Usage
+   * reports page with a continuation token that Graph can refuse for good ("503: The continuation
+   * cannot be processed currently. Retry this request.", operator, 2026-12-11): retrying that same
+   * token does not help, a new read from page one gets new tokens. Waits RESTART_WAIT_MS times the
+   * restart number first.
+   */
+  async getAllRestarting<T>(resource: Resource, url: string, restarts = 2): Promise<T[]> {
+    for (let restart = 0; ; restart++) {
+      try {
+        return await this.getAll<T>(resource, url);
+      } catch (err) {
+        if (restart >= restarts || !(err instanceof HttpError) || err.status < 500) throw err;
+        await this.sleep(RESTART_WAIT_MS * (restart + 1));
+      }
+    }
   }
 
   private async headers(resource: Resource, extra: Record<string, string>): Promise<Record<string, string>> {
