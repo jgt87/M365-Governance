@@ -2,11 +2,14 @@
 import path from "node:path";
 import { z } from "zod";
 import { MODULE_IDS, type ModuleId } from "../shared/model";
+import { MAX_PRICE_PER_GB, storagePriceSchema, type StoragePrice } from "../shared/storagePrice";
 import type { RunLimits } from "./modules/collector";
 
 const flag = z.enum(["0", "1"]).default("0").transform((v) => v === "1");
 
 /** An ID that may be left empty (`M365GOV_CLIENT_ID=` in settings.env): empty means not set. */
+const blankToUndefined = (v: unknown) => (typeof v === "string" && v.trim() === "" ? undefined : v);
+
 const optionalId = z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? undefined : typeof v === "string" ? v.trim() : v), z.string().uuid().optional());
 
 const envSchema = z.object({
@@ -30,7 +33,15 @@ const envSchema = z.object({
     .default("sharepoint")
     .transform((v) => [...new Set(v.split(",").map((s) => s.trim().toLowerCase()).filter(Boolean))])
     .pipe(z.array(z.enum(MODULE_IDS)).min(1)),
+  // The price per GB of storage per month and its currency (Settings, Storage); empty: no price.
+  M365GOV_STORAGE_PRICE: z.preprocess(blankToUndefined, z.coerce.number().min(0).max(MAX_PRICE_PER_GB).optional()),
+  M365GOV_STORAGE_CURRENCY: z.preprocess(blankToUndefined, storagePriceSchema.shape.currency.optional()),
 });
+
+/** A price with both parts set, else null: no cost is shown. */
+function storagePriceOf(perGb: number | undefined, currency: string | undefined): StoragePrice | null {
+  return perGb !== undefined && currency !== undefined ? { perGb, currency } : null;
+}
 
 export interface Config {
   port: number;
@@ -42,6 +53,8 @@ export interface Config {
   clientId: string | null;
   /** The tenant to sign in to; null takes it from the sign-in. */
   tenantId: string | null;
+  /** The price per GB of storage (Settings, Storage); null: none set, so no cost is shown. */
+  storagePrice: StoragePrice | null;
   /** The file the IDs are kept in: settings.env in the home folder when installed, else .env. */
   settingsFile: string;
   dataDir: string;
@@ -76,6 +89,7 @@ export function loadConfig(env: NodeJS.ProcessEnv, root: string): Config {
     },
     clientId: e.M365GOV_CLIENT_ID ?? null,
     tenantId: e.M365GOV_TENANT_ID ?? null,
+    storagePrice: storagePriceOf(e.M365GOV_STORAGE_PRICE, e.M365GOV_STORAGE_CURRENCY),
     settingsFile,
     dataDir: path.resolve(root, e.M365GOV_DATA_DIR),
     distDir: path.resolve(root, "dist"),

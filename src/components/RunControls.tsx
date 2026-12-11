@@ -1,13 +1,12 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
-import { api, type RunList, type ServerStatus } from "../lib/api";
-import { formatDateTime } from "../lib/format";
+import { api, type ServerStatus } from "../lib/api";
 import { SCAN_ICON } from "../lib/wording";
 import { Icon } from "../styles/kit/react/Icon";
 import { Loading } from "../styles/kit/react/Loading";
 import { ScanSites } from "../modules/sharepoint/ScanSites";
 
-type ActionKind = "signin" | "signout" | "collect";
+type ActionKind = "signin" | "signout" | "collect" | "stop";
 
 /** One action at a time: blocks a second click, keeps the error to show. */
 export function useAction(onChanged: () => Promise<void>) {
@@ -32,32 +31,15 @@ export type Action = ReturnType<typeof useAction>;
 
 interface Props {
   status: ServerStatus;
-  list: RunList | null;
-  selected: string | null;
-  onSelect: (id: string) => void;
   action: Action;
 }
 
-/** Run choice, sign-in and the one primary action: run (or continue) a collection. */
-export function RunControls({ status, list, selected, onSelect, action }: Props) {
+/** Sign-in and the one primary action: run (or continue) a collection. The app shows the newest run only. */
+export function RunControls({ status, action }: Props) {
   return (
     <div className="run-controls">
-      <RunSelect list={list} onSelect={onSelect} selected={selected} />
       {status.demo ? null : <Account action={action} status={status} />}
     </div>
-  );
-}
-
-function RunSelect({ list, selected, onSelect }: Pick<Props, "list" | "selected" | "onSelect">) {
-  if (!list || list.items.length === 0) return null;
-  return (
-    <select aria-label="Run" className="kit-select" onChange={(e) => onSelect(e.target.value)} value={selected ?? ""}>
-      {list.items.map((s) => (
-        <option key={s.id} value={s.id}>
-          {formatDateTime(s.startedAt)}{s.demo ? " (demo)" : ""}{s.scope === "selected" ? " (selected items)" : ""}{s.state === "stopped" ? " (stopped)" : ""}
-        </option>
-      ))}
-    </select>
   );
 }
 
@@ -92,6 +74,7 @@ function Account({ status, action }: { status: ServerStatus; action: Action }) {
           <Icon name={SCAN_ICON} /> Scan sites
         </button>
       ) : null}
+      {status.job.status === "running" ? <StopButton action={action} job={status.job} /> : null}
       <button aria-disabled={blocked || undefined} className="kit-btn kit-btn--primary" onClick={blocked ? undefined : run("collect", () => api.collect())} type="button">
         <Icon name="refresh-cw" /> {status.resumable ? "Continue collection" : "Run collection"}
       </button>
@@ -107,6 +90,27 @@ function Account({ status, action }: { status: ServerStatus; action: Action }) {
         document.body,
       )}
     </>
+  );
+}
+
+/**
+ * Stops the running collection: the calls in progress finish, then the run ends as stopped and the
+ * next collection continues it. Busy from the press until the run has ended (the status poll).
+ */
+function StopButton({ action, job }: { action: Action; job: ServerStatus["job"] }) {
+  const { busy, run } = action;
+  // The run this button stopped, by its start time: a later run gets a fresh button.
+  const [stoppedRun, setStoppedRun] = useState<string | null>(null);
+  const stopping = busy === "stop" || (stoppedRun !== null && stoppedRun === job.startedAt);
+  const off = stopping || busy !== null;
+  const stop = run("stop", async () => {
+    await api.stopCollect();
+    setStoppedRun(job.startedAt);
+  });
+  return (
+    <button aria-busy={stopping || undefined} aria-disabled={off || undefined} className="kit-btn" onClick={off ? undefined : stop} type="button">
+      {stopping ? <span aria-hidden="true" className="kit-spinner" /> : <Icon name="x" />} {stopping ? "Stopping…" : "Stop"}
+    </button>
   );
 }
 

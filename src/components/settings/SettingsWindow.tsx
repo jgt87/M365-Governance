@@ -102,11 +102,15 @@ export interface WindowTab {
   body: ReactNode;
 }
 
-/** The tab rail: a vertical tablist, the Up and Down arrows, Home and End move between tabs. */
+/** Arrow keys of the tab rail: Down and Right go to the next tab, Up and Left to the one before. The
+ *  rail is a column, and a row on a phone width, so both pairs move (el-tabs: "ArrowRight moves"). */
+const TAB_STEP: Record<string, number> = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
+
+/** The tab rail: a vertical tablist, the arrows, Home and End move between tabs. */
 function TabRail({ tabs, value, onChange, idOf }: { tabs: WindowTab[]; value: number; onChange: (i: number) => void; idOf: (i: number) => { tab: string; panel: string } }) {
   const rail = useRef<HTMLDivElement>(null);
   const onKey = (e: React.KeyboardEvent) => {
-    const step = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
+    const step = TAB_STEP[e.key] ?? 0;
     const next = step ? (value + step + tabs.length) % tabs.length : e.key === "Home" ? 0 : e.key === "End" ? tabs.length - 1 : -1;
     if (next < 0) return;
     e.preventDefault();
@@ -159,9 +163,12 @@ export function SettingsWindow({ open, onClose, title, tabs, foot }: { open: boo
           <TabRail idOf={idOf} onChange={setTab} tabs={tabs} value={tab} />
           {foot ? <p className="settings-window__foot">{foot}</p> : null}
         </div>
-        <div aria-labelledby={idOf(tab).tab} className="settings-window__body" id={idOf(tab).panel} role="tabpanel" tabIndex={0}>
-          {open ? current.body : null}
-        </div>
+        {/* Every tab has its panel, so each aria-controls names one (el-tabs); only the shown one holds its body. */}
+        {tabs.map((t, i) => (
+          <div aria-labelledby={idOf(i).tab} className="settings-window__body" hidden={i !== tab} id={idOf(i).panel} key={t.id} role="tabpanel" tabIndex={0}>
+            {open && i === tab ? current.body : null}
+          </div>
+        ))}
       </div>
       {narrow ? null : (
         <div aria-label="Resize the settings window" aria-orientation="horizontal" aria-valuemax={window.innerHeight} aria-valuemin={0} aria-valuenow={rect.h} aria-valuetext={`${rect.w} by ${rect.h} pixels`} className="settings-window__grip" onKeyDown={onGripKey} role="separator" tabIndex={0} title="Drag to resize; arrow keys change the size" {...grip} />

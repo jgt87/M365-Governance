@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { RISK_LEVELS, type RiskLevel, type RunState } from "../../shared/model";
-import { isColumn, VIEW_DEFS, type ViewId } from "../../shared/registry";
+import type { Row } from "../../shared/rows";
+import { FINDING_KEY, FINDINGS_VIEW, isColumn, VIEW_DEFS, viewModule, type ViewId } from "../../shared/registry";
 import { RISK_KEY } from "../../shared/viewDefs";
 import type { Load } from "../hooks/useAppData";
+import { useFindingSelection, type FindingPicker } from "../hooks/useFindingSelection";
 import { PAGE_SIZE, useGroups, useRows, type RowFilter } from "../hooks/useRows";
 import { api } from "../lib/api";
 import { formatCount, formatNumber } from "../lib/format";
@@ -10,8 +12,10 @@ import { DOWNLOAD_ICON, EMPTY_TABLE_TEXT, RISK_WORD } from "../lib/wording";
 import { Icon } from "../styles/kit/react/Icon";
 import { MultiSelect } from "../styles/kit/react/MultiSelect";
 import { DataTable, type Sort } from "./DataTable";
-import { GroupTable } from "./GroupTable";
+import { FixBar } from "./FixBar";
+import { GroupTable, type GroupPick } from "./GroupTable";
 import type { ItemRef } from "./ItemPanel";
+import { moduleUi } from "../modules/registry";
 import { VIEW_COLUMNS } from "./viewTables";
 
 const LEVEL_OPTIONS = RISK_LEVELS.map((l) => ({ value: l, label: RISK_WORD[l] }));
@@ -45,10 +49,17 @@ function ViewHead({ view, note }: { view: ViewId; note?: string }) {
   const def = VIEW_DEFS[view]!;
   return (
     <div className="view__head">
-      <h1 className="kit-h1" id={`${view}-title`}>{def.title}</h1>
+      <h1 className="kit-h1" id={`${view}-title`} tabIndex={-1}>{def.title}</h1>
       <p className="kit-muted view__intro">{def.intro}{note ? ` ${note}` : ""}</p>
     </div>
   );
+}
+
+/** The module's summary above the table, when the view has one (ModuleUi.viewSummary). */
+function ViewSummary({ runId, view }: { runId: string; view: ViewId }) {
+  const module = viewModule(view);
+  const Summary = module ? moduleUi(module).viewSummary?.[view.slice(module.length + 1)] : undefined;
+  return Summary ? <Summary runId={runId} /> : null;
 }
 
 function FlatView({ runId, view, onOpenItem, note, runState }: ViewProps) {
@@ -59,6 +70,7 @@ function FlatView({ runId, view, onOpenItem, note, runState }: ViewProps) {
   return (
     <section aria-labelledby={`${view}-title`} className="view">
       <ViewHead note={note} view={view} />
+      <ViewSummary runId={runId} view={view} />
       <Toolbar count={ready ? formatCount(ready.total, def.noun) : ""} f={s.f} rows={ready?.total ?? null} runId={runId} set={s.set} view={view} />
       <LoadError page={page} onRetry={s.retry} />
       <DataTable
@@ -82,12 +94,16 @@ function GroupedView({ runId, view, onOpenItem, note, runState }: ViewProps) {
   const { page, req } = useGroups(runId, view, s.f, s.attempt);
   const ready = page.state === "ready" ? page.value : null;
   const count = ready ? `${formatCount(ready.total, def.group!.noun)} · ${formatCount(ready.rows, def.noun)}` : "";
+  // Fix actions (D-016) start from findings only: the Findings view gets the check boxes and the bar.
+  const fix = fixParts(view, runId, useFindingSelection(runId, req));
   return (
     <section aria-labelledby={`${view}-title`} className="view">
       <ViewHead note={note} view={view} />
       <Toolbar count={count} f={s.f} rows={ready?.rows ?? null} runId={runId} set={s.set} view={view} />
+      {fix.bar}
       <LoadError page={page} onRetry={s.retry} />
       <GroupTable
+        pick={fix.pick}
         busy={page.state === "loading"}
         empty={<EmptyRows f={s.f} loading={page.state === "loading"} onClear={() => s.set({ text: "", levels: [] })} runState={runState} />}
         groups={ready?.groups ?? []}
@@ -100,6 +116,27 @@ function GroupedView({ runId, view, onOpenItem, note, runState }: ViewProps) {
       <Pager onPage={s.setPage} page={s.f.page} total={ready?.total ?? 0} />
     </section>
   );
+}
+
+/** The bar and the check boxes, in the Findings view only. */
+function fixParts(view: ViewId, runId: string, picker: FindingPicker): { bar: ReactNode; pick: GroupPick | undefined } {
+  if (view !== FINDINGS_VIEW) return { bar: null, pick: undefined };
+  return { bar: <FixBar picker={picker} runId={runId} />, pick: groupPick(picker) };
+}
+
+/** A row box's name: the finding and where it is. */
+const rowLabel = (r: Row): string => `Select ${[r.cells[FINDING_KEY], r.cells.target].filter((v) => v !== null && v !== undefined && v !== "").join(", ")}`;
+
+/** The table's view of the picks: item and header boxes, and a row box per finding. */
+function groupPick(p: FindingPicker): GroupPick {
+  return {
+    item: p.item, page: p.page, setItems: p.setItems, busy: p.busy,
+    rows: (g) => ({
+      has: p.row,
+      set: (r, on) => p.setRow(r, g, on),
+      label: rowLabel,
+    }),
+  };
 }
 
 function LoadError({ page, onRetry }: { page: Load<unknown>; onRetry: () => void }) {

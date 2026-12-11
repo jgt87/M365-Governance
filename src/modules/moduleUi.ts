@@ -32,4 +32,7 @@ export interface ModuleUi<B = unknown> {
   rescanLabel?: string;
   /** The item report link's text ("Download site report"); none: the module offers no report. */
   reportLabel?: string;
+  /** A summary shown above a view's table, by view key (Sites: the tenant exposure score). It reads
+   *  the server's summary of that view (ModuleDef.summaries) itself. */
+  viewSummary?: Record<string, ComponentType<{ runId: string }>>;
 }

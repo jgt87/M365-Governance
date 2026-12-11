@@ -6,15 +6,18 @@
 // reads its bundles; this file never looks inside one.
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { findingKey, type ItemFinding } from "../../shared/findings";
-import type { CollectError, Coverage, GroupRow, GroupsPage, GroupTag, ModuleId, RunDetail, RunState, RunSummary } from "../../shared/model";
+import type { CollectError, Coverage, GroupRow, GroupsPage, GroupTag, ModuleId, RequestFailure, Requests, RunDetail, RunState, RunSummary } from "../../shared/model";
 import { CHANGE_KEY, CHANGES_VIEW, FINDINGS_VIEW, FIRST_SEEN_KEY, moduleDef, RULES_VERSION, VIEW_DEFS, viewId, VIEW_IDS, type ViewId } from "../../shared/registry";
 import { findingRows, levelRank, rankLevel, searchText, type Row } from "../../shared/rows";
 import { GROUP_ROWS_KEY, MODULE_KEY, RISK_KEY, SCANNED_EARLIER_KEY, SCANNED_KEY } from "../../shared/viewDefs";
 import { CHANGE_WORD, NO_VALUE, TAG_JOIN, type Change } from "../../shared/words";
 
 /** The rules of every module, and how rows are built here: "rows=2" adds the scan time to item rows;
- *  "rows=3" adds the SharePoint labels cell for files that cannot take a label. */
-const ROWS_VERSION = `${RULES_VERSION};rows=4`;
+ *  "rows=3" adds the SharePoint labels cell for files that cannot take a label; "rows=5": "Scan due" for a site waiting for a scan;
+ *  "rows=6": exposure score and Copilot risk on SharePoint site rows; "rows=7": the SharePoint Storage view;
+ *  "rows=8": PowerShell facts (D-026): tenant settings say "not connected" or show the PowerShell value, the
+ *  licensed users get the "Shared mailbox" cell, SharePoint sites get the PowerShell findings. */
+const ROWS_VERSION = `${RULES_VERSION};rows=8`;
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -29,7 +32,19 @@ CREATE INDEX IF NOT EXISTS rows_view_level ON rows (view, level);
 CREATE INDEX IF NOT EXISTS rows_item ON rows (module, item_id);
 CREATE INDEX IF NOT EXISTS rows_view_item ON rows (view, module, item_id, level);
 CREATE TABLE IF NOT EXISTS first_seen (key TEXT PRIMARY KEY, at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS carried (module TEXT NOT NULL, id TEXT NOT NULL, since TEXT NOT NULL, PRIMARY KEY (module, id));
+CREATE TABLE IF NOT EXISTS request_failures (status INTEGER NOT NULL, place TEXT NOT NULL, outcome TEXT NOT NULL,
+  requests INTEGER NOT NULL, tries INTEGER NOT NULL, last_at TEXT NOT NULL, message TEXT NOT NULL,
+  PRIMARY KEY (status, place, outcome));
 `;
+
+/** Items copied per step from an earlier run (carryForward). */
+const CARRY_CHUNK = 1000;
+
+/** How many kinds of failed request the run detail lists; the totals count all. */
+export const REQUESTS_SHOWN = 20;
+/** The stored status of a request that got no answer (a key column cannot hold NULL well). */
+const NO_ANSWER = 0;
 
 /** What the changes view of a run compares with (RunDetail.compare). */
 export type Compare = RunDetail["compare"];
@@ -164,6 +179,41 @@ export class RunDb {
         scanned_at = excluded.scanned_at, bundle = excluded.bundle`)
       .run(module, item.id, ord, item.readability, item.priority, scannedAt, JSON.stringify(bundle));
     this.putRows(module, bundle, scannedAt, now);
+    this.db.prepare("DELETE FROM carried WHERE module = ? AND id = ?").run(module, item.id);
+  }
+
+  /**
+   * Copies every item of an earlier run that this run does not hold, with its own scan date, marked
+   * as kept from that run: the newest run holds every item ever read, its newest results (operator,
+   * 2026-12-11: "always append + update"). An item the run lists or scans later replaces its copy
+   * (putItems). `since`: when the item was last listed; kept over runs that carry it again.
+   */
+  carryForward(module: ModuleId, from: RunDb): number {
+    const since = from.meta().startedAt;
+    const has = this.db.prepare("SELECT 1 FROM items WHERE module = ? AND id = ?");
+    const mark = this.db.prepare("INSERT OR REPLACE INTO carried (module, id, since) VALUES (?, ?, ?)");
+    let n = 0;
+    for (let offset = 0; ; offset += CARRY_CHUNK) {
+      const part = from.storedItems(module, offset, CARRY_CHUNK).filter((s) => !has.get(module, s.id));
+      if (!part.length && from.itemCount(module) <= offset) return n;
+      const byScan = new Map<string | null, typeof part>();
+      for (const s of part) byScan.set(s.scannedAt, [...(byScan.get(s.scannedAt) ?? []), s]);
+      for (const [at, list] of byScan) this.putItems(module, list.map((s) => s.bundle), at);
+      this.transaction(() => part.forEach((s) => mark.run(module, s.id, from.carriedSince(module, s.id) ?? since)));
+      n += part.length;
+    }
+  }
+
+  /** When an item kept from an earlier run was last listed; null when this run listed or scanned it. */
+  carriedSince(module: ModuleId, id: string): string | null {
+    const r = this.db.prepare("SELECT since FROM carried WHERE module = ? AND id = ?").get(module, id) as { since: string } | undefined;
+    return r?.since ?? null;
+  }
+
+  /** A page of a module's items in their order: id, bundle (checked with the module's schema) and scan date. */
+  storedItems(module: ModuleId, offset: number, limit: number): { id: string; bundle: unknown; scannedAt: string | null }[] {
+    const rows = this.db.prepare("SELECT id, bundle, scanned_at FROM items WHERE module = ? ORDER BY ord LIMIT ? OFFSET ?").all(module, limit, offset) as { id: string; bundle: string; scanned_at: string | null }[];
+    return rows.map((r) => ({ id: r.id, bundle: moduleDef(module).bundleSchema.parse(JSON.parse(r.bundle)), scannedAt: r.scanned_at }));
   }
 
   private putRows(module: ModuleId, bundle: unknown, scannedAt: string | null, now: number): void {
@@ -261,6 +311,26 @@ export class RunDb {
     this.transaction(() => errors.forEach((e) => insert.run(e.module, e.itemId, e.step, e.message)));
   }
 
+  /** Counts one request with failed tries under its status, place and outcome (RequestFailure). */
+  addRequest(f: Omit<RequestFailure, "requests">): void {
+    this.db.prepare(`INSERT INTO request_failures (status, place, outcome, requests, tries, last_at, message) VALUES (?, ?, ?, 1, ?, ?, ?)
+      ON CONFLICT (status, place, outcome) DO UPDATE SET requests = requests + 1, tries = tries + excluded.tries, last_at = excluded.last_at, message = excluded.message`)
+      .run(f.status ?? NO_ANSWER, f.place, f.outcome, f.tries, f.lastAt, f.message.slice(0, 300));
+  }
+
+  /** The failed requests: totals, and the REQUESTS_SHOWN kinds with the most requests, failed first. */
+  requests(): Requests {
+    const totals = this.db.prepare("SELECT outcome, sum(requests) AS n, count(*) AS k FROM request_failures GROUP BY outcome").all() as { outcome: string; n: number; k: number }[];
+    const by = (o: RequestFailure["outcome"]) => totals.find((t) => t.outcome === o);
+    const rows = this.db.prepare("SELECT * FROM request_failures ORDER BY outcome = 'retried', requests DESC, place LIMIT ?").all(REQUESTS_SHOWN) as { status: number; place: string; outcome: RequestFailure["outcome"]; requests: number; tries: number; last_at: string; message: string }[];
+    return {
+      failed: Number(by("failed")?.n ?? 0),
+      retried: Number(by("retried")?.n ?? 0),
+      kinds: totals.reduce((s, t) => s + Number(t.k), 0),
+      top: rows.map((r) => ({ status: r.status === NO_ANSWER ? null : Number(r.status), place: r.place, outcome: r.outcome, requests: Number(r.requests), tries: Number(r.tries), lastAt: r.last_at, message: r.message })),
+    };
+  }
+
   /** Removes the recorded errors of one item (it is scanned again). */
   clearErrors(module: ModuleId, itemId: string): void {
     this.db.prepare("DELETE FROM errors WHERE module = ? AND item_id = ?").run(module, itemId);
@@ -279,7 +349,8 @@ export class RunDb {
     return rows.map((r) => moduleDef(module).bundleSchema.parse(JSON.parse(r.bundle)));
   }
 
-  itemCount(): number {
+  itemCount(module?: ModuleId): number {
+    if (module) return Number(this.db.prepare("SELECT count(*) AS n FROM items WHERE module = ?").get(module)!.n);
     return Number(this.db.prepare("SELECT count(*) AS n FROM items").get()!.n);
   }
 
@@ -290,10 +361,12 @@ export class RunDb {
 
   coverage(module: ModuleId): Coverage {
     const by = this.db.prepare("SELECT readability AS r, count(*) AS n FROM items WHERE module = ? GROUP BY readability").all(module) as { r: string; n: number }[];
-    const c: Coverage = { total: 0, full: 0, partial: 0, none: 0, pending: 0, errors: 0 };
+    const c: Coverage = { total: 0, full: 0, partial: 0, none: 0, pending: 0, errors: 0, carried: 0, earlier: 0 };
     for (const { r, n } of by) if (r in c) c[r as keyof Coverage] = Number(n);
     c.total = c.full + c.partial + c.none + c.pending;
     c.errors = Number(this.db.prepare("SELECT count(*) AS n FROM errors WHERE module = ?").get(module)!.n);
+    c.carried = Number(this.db.prepare("SELECT count(*) AS n FROM carried WHERE module = ?").get(module)!.n);
+    c.earlier = Number(this.db.prepare("SELECT count(*) AS n FROM items WHERE module = ? AND scanned_at IS NOT NULL AND scanned_at < ?").get(module, this.meta().startedAt)!.n);
     return c;
   }
 
@@ -304,7 +377,7 @@ export class RunDb {
     const coverage = Object.fromEntries(m.modules.map((mod) => [mod, this.coverage(mod)]));
     // Before compare() runs: nothing compared yet.
     const compare = this.value<Compare>("compare") ?? { status: m.state === "done" ? "first" : "unfinished", id: null, startedAt: null };
-    return { ...this.summary(), tenantId: m.tenantId, coverage, totals, compare };
+    return { ...this.summary(), tenantId: m.tenantId, requests: this.requests(), coverage, totals, compare };
   }
 
   /** WHERE clause and parameters for a row query; the sort key is checked by the caller. */

@@ -4,7 +4,7 @@ import type { Readability, RiskLevel } from "./model";
 
 export const RISK_WORD: Record<RiskLevel, string> = { high: "High", medium: "Medium", low: "Low" };
 
-export const READABILITY_WORD: Record<Readability, string> = { full: "Read", partial: "Partly read", none: "Not readable", pending: "Not scanned yet" };
+export const READABILITY_WORD: Record<Readability, string> = { full: "Read", partial: "Partly read", none: "Not readable", pending: "Scan due" };
 
 export const NO_VALUE = "—";
 

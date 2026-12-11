@@ -90,7 +90,7 @@ function Findings({ detail }: { detail: ItemDetail }) {
       {detail.findings.length === 0 ? (
         <p className="kit-muted">No findings.</p>
       ) : (
-        <ul className="kit-list kit-list--plain finding-list">
+        <ul className="finding-list">
           {detail.findings.map((f) => {
             const rule = ruleFor(f.module, f.kind);
             return (

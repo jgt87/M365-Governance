@@ -8,11 +8,16 @@ import { csvFileName, csvHeader, csvLine } from "../shared/csv";
 import { reportFileName } from "../shared/itemReport";
 import { MODULE_IDS, RISK_LEVELS, type ModuleId } from "../shared/model";
 import { collectRequestSchema, isColumn, isGroupSort, VIEW_DEFS, VIEW_IDS, type CollectRequest } from "../shared/registry";
+import { storagePriceSettingSchema, type StoragePrice } from "../shared/storagePrice";
 import { RISK_KEY } from "../shared/viewDefs";
 import type { AppRegistration, AppState } from "./auth/appRegistrations";
 import { APP_HEADER, refuseReason } from "./http/guard";
 import type { StaticFile } from "./http/static";
+import type { ProbeResult } from "./probe";
+import type { PsControl } from "./powershell/session";
+import { PS_MODULES, PsError, type PsModule } from "./powershell/types";
 import { reportFor } from "./report";
+import { viewSummary } from "./viewSummary";
 import type { RowQuery, RunDb } from "./store/runDb";
 import { UnknownRunError, withChanges, type RunSource } from "./store/runStore";
 
@@ -49,12 +54,38 @@ export interface AppDeps {
   cancelSignIn: () => Promise<boolean>;
   signOut: () => Promise<void>;
   startCollect: (request: CollectRequest) => JobState;
+  /** Stops the running collection after the calls in progress (the run stays "stopped", continued by the next one); false when none runs. */
+  stopCollect: () => boolean;
   /** The app the sign-in uses (D-023). */
   app: () => AppState;
   /** The tenant's app registrations (a read; asks for Application.Read.All once). */
   findApps: () => Promise<AppRegistration[]>;
   /** Writes the client ID to the settings file (null: Microsoft's public app) and signs in again. */
   setApp: (clientId: string | null) => Promise<AppState>;
+  /** Tests the other list sources of the modules that are on: status and count only (server/probe.ts). */
+  probe: () => Promise<ProbeResult[]>;
+  /** The price per GB of storage (Settings, Storage); null: none set. */
+  storagePrice: () => StoragePrice | null;
+  /** Sets the price: writes it to the settings file; demo mode keeps it in memory. */
+  setStoragePrice: (price: StoragePrice | null) => Promise<StoragePrice | null>;
+  /** The PowerShell session (D-026): its status, and Connect and Disconnect per module. */
+  powershell: PsControl;
+}
+
+const psModuleSchema = z.object({ module: z.enum(PS_MODULES) });
+
+/** The PowerShell module to connect or disconnect: one of PS_MODULES only. */
+export function parsePsModule(body: unknown): PsModule {
+  const p = psModuleSchema.safeParse(body);
+  if (!p.success) throw new HttpStatusError(400, `Name a PowerShell module: ${PS_MODULES.join(", ")}.`);
+  return p.data.module;
+}
+
+/** The storage price to set, or null to clear it; a local setting, nothing reaches the tenant. */
+export function parseStoragePrice(body: unknown): StoragePrice | null {
+  const p = storagePriceSettingSchema.safeParse(body);
+  if (!p.success) throw new HttpStatusError(400, "Enter a price per GB of 0 or more and a currency in letters or a sign, such as EUR or €.");
+  return p.data.price;
 }
 
 const setAppSchema = z.object({ clientId: z.string().uuid().nullable() });
@@ -170,18 +201,39 @@ const ROUTES: { method: string; re: RegExp; run: (c: Ctx) => Promise<void> | voi
   { method: "POST", re: /^\/api\/app\/registrations$/, run: async ({ deps, res }) => send(res, 200, { items: await deps.findApps() }) },
   { method: "POST", re: /^\/api\/app$/, run: async ({ deps, req, res }) => send(res, 200, await deps.setApp(parseSetApp(await readJson(req)))) },
   { method: "POST", re: /^\/api\/modules$/, run: async ({ deps, req, res }) => send(res, 200, { modules: await deps.setModules(parseSetModules(await readJson(req))) }) },
+  { method: "GET", re: /^\/api\/storage-price$/, run: ({ deps, res }) => send(res, 200, { price: deps.storagePrice() }) },
+  { method: "POST", re: /^\/api\/storage-price$/, run: async ({ deps, req, res }) => send(res, 200, { price: await deps.setStoragePrice(parseStoragePrice(await readJson(req))) }) },
+  { method: "POST", re: /^\/api\/probe$/, run: async ({ deps, res }) => send(res, 200, { results: await deps.probe() }) },
   { method: "GET", re: /^\/api\/runs$/, run: ({ deps, res }) => send(res, 200, deps.runs.list()) },
   { method: "GET", re: new RegExp(`^/api/runs/${RUN}$`), run: ({ deps, res, m }) => send(res, 200, open(deps, m[1]!).detail()) },
   { method: "GET", re: new RegExp(`^/api/runs/${RUN}/rows$`), run: ({ deps, res, m, url }) => send(res, 200, open(deps, m[1]!).rows(parseRowQuery(url.searchParams))) },
   { method: "GET", re: new RegExp(`^/api/runs/${RUN}/groups$`), run: ({ deps, res, m, url }) => send(res, 200, open(deps, m[1]!).groups(parseRowQuery(url.searchParams, true))) },
+  { method: "GET", re: new RegExp(`^/api/runs/${RUN}/summary$`), run: ({ deps, res, m, url }) => sendSummary(deps, res, m[1]!, url.searchParams.get("view") ?? "") },
   { method: "GET", re: new RegExp(`^/api/runs/${RUN}/export$`), run: ({ deps, res, m, url }) => sendCsv(deps, res, m[1]!, { ...parseRowQuery(url.searchParams), offset: 0, limit: 0 }) },
   { method: "GET", re: new RegExp(`^/api/runs/${RUN}/items/${MODULE}/([^/]{1,1536})/report$`), run: ({ deps, res, m }) => sendReport(deps, res, m[1]!, m[2] as ModuleId, decodeURIComponent(m[3]!)) },
   { method: "GET", re: new RegExp(`^/api/runs/${RUN}/items/${MODULE}/([^/]{1,1536})$`), run: ({ deps, res, m }) => itemDetail(deps, res, m[1]!, m[2] as ModuleId, decodeURIComponent(m[3]!)) },
   { method: "POST", re: /^\/api\/signin$/, run: async ({ deps, res }) => send(res, 200, { user: await deps.signIn() }) },
   { method: "POST", re: /^\/api\/signin\/cancel$/, run: async ({ deps, res }) => send(res, 200, { cancelled: await deps.cancelSignIn() }) },
   { method: "POST", re: /^\/api\/signout$/, run: async ({ deps, res }) => { await deps.signOut(); send(res, 200, { user: null }); } },
+  { method: "GET", re: /^\/api\/powershell\/status$/, run: ({ deps, res }) => send(res, 200, deps.powershell.status()) },
+  { method: "POST", re: /^\/api\/powershell\/connect$/, run: async ({ deps, req, res }) => send(res, 200, await deps.powershell.connect(parsePsModule(await readJson(req)))) },
+  { method: "POST", re: /^\/api\/powershell\/disconnect$/, run: async ({ deps, req, res }) => send(res, 200, await deps.powershell.disconnect(parsePsModule(await readJson(req)))) },
   { method: "POST", re: /^\/api\/collect$/, run: async ({ deps, req, res }) => send(res, 202, deps.startCollect(parseCollect(await readJson(req), deps.modules()))) },
+  { method: "POST", re: /^\/api\/collect\/stop$/, run: ({ deps, res }) => stopCollect(deps, res) },
 ];
+
+/** 202: the run stops after the calls in progress; the status shows when it has. */
+function stopCollect(deps: AppDeps, res: ServerResponse): void {
+  if (!deps.stopCollect()) throw new HttpStatusError(409, "No collection run is running.");
+  send(res, 202, { job: deps.job() });
+}
+
+/** A view's summary over all its rows (ModuleDef.summaries); 404 for a view without one. */
+function sendSummary(deps: AppDeps, res: ServerResponse, runId: string, view: string): void {
+  const summary = viewSummary(open(deps, runId), view);
+  if (summary === undefined) throw new HttpStatusError(404, "This view has no summary.");
+  send(res, 200, { summary });
+}
 
 function itemDetail(deps: AppDeps, res: ServerResponse, runId: string, module: ModuleId, itemId: string): void {
   const d = open(deps, runId).itemDetail(module, itemId);
@@ -246,8 +298,11 @@ export function createHandler(deps: AppDeps) {
 function statusFor(err: unknown): number {
   if (err instanceof UnknownRunError) return 404;
   if (err instanceof HttpStatusError) return err.status;
+  if (err instanceof PsError) return PS_ERROR_STATUS[err.kind];
   return 500;
 }
+
+const PS_ERROR_STATUS: Record<PsError["kind"], number> = { refused: 400, notConnected: 409, failed: 502, badOutput: 502 };
 
 /** An error with the HTTP status the API returns for it. */
 export class HttpStatusError extends Error {

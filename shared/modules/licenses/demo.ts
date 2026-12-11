@@ -2,8 +2,9 @@
 // modules. Deterministic: the same seed gives the same products and users.
 import { DEMO_DOMAIN, DEMO_START, rng } from "../../demoData";
 import { DAY_MS } from "../../findings";
-import { productBundle, userBundle, type LicenseBundle, type LicenseUser, type Product, type ProductState } from "./model";
+import { productBundle, userBundle, type LicenseBundle, type LicenseUser, type MailboxState, type Product, type ProductState } from "./model";
 import { productTitle } from "./skus";
+import { PS_SEED } from "../tenant/demo";
 
 const FIRST = ["Ada", "Bram", "Chloe", "Dev", "Eline", "Farid", "Greta", "Hugo", "Iris", "Jonas", "Kim", "Lotte", "Mehmet", "Noor", "Olaf", "Petra"];
 const LAST = ["Verhoef", "Oosting", "Marsh", "Patel", "Kort", "Nassar", "Lind", "Brandt", "Vos", "Ruiz", "Smit", "Okafor"];
@@ -50,5 +51,12 @@ export function demoLicenses(seed = 11, now = DEMO_START, users = 60): LicenseBu
     warning: p.status === "Warning" ? Math.max(p.bought, assigned[i]!) : 0, suspended: p.status === "Suspended" ? p.bought : 0,
     assigned: assigned[i]!, appliesTo: "User",
   }));
-  return [...products.map(productBundle), ...list.map(({ productIndex: _p, ...u }) => userBundle(u))];
+  const mailbox = demoMailboxes(users, seed);
+  return [...products.map(productBundle), ...list.map(({ productIndex: _p, ...u }, i) => userBundle({ ...u, sharedMailbox: mailbox[i]! }))];
+}
+
+/** Which demo users are shared mailboxes, as if Exchange Online PowerShell were connected (D-026). */
+function demoMailboxes(users: number, seed: number): MailboxState[] {
+  const r = rng(seed + PS_SEED);
+  return Array.from({ length: users }, () => (r() < 0.08 ? "yes" : "no"));
 }

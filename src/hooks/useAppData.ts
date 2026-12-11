@@ -1,5 +1,7 @@
-// Server status, the run list and the open run's summary. Session state only; nothing is stored.
-// A late answer for a run that is no longer selected is dropped.
+// Server status, the run list and the newest run's summary. Session state only; nothing is stored.
+// The app shows the newest run only: it holds every item ever read, each with its newest results
+// (RunDb.carryForward; operator, 2026-12-11: no run picker). A late answer for a run that is no
+// longer the newest is dropped.
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RunDetail } from "../../shared/model";
 import { api, type RunList, type ServerStatus } from "../lib/api";
@@ -23,7 +25,7 @@ export function useAppData() {
     try {
       const l = await api.runs();
       setList({ state: "ready", value: l });
-      setSelected((s) => s ?? l.items[0]?.id ?? null);
+      setSelected(l.items[0]?.id ?? null);
     } catch (err) {
       setList({ state: "error", message: errorText(err) });
     }
@@ -55,11 +57,10 @@ export function useAppData() {
   const job = status.state === "ready" ? status.value.job : null;
   useJobPolling(job?.status === "running", refreshStatus, async () => {
     await refreshList();
-    if (job?.runId) setSelected(job.runId);
     retryRun();
   }, job);
 
-  return { status, list, selected, setSelected, run, refreshStatus, refreshList, retryRun };
+  return { status, list, selected, run, refreshStatus, refreshList, retryRun };
 }
 
 export type AppData = ReturnType<typeof useAppData>;

@@ -61,13 +61,28 @@ export function Tabs({ tabs, value, onChange, label, disabled = [] }: { tabs: st
   );
 }
 
-/** A segmented choice with a sliding background. disabled lists unavailable options (aria-disabled: focusable, never chosen). */
+/**
+ * A segmented choice with a sliding background: a radiogroup of role="radio" segments (aria-checked).
+ * disabled lists unavailable options (aria-disabled: focusable, never chosen).
+ */
 export function Segmented({ options, value, onChange, label, disabled = [] }: { options: string[]; value: number; onChange: (i: number) => void; label: string; disabled?: number[] }) {
   const { group, style } = useIndicator(value);
+  // A radio group with one tab stop: the arrow keys move to the next or previous segment and choose it,
+  // Home and End to the first and last; an unavailable one gets focus but is never chosen.
+  const onKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const focused = Array.from(group.current?.querySelectorAll<HTMLButtonElement>("button[role=radio]") ?? []).indexOf(document.activeElement as HTMLButtonElement);
+    const from = focused >= 0 ? focused : value;
+    const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+    const next = step ? (from + step + options.length) % options.length : e.key === "Home" ? 0 : e.key === "End" ? options.length - 1 : -1;
+    if (next < 0) return;
+    e.preventDefault();
+    if (!disabled.includes(next)) onChange(next);
+    group.current?.querySelectorAll<HTMLButtonElement>("button[role=radio]")[next]?.focus();
+  };
   return (
-    <div aria-label={label} className="kit-segmented kit-segmented--animated" ref={group} role="group">
+    <div aria-label={label} className="kit-segmented kit-segmented--animated" onKeyDown={onKey} ref={group} role="radiogroup">
       {options.map((o, i) => (
-        <button aria-disabled={disabled.includes(i) || undefined} aria-pressed={i === value} key={o} onClick={() => !disabled.includes(i) && onChange(i)} type="button">
+        <button aria-checked={i === value} aria-disabled={disabled.includes(i) || undefined} key={o} onClick={() => !disabled.includes(i) && onChange(i)} role="radio" tabIndex={i === value ? 0 : -1} type="button">
           {o}
         </button>
       ))}

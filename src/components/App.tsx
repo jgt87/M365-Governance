@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ModuleId, RunDetail } from "../../shared/model";
 import { CHANGES_VIEW, FINDINGS_VIEW, type ViewId } from "../../shared/registry";
 import { compareText } from "../lib/compareText";
@@ -28,19 +28,40 @@ function useHashView(nav: NavView[]): ViewId {
   return nav.some((v) => v.id === hash) ? hash : FINDINGS_VIEW;
 }
 
+const APP_TITLE = "M365 Governance";
+
+/**
+ * On a view change the page title names the view, and focus moves to its heading (or main while it
+ * loads), so a screen reader says where the person is (commonshared el-app-shell; the element check
+ * found focus left on the menu link and the title unchanged, 2026-12-11). Not at the first load.
+ */
+function useViewAnnounce(view: ViewId, label: string | undefined) {
+  const first = useRef(true);
+  useEffect(() => {
+    document.title = label ? `${label} – ${APP_TITLE}` : APP_TITLE;
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    const target = document.getElementById(`${view}-title`) ?? document.getElementById("main");
+    target?.focus({ preventScroll: true });
+  }, [view, label]);
+}
+
 export function App() {
   const data = useAppData();
   // Until the server state is read, every module's views; then only those of the modules that are on.
   const nav = data.status.state === "ready" ? viewsOn(VIEWS, data.status.value.modules) : VIEWS;
   const view = useHashView(nav);
+  useViewAnnounce(view, nav.find((v) => v.id === view)?.label);
   const action = useAction(data.refreshStatus);
   const run = data.run?.state === "ready" ? data.run.value : null;
   const links = nav.map((v) => ({ href: `#${v.id}`, label: v.label, current: v.id === view, icon: <Icon name={v.icon} />, section: v.section, sectionIcon: v.sectionIcon ? <Icon name={v.sectionIcon} /> : undefined, subsection: v.subsection }));
   const actions = data.status.state === "ready" ? (
-    <RunControls action={action} list={data.list.state === "ready" ? data.list.value : null} onSelect={data.setSelected} selected={data.selected} status={data.status.value} />
+    <RunControls action={action} status={data.status.value} />
   ) : null;
   return (
-    <AppShell actions={actions} links={links} navFooter={<Settings onChanged={() => void data.refreshStatus()} status={data.status.state === "ready" ? data.status.value : null} />} title="M365 Governance">
+    <AppShell actions={actions} links={links} navFooter={<Settings onChanged={() => void data.refreshStatus()} status={data.status.state === "ready" ? data.status.value : null} />} title={APP_TITLE}>
       {data.status.state === "ready" ? <JobLine error={action.error} job={data.status.value.job} /> : null}
       <Body data={data} />
       {run ? <RunView action={action} data={data} run={run} view={view} /> : null}

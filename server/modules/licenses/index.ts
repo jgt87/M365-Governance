@@ -1,6 +1,6 @@
 // Licenses collector (D-015): subscribed products, the users who hold a license, their last
-// activity (active user report), last sign-in and end date (D-024). One pass in layer 1; layer 2
-// has nothing left.
+// activity (active user report), last sign-in and end date (D-024), and which are shared mailboxes
+// (Exchange Online PowerShell, D-026, mailboxes.ts). One pass in layer 1; layer 2 has nothing left.
 // GET only through the ReadOnlyClient (D-006). Permissions checked on Microsoft Learn 2026-12-11.
 import { z } from "zod";
 import type { CollectError } from "../../../shared/model";
@@ -8,6 +8,7 @@ import { PRODUCT_STATES, productBundle, userBundle, type LicenseUser, type Produ
 import { productTitle } from "../../../shared/modules/licenses/skus";
 import { GRAPH as G, HttpError, type ReadOnlyClient } from "../../graph/client";
 import { errorMessage, type Collector, type ModuleRun } from "../collector";
+import { markMailbox, sharedMailboxState } from "./mailboxes";
 
 const GRAPH_SCOPES = [
   "https://graph.microsoft.com/LicenseAssignment.Read.All",
@@ -131,10 +132,18 @@ const leaveFacts = (u: RawUser, leave: Map<string, string | null> | null) => ({
 
 const error = (step: string, message: string): CollectError => ({ module: "licenses", itemId: null, step, message });
 
+/** The note when the activity report lists fewer than half of the licensed users, or null. */
+function activityGap(activity: Map<string, string | null> | null, licensed: LicenseUser[]): CollectError | null {
+  if (!activity || !licensed.length || licensed.filter((u) => !u.activityKnown).length <= licensed.length / 2) return null;
+  return error("activity report", "The activity report does not list most users. If report settings conceal user names, a Global Administrator can turn this off: Settings > Org settings > Reports.");
+}
+
 async function list(m: ModuleRun): Promise<void> {
   m.onProgress({ phase: "Reading licenses", done: 0, total: 0 });
   const products = await readProducts(m.client);
   const { users, signInKnown, note: usersNote } = await readUsers(m.client);
+  // A stopped run reads no reports after the user list and stores nothing: the earlier run's copy stays.
+  if (m.signal.aborted) return;
   const errors: CollectError[] = usersNote ? [error("user list", usersNote)] : [];
   const activity = await readActivity(m.client).catch((err: unknown) => {
     errors.push(error("activity report", errorMessage(err)));
@@ -145,12 +154,14 @@ async function list(m: ModuleRun): Promise<void> {
     return null;
   });
   const names = new Map(products.map((p) => [p.id, p.title]));
-  const licensed = users.filter((u) => (u.assignedLicenses ?? []).length > 0).map((u) => licenseUser(u, names, activity, signInKnown, leave));
+  const mailboxes = await sharedMailboxState(m.ps);
+  errors.push(...mailboxes.errors);
+  const licensed = users.filter((u) => (u.assignedLicenses ?? []).length > 0)
+    .map((u) => markMailbox(licenseUser(u, names, activity, signInKnown, leave), mailboxes.list, mailboxes.state));
   const note = leaveNote(leave, licensed);
   if (note && !errors.some((e) => e.step === "end dates")) errors.push(error("end dates", note));
-  if (activity && licensed.length && licensed.filter((u) => !u.activityKnown).length > licensed.length / 2) {
-    errors.push(error("activity report", "The activity report does not list most users. If report settings conceal user names, a Global Administrator can turn this off: Settings > Org settings > Reports."));
-  }
+  const gap = activityGap(activity, licensed);
+  if (gap) errors.push(gap);
   const now = m.now().toISOString();
   m.run.putItems("licenses", [...products.map(productBundle), ...licensed.map(userBundle)], now);
   if (errors.length) m.run.addErrors(errors);

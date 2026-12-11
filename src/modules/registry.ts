@@ -3,10 +3,13 @@ import { MODULE_IDS, type ModuleId } from "../../shared/model";
 import { CHANGES_VIEW, FINDINGS_VIEW, MODULES, VIEW_DEFS, viewId, type ViewId } from "../../shared/registry";
 import type { IconName } from "../lib/icons";
 import type { ModuleUi } from "./moduleUi";
+import { groupsUi } from "./groups/GroupDetails";
+import { guestsUi } from "./guests/GuestDetails";
 import { licensesUi } from "./licenses/LicenseDetails";
 import { sharepointUi } from "./sharepoint/SiteDetails";
+import { tenantUi } from "./tenant/TenantDetails";
 
-export const MODULE_UI = { sharepoint: sharepointUi, licenses: licensesUi } satisfies Record<ModuleId, unknown>;
+export const MODULE_UI = { sharepoint: sharepointUi, licenses: licensesUi, guests: guestsUi, groups: groupsUi, tenant: tenantUi } satisfies Record<ModuleId, unknown>;
 
 /** A module's dashboard part with its item type unknown: the common code passes items through. */
 export const moduleUi = (id: ModuleId): ModuleUi<unknown> => MODULE_UI[id] as unknown as ModuleUi<unknown>;

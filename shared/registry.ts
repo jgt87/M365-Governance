@@ -4,12 +4,15 @@ import { z } from "zod";
 import type { RiskRule } from "./findings";
 import type { ModuleDef } from "./moduleDef";
 import { MODULE_IDS, type ModuleId } from "./model";
+import { groups } from "./modules/groups";
+import { guests } from "./modules/guests";
 import { licenses } from "./modules/licenses";
 import { sharepoint } from "./modules/sharepoint";
+import { tenant } from "./modules/tenant";
 import { col, GROUP_ROWS_KEY, MODULE_KEY, RISK_COLUMN, RISK_KEY, type ColumnDef, type ViewDef } from "./viewDefs";
 import { NOUN } from "./words";
 
-export const MODULES: Record<ModuleId, ModuleDef<never>> = { sharepoint, licenses } as Record<ModuleId, ModuleDef<never>>;
+export const MODULES: Record<ModuleId, ModuleDef<never>> = { sharepoint, licenses, guests, groups, tenant } as Record<ModuleId, ModuleDef<never>>;
 
 /** A module's own definition with its bundle type unknown: the common code passes bundles through. */
 export const moduleDef = (id: ModuleId): ModuleDef<unknown> => MODULES[id] as unknown as ModuleDef<unknown>;

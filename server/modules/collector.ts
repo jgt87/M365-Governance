@@ -2,7 +2,8 @@
 // run, and its two layers (D-007). A module reads only through the ReadOnlyClient (D-006) and
 // writes only to the run file it is given.
 import type { ModuleId } from "../../shared/model";
-import type { ReadOnlyClient } from "../graph/client";
+import { mapPool, type ReadOnlyClient } from "../graph/client";
+import type { PsReader } from "../powershell/types";
 import type { RunDb } from "../store/runDb";
 
 export interface Progress {
@@ -30,6 +31,10 @@ export interface ModuleEnv {
   now: () => Date;
   /** The SharePoint REST host, for tokens of that resource (the client's "sharepoint"). */
   setSharePointHost: (host: string) => void;
+  /** PowerShell Get- reads (D-026); without a session every read rejects as "not connected". */
+  ps: PsReader;
+  /** Aborted when the operator stops the run: take no new item; calls already running may finish. */
+  signal: AbortSignal;
 }
 
 /** One module's part of one run. */
@@ -48,6 +53,16 @@ export class RunStopped extends Error {}
 
 export const errorMessage = (err: unknown) => (err instanceof Error ? err.message : String(err)).slice(0, 1000);
 
+/**
+ * Runs `fn` over `items`, up to `limit` at a time, until the run is stopped: after the stop no new
+ * item starts and the calls already running finish. Returns null when the run was stopped, so a
+ * module never stores a part of its list as if it were the whole.
+ */
+export async function eachUntilStopped<T, R>(signal: AbortSignal, items: readonly T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[] | null> {
+  const out = await mapPool(items, limit, async (item) => (signal.aborted ? null : { value: await fn(item) }));
+  return signal.aborted ? null : out.map((r) => r!.value);
+}
+
 export interface Collector {
   id: ModuleId;
   /** Microsoft Graph scopes, full URIs; read only (D-006, tests/readOnly.test.ts). Sign-in asks
@@ -61,4 +76,12 @@ export interface Collector {
   list(m: ModuleRun): Promise<void>;
   /** Layer 2: the detailed scan of the items still waiting. */
   scan(m: ModuleRun): Promise<void>;
+  /** Other sources of the item list, to test before the module uses them (server/probe.ts): GET, first page only. */
+  probes?: readonly ListProbe[];
+}
+
+/** A Graph list address whose first page answers whether the signed-in account may read it. */
+export interface ListProbe {
+  name: string;
+  url: string;
 }

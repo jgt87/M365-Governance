@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { MODULE_IDS } from "../../shared/model";
 import { CHANGES_VIEW, FINDINGS_VIEW, VIEW_IDS } from "../../shared/registry";
 import { viewsOn } from "./navigation";
 
@@ -10,6 +11,6 @@ describe("side menu by the modules that are on", () => {
     expect(ids(["sharepoint"]).some((id) => id.startsWith("licenses/"))).toBe(false);
     expect(ids(["sharepoint"])).toContain("sharepoint/sites");
     expect(ids(["licenses"])).toEqual([FINDINGS_VIEW, CHANGES_VIEW, "licenses/products", "licenses/users"]);
-    expect(ids(["sharepoint", "licenses"])).toEqual([...VIEW_IDS]);
+    expect(ids([...MODULE_IDS])).toEqual([...VIEW_IDS]);
   });
 });

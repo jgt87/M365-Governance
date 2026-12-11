@@ -26,6 +26,10 @@ export const productSchema = z.object({
 });
 export type Product = z.infer<typeof productSchema>;
 
+/** A licensed user against the list of shared mailboxes (sharedMailbox below). */
+export const MAILBOX_STATES = ["yes", "no", "notConnected", "notReadable"] as const;
+export type MailboxState = (typeof MAILBOX_STATES)[number];
+
 export const licenseUserSchema = z.object({
   id: z.string().max(64),
   name: z.string().max(256),
@@ -52,6 +56,12 @@ export const licenseUserSchema = z.object({
   leaveKnown: z.boolean().optional(),
   /** onPremisesSyncEnabled: true when the account comes from Active Directory. */
   synced: z.boolean().optional(),
+  /**
+   * Whether the account is a shared mailbox (Exchange Online Get-EXOMailbox, D-026): yes or no when
+   * PowerShell read the list; notConnected without a session, notReadable when the read failed.
+   * Optional: runs before D-026 do not have it ("Not available").
+   */
+  sharedMailbox: z.enum(MAILBOX_STATES).optional(),
 });
 export type LicenseUser = z.infer<typeof licenseUserSchema>;
 

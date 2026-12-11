@@ -9,6 +9,7 @@ import { pendingFrom } from "../server/auth/pendingSignIn";
 import { APP_LIST_SCOPE, sharePointScope } from "../server/auth/signin";
 import { ReadOnlyClient } from "../server/graph/client";
 import { COLLECTORS, scopesFor } from "../server/modules/registry";
+import { ALLOW_LIST, allowListProblems } from "../server/powershell/allowList";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const CLIENT = "server/graph/client.ts";
@@ -71,5 +72,21 @@ describe("read-only toward the tenant (D-006)", () => {
 
   it("never names the calls D-006 leaves out", () => {
     expect(hits(server, /extractSensitivityLabels|deltashowsharingchanges|FullControl|\.ReadWrite/)).toEqual([]);
+  });
+});
+
+describe("PowerShell reads only (D-012, D-026)", () => {
+  it("runs only Connect-, Disconnect- and Get- commands from the allow-list", () => {
+    expect(allowListProblems(ALLOW_LIST)).toEqual([]);
+  });
+
+  it("names no PowerShell command that changes the tenant in the server code", () => {
+    expect(hits(server, /\b(Set|New|Remove|Add|Grant|Revoke|Update|Enable|Disable|Invoke)-[A-Z][A-Za-z]+/)).toEqual([]);
+  });
+
+  it("starts processes only from the known places, never through a shell", () => {
+    const starters = server.filter((f) => code(f).some((l) => /from\s+"(?:node:)?child_process"/.test(l)));
+    expect(starters.sort()).toEqual(["server/auth/signin.ts", "server/powershell/session.ts", "server/store/dataProtection.ts"]);
+    expect(hits(server, /shell:\s*true/)).toEqual([]);
   });
 });

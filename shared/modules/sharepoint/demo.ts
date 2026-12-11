@@ -2,7 +2,9 @@
 // reserved `.example` domain. Deterministic: the same seed gives the same tenant.
 import { DEMO_DOMAIN, DEMO_START, rng } from "../../demoData";
 import type { CollectError, Person } from "../../model";
-import { EDIT_LINK, type BroadGrant, type LibraryLabels, type OtherFile, type SharingLink, type Site, type SiteRecords } from "./model";
+import { LOCK_STATES, SHARING_LEVELS, UNMANAGED_POLICIES } from "../tenant/psNames";
+import { PS_SEED } from "../tenant/demo";
+import { EDIT_LINK, type BroadGrant, type LibraryLabels, type OtherFile, type SharingLink, type Site, type SitePs, type SiteRecords } from "./model";
 
 export { DEMO_DOMAIN };
 const HOST = "https://demo-tenant.sharepoint.example";
@@ -153,6 +155,20 @@ function demoBroad(R: Rand, siteId: string): BroadGrant[] {
   return out;
 }
 
+/** The demo tenant's SharePoint sharing level (new and existing guests), in Graph's form. */
+const DEMO_TENANT_SHARING = SHARING_LEVELS[2];
+const SITE_SHARING = SHARING_LEVELS;
+
+/** Every site's PowerShell facts as if a session were connected (D-026), from their own generator. */
+function demoSitesPs(sites: Site[], seed: number, now: number): Record<string, SitePs> {
+  const r = rng(seed + PS_SEED);
+  const readAt = new Date(now).toISOString();
+  return Object.fromEntries(sites.map((s): [string, SitePs] => [s.id, {
+    state: "read", readAt, note: null, sharing: SITE_SHARING[Math.floor(r() * SITE_SHARING.length)]!, tenantSharing: DEMO_TENANT_SHARING,
+    unmanagedDevices: UNMANAGED_POLICIES[r() < 0.8 ? 0 : 1], lockState: LOCK_STATES[r() < 0.1 ? 2 : 0], restricted: r() < 0.3,
+  }]));
+}
+
 /** The demo tenant: who it is, when it was read, and its SharePoint records. */
 export interface DemoTenant extends SiteRecords {
   id: string;
@@ -186,6 +202,7 @@ export function demoTenant(seed = 7, now = DEMO_START, count = SITE_NAMES.length
     links,
     labels,
     broad,
+    ps: demoSitesPs(sites, seed, now),
     errors: [{ module: "sharepoint", itemId: "site-07", step: "links", message: "Access denied (403)." }],
   };
 }

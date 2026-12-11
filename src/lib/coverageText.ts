@@ -9,9 +9,11 @@ export function coverageText(c: Coverage, noun: string): string {
   const parts = [`${n(c.full)} read in full`];
   if (c.partial) parts.push(`${n(c.partial)} partly`);
   if (c.none) parts.push(`${n(c.none)} not readable`);
-  if (c.pending) parts.push(`${n(c.pending)} not scanned yet`);
+  if (c.pending) parts.push(`${n(c.pending)} with a scan due`);
   let s = `${formatCount(c.total, noun)}: ${parts.join(", ")}.`;
   if (c.none + c.pending) s += ` What is not read is unknown; this does not mean it is safe.`;
+  if (c.earlier) s += ` ${n(c.earlier)} show the results of an earlier scan (see Scanned).`;
+  if (c.carried) s += ` ${n(c.carried)} are not in the latest list and are kept from an earlier run.`;
   if (c.errors) s += ` ${formatCount(c.errors, NOUN.readError)} recorded.`;
   return s;
 }

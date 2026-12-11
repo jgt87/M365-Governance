@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs"
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { withIds, withModules, writeIds } from "./settingsFile";
+import { withIds, withModules, withStoragePrice, writeIds } from "./settingsFile";
 
 const ID = "11111111-2222-3333-4444-555555555555";
 const TENANT = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
@@ -29,6 +29,14 @@ describe("settings file (D-023)", () => {
     expect(once).toBe("M365GOV_CLIENT_ID=\r\nM365GOV_MODULES=sharepoint,licenses\r\n");
     expect(withModules(once, ["sharepoint"])).toBe("M365GOV_CLIENT_ID=\r\nM365GOV_MODULES=sharepoint\r\n");
     expect(withModules("", ["licenses"])).toBe("M365GOV_MODULES=licenses\n");
+  });
+
+  it("sets both storage price lines; no price empties them; a hostile currency is refused", () => {
+    const once = withStoragePrice("M365GOV_CLIENT_ID=\n", { perGb: 0.2, currency: "EUR" });
+    expect(once).toBe("M365GOV_CLIENT_ID=\nM365GOV_STORAGE_PRICE=0.2\nM365GOV_STORAGE_CURRENCY=EUR\n");
+    expect(withStoragePrice(once, null)).toBe("M365GOV_CLIENT_ID=\nM365GOV_STORAGE_PRICE=\nM365GOV_STORAGE_CURRENCY=\n");
+    expect(() => withStoragePrice("", { perGb: 1, currency: "EUR\nM365GOV_DEMO=1" })).toThrow();
+    expect(() => withStoragePrice("", { perGb: -1, currency: "EUR" })).toThrow();
   });
 
   it("keeps the file before the change as .bak", async () => {

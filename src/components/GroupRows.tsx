@@ -8,7 +8,7 @@ import { RISK_KEY } from "../../shared/viewDefs";
 import { errorText } from "../hooks/useAppData";
 import { api, type RowRequest } from "../lib/api";
 import { formatNumber } from "../lib/format";
-import { DataTable, type Column } from "./DataTable";
+import { DataTable, type Column, type RowSelect } from "./DataTable";
 import { VIEW_COLUMNS } from "./viewTables";
 
 const DETAIL_PAGE = 50;
@@ -23,7 +23,7 @@ export function detailColumns(view: string): Column[] {
 
 type State = { rows: Row[]; total: number | null; error: string | null; busy: boolean };
 
-export function GroupRows({ runId, req, item, onOpen }: { runId: string; req: RowRequest; item: GroupRow; onOpen: () => void }) {
+export function GroupRows({ runId, req, item, onOpen, select }: { runId: string; req: RowRequest; item: GroupRow; onOpen: () => void; select?: RowSelect }) {
   const [s, setS] = useState<State>({ rows: [], total: null, error: null, busy: true });
   const seq = useRef(0);
   // A group sort key that is not a column of the rows (the count) sorts them by risk.
@@ -49,6 +49,7 @@ export function GroupRows({ runId, req, item, onOpen }: { runId: string; req: Ro
         onOpen={onOpen}
         onSort={() => undefined}
         rows={s.rows}
+        select={select}
         sort={{ key: sort, dir: req.dir }}
         sortable={false}
       />

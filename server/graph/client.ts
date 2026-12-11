@@ -22,6 +22,21 @@ export interface ClientDeps {
   userAgent?: string;
   /** One line per failed request, for the console: status, host and path, try number; no tokens. */
   log?: (line: string) => void;
+  /** One event per request that had a failed try: it failed in the end, or a retry got it. */
+  onRequest?: (e: RequestEvent) => void;
+}
+
+/**
+ * A request with at least one failed try. `status` is the last failed try's (null: no answer);
+ * `url` is the request's address, for requestPlace(); never stored as it is.
+ */
+export interface RequestEvent {
+  url: string;
+  download: boolean;
+  status: number | null;
+  outcome: "failed" | "retried";
+  tries: number;
+  message: string;
 }
 
 /** Answers that mean "slow down": every worker waits, not only the one that got it. */
@@ -59,6 +74,12 @@ export function where(url: string, withPath: boolean): string {
 
 const isOk = (res: Response): boolean => res.ok;
 
+/** A failed try as an error: a transport error as it is, an answer as an HttpError with its text. */
+const asError = async (res: Response | Error): Promise<Error> => (res instanceof Error ? res : new HttpError(res.status, errorText(res.status, await res.text())));
+
+/** A transport error or a RETRY_STATUS answer is worth another try. */
+const retryable = (err: Error): boolean => !(err instanceof HttpError) || RETRY_STATUS.has(err.status);
+
 /** A report file is CSV text, not JSON. */
 const ANY_TYPE = { Accept: "*/*" };
 
@@ -92,7 +113,7 @@ export class ReadOnlyClient {
   }
 
   async get<T>(resource: Resource, url: string, headers: Record<string, string> = {}): Promise<T> {
-    const res = await this.retrying((attempt) => this.send(resource, url, headers, attempt, {}), isOk);
+    const res = await this.retrying({ url, download: false }, (attempt) => this.send(resource, url, headers, attempt, {}), isOk);
     return (await res.json()) as T;
   }
 
@@ -113,12 +134,12 @@ export class ReadOnlyClient {
 
   /** One report request and its download; null when the download failed and a new address may help. */
   private async reportOnce(url: string, last: boolean): Promise<string | null> {
-    const first = await this.retrying((attempt) => this.send("graph", url, ANY_TYPE, attempt, { redirect: "manual" }), (r) => r.ok || r.status === 302);
+    const first = await this.retrying({ url, download: false }, (attempt) => this.send("graph", url, ANY_TYPE, attempt, { redirect: "manual" }), (r) => r.ok || r.status === 302);
     if (first.ok) return first.text();
     const location = first.headers.get("location");
     if (!location || new URL(location).protocol !== "https:") throw new HttpError(502, "502: The report answer had no download address.");
     try {
-      const file = await this.retrying((attempt) => this.send("graph", location, ANY_TYPE, attempt, { token: false, tries: DOWNLOAD_TRIES }), isOk, DOWNLOAD_TRIES);
+      const file = await this.retrying({ url: location, download: true }, (attempt) => this.send("graph", location, ANY_TYPE, attempt, { token: false, tries: DOWNLOAD_TRIES }), isOk, DOWNLOAD_TRIES);
       return await file.text();
     } catch (err) {
       if (last || (err instanceof HttpError && !RETRY_STATUS.has(err.status))) throw err;
@@ -126,22 +147,37 @@ export class ReadOnlyClient {
     }
   }
 
-  /** Sends until `done` holds, retrying transport errors and RETRY_STATUS with backoff, at most `tries` times. */
-  private async retrying(call: (attempt: number) => Promise<Response | Error>, done: (res: Response) => boolean, tries = this.maxTries): Promise<Response> {
+  /**
+   * Sends until `done` holds, retrying transport errors and RETRY_STATUS with backoff, at most `tries`
+   * times. A request with a failed try is reported once to onRequest, as failed or retried.
+   */
+  private async retrying(req: Pick<RequestEvent, "url" | "download">, call: (attempt: number) => Promise<Response | Error>, done: (res: Response) => boolean, tries = this.maxTries): Promise<Response> {
+    let failure: Pick<RequestEvent, "status" | "message"> | null = null;
     for (let attempt = 0; ; attempt++) {
       const last = attempt + 1 >= tries;
       const res = await call(attempt);
-      if (res instanceof Error) {
-        if (last) throw res;
-        await this.sleep(retryDelay(attempt, null, this.random));
-        continue;
+      if (!(res instanceof Error) && done(res)) {
+        if (failure) this.report(req, failure, "retried", attempt);
+        return res;
       }
-      if (done(res)) return res;
-      const body = await res.text();
-      if (last || !RETRY_STATUS.has(res.status)) throw new HttpError(res.status, errorText(res.status, body));
-      // With a throttle, a 429/503 pause is already waited for in acquire(), by every worker.
-      if (!(this.deps.throttle && THROTTLE_STATUS.has(res.status))) await this.sleep(retryDelay(attempt, res.headers.get("retry-after"), this.random));
+      const err = await asError(res);
+      failure = { status: err instanceof HttpError ? err.status : null, message: err.message };
+      if (last || !retryable(err)) {
+        this.report(req, failure, "failed", attempt + 1);
+        throw err;
+      }
+      await this.pause(attempt, res);
     }
+  }
+
+  /** The wait before a retry. With a throttle, a 429/503 pause is already waited for in acquire(), by every worker. */
+  private async pause(attempt: number, res: Response | Error): Promise<void> {
+    if (res instanceof Error) return this.sleep(retryDelay(attempt, null, this.random));
+    if (!(this.deps.throttle && THROTTLE_STATUS.has(res.status))) await this.sleep(retryDelay(attempt, res.headers.get("retry-after"), this.random));
+  }
+
+  private report(req: Pick<RequestEvent, "url" | "download">, failure: Pick<RequestEvent, "status" | "message">, outcome: RequestEvent["outcome"], tries: number): void {
+    this.deps.onRequest?.({ ...req, ...failure, outcome, tries });
   }
 
   /**

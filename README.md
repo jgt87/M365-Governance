@@ -60,9 +60,16 @@ The site report for a site owner, to put in the site's Site Pages library:
 - Broad access: sites open to "Everyone", "Everyone except external users" or large groups.
 - A risk level (high, medium, low) with its reason for each finding.
 - Large tenants: the usage report scores every site; the detailed scan takes the highest-risk
-  sites first, up to a limit per run. Quiet sites keep their earlier results. A stopped run continues.
+  sites first, up to a limit per run. Quiet sites keep their earlier results. "Stop" in the run area ends a run after the calls in
+  progress; a stopped run continues with the next collection.
 - Scan sites: paste site addresses or import a CSV (at most 5,000), or "Scan this site again".
-- Runs: each run is one SQLite file in `data/runs/` (an install: `%LOCALAPPDATA%\M365 Governance\data\runs`); pick one in the header.
+- One current view (D-025): the app shows the newest run, which holds every item ever read, each
+  with its newest results and its own scan date ("Scanned"). A new run starts from the run before
+  it, so a run that stops or fails loses nothing; a site scanned again gets its new findings, and
+  the ones it no longer has show as closed in Changes. A site with activity since its scan keeps
+  its earlier findings, marked "Scan due", until it is scanned again; a site that is no longer
+  listed stays and the banner counts it. Each run is still one SQLite file in `data/runs/` (an
+  install: `%LOCALAPPDATA%\M365 Governance\data\runs`), kept as history for the Changes view.
 - Findings, Sharing links and Broad access show one row per site with a tag per kind of finding; expand a site to see where each one is.
 - Changes: what is new, closed or not checked since the earlier finished run of the tenant. A
   finding is "closed" only when this run read its site in full; otherwise it is "not checked".
@@ -75,6 +82,9 @@ The site report for a site owner, to put in the site's Site Pages library:
   the next sign-in; at least one module stays on) and **App registration**
   (which app the sign-in uses, and connecting your own, D-023). The version of the tool shows at
   the bottom left of the window. The site report is always light and blue.
+- Failed requests: the run banner counts the requests to Microsoft that failed or worked only
+  after a retry. "Show the requests" lists them per status and place (the address with its IDs,
+  query and download address taken out), with the likely cause and the fix.
 - Filters, sorting, a site detail panel and CSV export in every view; tables load one page at a
   time from the server and fill the window.
 - Licenses (module `licenses`, off by default): every subscribed product with licenses bought,
@@ -87,6 +97,39 @@ The site report for a site owner, to put in the site's Site Pages library:
   has one (Entra Connect does not sync the Active Directory end date unless IT maps it).
   Products show their Microsoft name ("Microsoft 365 E3") beside the code, from a copy of
   Microsoft's product list in the repo; a product the copy does not know shows its code.
+- Exposure score: each site has a score from 0 to 100 from its findings (higher is more exposed),
+  and the Sites view shows the tenant score, the mean of the scored sites. A site not read in full
+  has no score, never a low one; its Exposure cell says why ("Not scored: not readable", "scan
+  due" or "partly read") and the summary counts each reason. "Copilot risk" marks the sites where
+  Everyone, a large group or Anyone links can reach files with no sensitivity label.
+- Action list and fix script (D-016): select findings in the Findings view (per finding, per site
+  or the whole page) and download an action list (CSV: site, what to change, why, risk) or a
+  PowerShell fix script for the same findings. The script changes nothing unless you start it with
+  `-Apply` (else every command runs with `-WhatIf`), stops when you are signed in to another
+  tenant, and only removes Anyone sharing links, never a site or a file. Other findings are listed
+  as a change to make by hand. The tool never runs the script: read it, then run it with your own
+  sign-in (PowerShell 7.2, the PnP.PowerShell module and an app registration that may change
+  SharePoint, given with `-ClientId`).
+- Guests (module `guests`, off by default): every guest user with invite state, date added, last
+  sign-in and the groups the guest is a member of. Findings: no sign-in for 90 days or more, member
+  of 10 or more groups, invite not accepted after 30 days. Last sign-in shows "Not available" without
+  Entra ID P1 or the permission.
+- PowerShell reads (Settings, PowerShell; D-012, D-026): with PowerShell connected, the tool also
+  reads the tenant settings Graph does not give (`Get-SPOTenant`), each site's sharing, unmanaged
+  device, lock and restricted access settings (`Get-SPOSite`, one call per listed site, so a large
+  tenant takes longer), and the shared mailboxes that hold a license (`Get-EXOMailbox`). Without a
+  connection these facts show "Not readable: PowerShell not connected", never a finding.
+- Storage (SharePoint): storage used and last activity per site, inactive sites (no activity for
+  180 days), and an estimated monthly cost from a price per GB that you set in Settings, Storage
+  price. A site without a storage value shows "Not available"; with no price, no cost is shown.
+  Archived sites are not shown: the usage report has no archive state.
+- Groups and Teams (module `groups`, off by default): every Microsoft 365 group with its owners,
+  members, guests, visibility, created date, whether it has a team, and last activity. Findings: no
+  owner, one owner, public with guests, public, no activity for 180 days. Guests count as direct
+  members only.
+- Tenant settings (module `tenant`, off by default): the SharePoint and OneDrive tenant settings
+  against a recommended baseline, a finding for each setting that differs. Settings Microsoft
+  Graph does not give show "Not available (needs PowerShell)".
 - Site report: "Download site report" in a site's panel gives one HTML file with that site's
   findings, links and labels from the run, for the site owner. It has no scripts and loads
   nothing, so SharePoint can show it as a page: upload it to the site's Site Pages library
@@ -103,7 +146,9 @@ The site report for a site owner, to put in the site's Site Pages library:
 | `npm run palettes` | Rebuilds the grey palette (`src/styles/palette-grey.css`) from the kit tokens; run it after a kit sync changes them |
 | `npm run skus` | Refreshes the product names (`shared/modules/licenses/skuNames.json`) from Microsoft's product list; prints what was added, removed or renamed and writes only on a change |
 | `npm test` · `npm run lint` · `npm run build` · `npm run smoke` | Checks |
-| `npm run check:a11y` | WCAG A/AA scan of every screen with the demo tenant, in light and dark, at 1440 and 390 px |
+| `npm run check:a11y` | WCAG A/AA scan with the demo tenant, in light and dark, at 1440 and 390 px, of the screens the files changed since the last full pass reach; screens that passed on the same build are not scanned again (`-- --force` scans them). On a part of the screens it also holds the element contracts named in `design-check.json` |
+| `npm run check:a11y:full` | The same scan on every screen; the release runs it |
+| `npm run probe:sites` | With the tool running and signed in: tests the other sources of the site list (first page each, GET only) and prints the status and count of each, no names. Add `-- --port <port>` for another port |
 
 Refresh the product names when Microsoft updates its list (the page says when, under
 "Product names and service plan identifiers for licensing"):
@@ -158,6 +203,39 @@ With the Licenses module on (Settings, Modules, or `M365GOV_MODULES=sharepoint,l
 | Microsoft Graph | AuditLog.Read.All | Last sign-in; it also needs Entra ID P1, else "Not available" |
 | Microsoft Graph | User-LifeCycleInfo.Read.All | End date; the account also needs Lifecycle Workflows Administrator or Global Reader, else "Not available" |
 
+With the Guests module on, also:
+
+| API | Permission | Used for |
+|---|---|---|
+| Microsoft Graph | User.Read.All | The guest users |
+| Microsoft Graph | GroupMember.Read.All | The groups each guest is a member of |
+| Microsoft Graph | AuditLog.Read.All | Last sign-in; it also needs Entra ID P1, else "Not available" |
+
+With the Groups and Teams module on, also:
+
+| API | Permission | Used for |
+|---|---|---|
+| Microsoft Graph | Group.Read.All | The Microsoft 365 groups: name, e-mail, visibility, created date, whether the group has a team |
+| Microsoft Graph | GroupMember.Read.All | Owners and members of each group, and the guests among them |
+| Microsoft Graph | Reports.Read.All | Last activity from the Microsoft 365 groups and Teams activity reports; without it "Not available" |
+
+With the Tenant settings module on, also:
+
+| API | Permission | Used for |
+|---|---|---|
+| Microsoft Graph | SharePointTenantSettings.Read.All | The SharePoint and OneDrive tenant settings; the account also needs Global Reader or SharePoint Administrator, else every setting shows "Not readable" |
+
+PowerShell reads (optional): check the machine with
+`powershell -NoProfile -File tools/check-powershell.ps1`. It lists Windows PowerShell 5.1,
+PowerShell 7, the language mode and the modules Microsoft.Online.SharePoint.PowerShell and
+ExchangeOnlineManagement with their minimum versions, prints the `Install-Module` command for each
+missing module and exits 1; it installs nothing and does not connect. Sign in to PowerShell with a
+separate account. For Exchange Online give it Global Reader or the View-Only Organization
+Management role group; both can only read. SharePoint PowerShell needs the SharePoint
+Administrator role, which can also change settings: use that account only for the PowerShell
+session and turn the role on only for the time of a run. The tool sends only named `Get-`
+commands; `tests/readOnly.test.ts` fails on any other.
+
 The account must hold the SharePoint Administrator or Reports Reader role. Delegated access
 shows only what this account can open: other sites appear as "Not readable" (D-005). The tool
 asks for no permission that can write and sends only GET requests (D-006); `tests/readOnly.test.ts`
@@ -172,7 +250,8 @@ Limits for large tenants (D-007), all optional:
 | `M365GOV_OTHER_FILES_PER_SITE` | 200 | Files of a type that cannot take a label, listed per site, newest first (0 lists none); the counts per type are always complete |
 | `M365GOV_PARALLEL_SITES` | 8 | Sites scanned at once; requests slow down together when Microsoft asks |
 | `M365GOV_DEMO_SITES` | 20 | Sites in the demo tenant |
-| `M365GOV_MODULES` | `sharepoint` | Modules a run reads, comma-separated (`sharepoint`, `licenses`); sign-in asks only for their permissions; Settings, Modules writes this line. The demo starts with every module on |
+| `M365GOV_MODULES` | `sharepoint` | Modules a run reads, comma-separated (`sharepoint`, `licenses`, `guests`, `groups`, `tenant`); sign-in asks only for their permissions; Settings, Modules writes this line. The demo starts with every module on |
+| `M365GOV_STORAGE_PRICE` · `M365GOV_STORAGE_CURRENCY` | empty | The price of 1 GB of storage per month and its currency (for example `0.2` and `EUR`); Settings, Storage price writes these lines. Empty: no cost is shown |
 
 ## Privacy
 Tenant data stays on this machine, in `data/` (never committed). The tool calls only Microsoft

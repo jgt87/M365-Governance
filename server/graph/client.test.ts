@@ -38,6 +38,23 @@ describe("ReadOnlyClient", () => {
     expect([asked, f.calls.length, lines]).toEqual([1, 0, []]);
   });
 
+  it("reports a request once: retried when a retry got it, failed when it ended in an error", async () => {
+    const f = fakeFetch({
+      "https://g.example/a": [{ status: 503 }, { status: 502 }, { status: 200, body: {} }],
+      "https://g.example/b?$skiptoken=x": [{ status: 403, body: { error: { message: "Access denied" } } }],
+      "https://g.example/c": [{ status: 200, body: {} }],
+    });
+    const events: unknown[] = [];
+    const c = new ReadOnlyClient({ fetch: f.fetch, token: async () => "t", sleep: async () => {}, random: () => 0.5, onRequest: (e) => events.push(e) });
+    await c.get("graph", "https://g.example/a");
+    await expect(c.get("graph", "https://g.example/b?$skiptoken=x")).rejects.toThrow("403");
+    await c.get("graph", "https://g.example/c");
+    expect(events).toEqual([
+      { url: "https://g.example/a", download: false, status: 502, outcome: "retried", tries: 2, message: "502" },
+      { url: "https://g.example/b?$skiptoken=x", download: false, status: 403, outcome: "failed", tries: 1, message: "403: Access denied" },
+    ]);
+  });
+
   it("follows Graph and SharePoint next links", async () => {
     const { c } = client({
       "https://g.example/l": [{ status: 200, body: { value: [1, 2], "@odata.nextLink": "https://g.example/l2" } }],

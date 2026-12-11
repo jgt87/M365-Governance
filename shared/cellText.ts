@@ -24,8 +24,9 @@ export const CELL_TEXT: Record<ColumnFormat, (v: Cell, r: Row) => string> = {
   risk: (_v, r) => (r.level ? RISK_WORD[r.level] : NO_VALUE),
   module: (_v, r) => MODULES[r.module].title,
   text: (v) => (v === null || v === undefined || v === "" ? NO_VALUE : String(v)),
-  number: (v) => num(v, formatNumber),
-  bytes: (v) => num(v, formatBytes),
+  // A text in a number column ("Not scored: not readable") is shown as it is, as for dates.
+  number: (v) => (typeof v === "string" ? v : num(v, formatNumber)),
+  bytes: (v) => (typeof v === "string" ? v : num(v, formatBytes)),
   percent: (v) => num(v, (n) => formatPercent(n, 1)),
   // A text that is not a date ("Not available") is shown as it is: unknown must not read as empty.
   date: (v) => (typeof v === "string" && Number.isNaN(Date.parse(v)) ? v : formatDate(typeof v === "string" ? v : null)),

@@ -5,6 +5,34 @@ versions follow [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- A run can be stopped: Stop in the run area ends it after the calls in progress; the next collection continues it.
+- The run banner counts the requests to Microsoft that failed or worked only after a retry. "Show the requests" lists them per status and place, with the likely cause and the fix. You no longer need the console window to see them.
+- The banner says how many items show the results of an earlier scan, and how many are no longer in the latest list but kept.
+- Sites: an exposure score from 0 to 100 for each site, from its findings, and the tenant score above the table. A site not read in full has no score; its Exposure cell says why ("Not scored: not readable", "scan due" or "partly read"), and the summary counts each reason.
+- Sites: a "Copilot risk" column marks the sites where broad access or Anyone links meet files with no sensitivity label.
+- Findings: select findings with a check box per finding, per site or for the whole page, and download them as an action list (CSV) with the site, what to change, why and the risk.
+- Findings: download a PowerShell fix script for the selected findings. It changes nothing unless you start it with `-Apply`, stops when you are signed in to another tenant, and only removes Anyone sharing links, never a site or a file. The tool never runs it.
+- Settings has a PowerShell tab: connect SharePoint Online and Exchange Online PowerShell with a separate account in Microsoft's own sign-in, see the state, and disconnect. PowerShell runs only named Get- commands from a fixed list (D-026).
+- Tenant settings shows the 7 settings that only PowerShell gives. Without a PowerShell connection they show "Not readable: PowerShell not connected", never a finding.
+- Each site shows its PowerShell settings (sharing, unmanaged devices, lock state, restricted access control), read for every listed site in a run, with 3 new findings: site allows Anyone links, site locked, Anyone links without restricted access control.
+- Licensed users show whether the account is a shared mailbox; a licensed shared mailbox is a finding.
+- `tools/check-powershell.ps1` checks the machine for the PowerShell reads: Windows PowerShell, the language mode and the two modules. It installs nothing.
+- Storage view for SharePoint: storage used, last activity and inactive sites per site, with total storage, inactive storage and an estimated monthly cost above it. Set the price per GB in Settings, Storage price; without a price no cost is shown.
+- Groups and Teams module (off by default; turn it on in Settings, Modules): every Microsoft 365 group and its team with owners, members, guests, visibility, created date and last activity, with findings for groups with no owner or one owner, public groups, public groups with guests and groups with no activity for 180 days. It needs the permissions Group.Read.All, GroupMember.Read.All and Reports.Read.All.
+- Tenant settings module (off by default): compares the SharePoint and OneDrive tenant settings with a recommended baseline and gives a finding for each setting that differs. Settings that Microsoft Graph does not give show "Not available (needs PowerShell)". It needs the permission SharePointTenantSettings.Read.All.
+- Guests module (off by default; turn it on in Settings, Modules): every guest user with invite state, date added, last sign-in and groups, with findings for guests not signed in for 90 days, guests in 10 or more groups and invites not accepted after 30 days. It needs the permissions User.Read.All, GroupMember.Read.All and AuditLog.Read.All.
+- `npm run probe:sites` tests 2 other sources of the site list on your tenant and prints only the status and the count of each.
+
+### Changed
+- The app always shows all data: the newest run holds every site and user ever read, each with its newest results and scan date. A new scan of a site updates that site only; the other sites keep their results. The run drop-down menu at the top right is gone.
+- A site with activity since its last scan keeps its earlier findings until it is scanned again, marked "Scan due" (before: "Not scanned yet", with its findings gone).
+- A run that stops or fails no longer shows fewer sites than the run before.
+- Settings: each module switch is a full row with the module name on the left and the switch on the right; a click anywhere on the row turns it on or off. The Mode and Theme choices move with the arrow keys.
+- After you choose a view in the side menu, the focus moves to the view title and the browser tab shows the view name.
+- A button that is not available now does nothing when you click it (before: "Scan sites" in the scan panel could still start).
+- Risk badges, table headings and rows, the sort arrows, the fact lists in the item panel and the Settings tabs follow the shared element rules (sizes, structure, screen reader text). An empty fact is read as "Not set".
+
 ## [0.3.11] - 2026-12-11
 
 ### Added

@@ -2,6 +2,7 @@
 import { z } from "zod";
 import { groupsPageSchema, MODULE_IDS, RISK_LEVELS, runDetailSchema, runSummarySchema, rowsPageSchema, type ModuleId, type RiskLevel } from "../../shared/model";
 import type { CollectRequest, ViewId } from "../../shared/registry";
+import { storagePriceSettingSchema, type StoragePrice } from "../../shared/storagePrice";
 
 const jobSchema = z.object({
   status: z.enum(["idle", "running", "done", "failed"]),
@@ -23,6 +24,16 @@ export type AppRegistration = z.infer<typeof registrationsSchema>["items"][numbe
 
 const statusSchema = z.object({ demo: z.boolean(), modules: z.array(z.enum(MODULE_IDS)), user: z.string().nullable(), job: jobSchema, resumable: z.boolean(), app: appSchema });
 export type ServerStatus = z.infer<typeof statusSchema>;
+
+/** The PowerShell modules and session states, as server/powershell/types.ts names them (D-026). */
+export type PsModuleId = "sharepoint" | "exchange";
+export const PS_MODULE_IDS: readonly [PsModuleId, ...PsModuleId[]] = ["sharepoint", "exchange"];
+const psStatusSchema = z.object({
+  state: z.enum(["off", "starting", "connecting", "connected", "failed"]),
+  connected: z.array(z.object({ module: z.enum(PS_MODULE_IDS), account: z.string().nullable() })),
+  why: z.string().nullable(),
+});
+export type PsSessionStatus = z.infer<typeof psStatusSchema>;
 
 const listSchema = z.object({ items: z.array(runSummarySchema), unreadable: z.array(z.string()) });
 export type RunList = z.infer<typeof listSchema>;
@@ -73,6 +84,12 @@ async function call<T>(schema: z.ZodType<T>, url: string, init?: RequestInit): P
   return schema.parse(body);
 }
 
+/** A failed call's message for the person; a thrown non-error means the server did not answer. */
+export const errorText = (err: unknown): string => (err instanceof Error ? err.message : "The server did not answer.");
+
+/** Sent on the window after the storage price changed, so a shown cost estimate reads it again. */
+export const STORAGE_PRICE_EVENT = "m365gov:storage-price";
+
 const post = (body: unknown = {}): RequestInit => ({ method: "POST", headers: APP_HEADERS, body: JSON.stringify(body) });
 const run = (id: string) => `/api/runs/${encodeURIComponent(id)}`;
 
@@ -86,16 +103,35 @@ export const api = {
   item: (id: string, module: ModuleId, itemId: string) => call(itemDetailSchema, `${run(id)}/items/${module}/${encodeURIComponent(itemId)}`),
   /** The item report, one HTML file for the item's owner. */
   reportUrl: (id: string, module: ModuleId, itemId: string) => `${run(id)}/items/${module}/${encodeURIComponent(itemId)}/report`,
+  /** A view's summary over all its rows (ModuleDef.summaries), checked with the module's schema. */
+  summary: <T>(id: string, view: string, schema: z.ZodType<T>) => call(z.object({ summary: schema }), `${run(id)}/summary?view=${encodeURIComponent(view)}`).then((r) => r.summary),
   exportUrl: (id: string, r: Omit<RowRequest, "offset" | "limit">) => `${run(id)}/export?${rowParams(r)}`,
   signIn: () => call(z.object({ user: z.string().nullable() }), "/api/signin", post()),
   cancelSignIn: () => call(z.object({ cancelled: z.boolean() }), "/api/signin/cancel", post()),
   signOut: () => call(z.object({ user: z.null() }), "/api/signout", post()),
   /** Every item of the modules that are on (or continue a stopped run), or only the named items. */
   collect: (selected?: CollectRequest["selected"]) => call(jobSchema, "/api/collect", post(selected ? { selected } : {})),
+  /** Stops the running collection after the calls in progress; the status poll shows when it has stopped. */
+  stopCollect: () => call(z.object({ job: jobSchema }), "/api/collect/stop", post()).then((r) => r.job),
   /** The tenant's app registrations; the sign-in page may ask once for the permission to list them. */
   findApps: () => call(registrationsSchema, "/api/app/registrations", post()),
   /** Signs in with this app registration from now on; null: Microsoft's public app. */
   setApp: (clientId: string | null) => call(appSchema, "/api/app", post({ clientId })),
   /** Turns on these modules and off the others; the server writes them to the settings file. */
   setModules: (modules: ModuleId[]) => call(z.object({ modules: z.array(z.enum(MODULE_IDS)) }), "/api/modules", post({ modules })),
+  /** The PowerShell session: its state, the modules connected with their accounts, and why not (D-026). */
+  powershellStatus: () => call(psStatusSchema, "/api/powershell/status"),
+  /** Runs the module's Connect- command in the PowerShell window; the operator signs in there. The
+   *  answer's body is not used: the caller reads the status again. */
+  connectPowerShell: (module: PsModuleId) => call(z.unknown(), "/api/powershell/connect", post({ module })).then(() => undefined),
+  /** Runs the module's Disconnect- command; the caller reads the status again. */
+  disconnectPowerShell: (module: PsModuleId) => call(z.unknown(), "/api/powershell/disconnect", post({ module })).then(() => undefined),
+  /** The price per GB of storage; null: none set, so no cost is shown. */
+  storagePrice: () => call(storagePriceSettingSchema, "/api/storage-price").then((r) => r.price),
+  /** Sets the price per GB (null clears it); the server writes it to the settings file. Tells the page (STORAGE_PRICE_EVENT). */
+  setStoragePrice: (price: StoragePrice | null) =>
+    call(storagePriceSettingSchema, "/api/storage-price", post({ price })).then((r) => {
+      window.dispatchEvent(new Event(STORAGE_PRICE_EVENT));
+      return r.price;
+    }),
 };

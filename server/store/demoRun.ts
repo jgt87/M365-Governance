@@ -3,6 +3,9 @@
 // one with a few fixed edits (no random numbers: the demo generator's order stays as it is).
 import { DEMO_START } from "../../shared/demoData";
 import { MODULE_IDS } from "../../shared/model";
+import { demoGroups } from "../../shared/modules/groups/demo";
+import { demoGuests } from "../../shared/modules/guests/demo";
+import { demoTenantSettings } from "../../shared/modules/tenant/demo";
 import { demoLicenses } from "../../shared/modules/licenses/demo";
 import { DEMO_DOMAIN, demoTenant } from "../../shared/modules/sharepoint/demo";
 import { bundlesOf, EDIT_LINK, type SharingLink, type SiteBundle } from "../../shared/modules/sharepoint/model";
@@ -20,6 +23,9 @@ function demoDb(id: string, tenantId: string, start: number, sites: SiteBundle[]
   });
   for (let i = 0; i < sites.length; i += 1000) run.putItems("sharepoint", sites.slice(i, i + 1000), finishedAt);
   run.putItems("licenses", demoLicenses(11, start), finishedAt);
+  run.putItems("guests", demoGuests(23, start), finishedAt);
+  run.putItems("groups", demoGroups(31, start), finishedAt);
+  run.putItems("tenant", demoTenantSettings(31), finishedAt);
   return run;
 }
 
@@ -47,12 +53,24 @@ export function earlierBundles(now: SiteBundle[]): SiteBundle[] {
   return out;
 }
 
+/** Invented failed requests, so the banner line and its list show: one refused, one retried, one download. */
+function addDemoRequests(run: RunDb, lastAt: string): void {
+  const sp = "demo-tenant.sharepoint.example/sites/{id}/_api/web/roleassignments";
+  const add = (status: number | null, place: string, outcome: "failed" | "retried", tries: number, message: string, times: number) => {
+    for (let i = 0; i < times; i++) run.addRequest({ status, place, outcome, tries, lastAt, message });
+  };
+  add(403, sp, "failed", 1, "403: Access denied. You do not have permission to perform this action or access this resource.", 2);
+  add(503, "graph.microsoft.com/v1.0/reports/getSharePointSiteUsageDetail(period='D7')", "retried", 2, "503: The continuation cannot be processed currently. Retry this request.", 1);
+  add(502, "reports.office.example (report download address)", "retried", 1, "502", 1);
+}
+
 /** The demo runs, newest first. Sites in the demo; M365GOV_DEMO_SITES raises it to test a large tenant. */
 export function demoRuns(sites = 20): RunDb[] {
   const t = demoTenant(7, DEMO_START, sites);
   const bundles = bundlesOf(t);
   const latest = demoDb(t.id, t.tenant.id, Date.parse(t.startedAt), bundles);
   latest.addErrors(t.errors);
+  addDemoRequests(latest, new Date(Date.parse(t.startedAt) + RUN_MS).toISOString());
   const earlier = demoDb("2026-11-24T090000Z", t.tenant.id, Date.parse(t.startedAt) - WEEK_MS, earlierBundles(bundles));
   return [latest, earlier];
 }

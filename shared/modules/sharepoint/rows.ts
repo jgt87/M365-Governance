@@ -3,21 +3,24 @@ import type { Finding } from "../../findings";
 import type { RiskLevel } from "../../model";
 import { makeRow, topLevel, type Row, type SortValue } from "../../rows";
 import { READABILITY_WORD } from "../../words";
+import { exposureCells } from "./exposure";
 import type { SiteBundle } from "./model";
 import { findingsForBundle, grantFinding, labelFinding, linkFinding } from "./rules";
+import { STORAGE_KEY, storageCells, storageLevel } from "./storage";
 import type { SpViewKey } from "./views";
 import { PRINCIPAL_WORD, SCOPE_WORD } from "./words";
 
 const row = (key: string, siteId: string, level: RiskLevel | null, cells: Record<string, SortValue>): Row => makeRow("sharepoint", key, siteId, level, cells);
 
-function siteRow(b: SiteBundle, level: RiskLevel | null): Row {
+function siteRow(b: SiteBundle, findings: Finding[]): Row {
   const s = b.site;
-  return row(s.id, s.id, level, {
+  return row(s.id, s.id, topLevel(findings), {
+    ...exposureCells(s.readability, findings),
     site: s.title,
     owners: s.owners.map((o) => o.name).join(", ") || null,
     label: s.label?.name ?? null,
     lastActivity: s.lastActivity,
-    storage: s.storageBytes,
+    [STORAGE_KEY]: s.storageBytes,
     anyone: s.reportLinks?.anonymous ?? null,
     organisation: s.reportLinks?.organization ?? null,
     read: READABILITY_WORD[s.readability],
@@ -34,7 +37,7 @@ export function rowsForBundle(b: SiteBundle, now: number): { findings: Finding[]
   const title = b.site.title;
   const findings = findingsForBundle(b, now);
   const rows: Record<SpViewKey, Row[]> = {
-    sites: [siteRow(b, topLevel(findings))],
+    sites: [siteRow(b, findings)],
     links: b.links.map((l) => row(`${l.siteId}:${l.id}`, l.siteId, linkFinding(l)?.level ?? null, { item: l.itemPath, site: title, scope: SCOPE_WORD[l.scope], type: l.type, expires: l.expires })),
     access: b.broad.map((g) =>
       row(`${g.siteId}:${g.principal}:${g.path}:${g.principalName}`, g.siteId, grantFinding(g)?.level ?? null, {
@@ -47,6 +50,7 @@ export function rowsForBundle(b: SiteBundle, now: number): { findings: Finding[]
         otherFiles: l.otherFiles ?? null,
       }),
     ),
+    storage: [row(b.site.id, b.site.id, storageLevel(b.site, now), storageCells(b.site, now))],
   };
   return { findings, rows };
 }

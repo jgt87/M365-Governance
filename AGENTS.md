@@ -23,14 +23,15 @@ never writes to the tenant. Plan and progress: `tasks/todo.md`, `docs/STATUS.md`
 - Smoke (install package from the build): `npm run smoke`; it starts the server from `package/`, so run `npm run build` first
 - PowerShell tests (installer, updater; Windows PowerShell 5.1, Pester 3.4): `npm run test:ps`
 - Design checks (built app, headless Edge or Chrome): `npm run check:design`; views, elements, drag, zoom and context menus in `design-check.json`
-- WCAG scan of every screen with demo data (each view, item panel, open group, Settings tabs, Scan sites; light and dark, 1440 and 390 px): `npm run check:a11y`; `check:design` has no data and sees the first screen only
+- WCAG scan and element contracts with demo data (each view, item panel, open group, Settings tabs, banner, Scan sites; light and dark, 1440 and 390 px): `npm run check:a11y` scans the screens the changes reach (`scripts/a11yScope.mjs`; a new component or folder gets a rule there, else every screen is scanned); `npm run check:a11y:full` scans all and is a release gate; `check:design` has no data and sees the first screen only
+- Lint also runs `check-eol` and `decisions.mjs` (copies from CommonShared: change only their CONFIG); a proposed decision gets no `D-0nn` id until its DECISIONS.md entry exists
 
 "Done" means the check commands above pass. Report the command and its output, not just "tests pass".
 
 ## Architecture
 D-001.
 - `server/` — Node server (`node --import tsx`), 127.0.0.1 only: sign-in, run (`collect.ts`, two layers, D-007), site scan, run store (`node:sqlite`, `store/`), JSON API, static `dist/` (allow-list rebuilt when `dist/index.html` changes).
-- Modules (D-011): a module is `shared/modules/<id>/` (model, rules, rows, views, demo), `server/modules/<id>/` (collector: scopes, checks, list, scan) and `src/modules/<id>/` (icons, item panel facts), plus one entry in each registry (`shared/registry.ts`, `server/modules/registry.ts`, `src/modules/registry.ts`), all total over `ModuleId`. Common code never names a module.
+- Modules (D-011): a module is `shared/modules/<id>/` (model, rules, rows, views, demo), `server/modules/<id>/` (collector: scopes, checks, list, scan) and `src/modules/<id>/` (icons, item panel facts), plus one entry in each registry (`shared/registry.ts`, `server/modules/registry.ts`, `src/modules/registry.ts`, and the fix tables in `shared/fixRegistry.ts`, null for a module without fixes), all total over `ModuleId`. Common code never names a module.
 - `shared/` — common model, findings, table rows (`rows.ts`), column types (`viewDefs.ts`), CSV; imported by server and UI. Rows are built when an item is stored; the server filters, sorts and pages them. A change to how rows are built (cells, the module's `itemView`) bumps `ROWS_VERSION` in `server/store/runDb.ts`, so old runs rebuild their rows when opened.
 - Grouped views (D-014): Findings, Sharing links and Broad access are grouped per item when the server reads them (`/api/runs/:id/groups`, `ViewDef.group`); the stored rows do not change, and the CSV export keeps one line per row.
 - `server/modules/sharepoint/collectors/` — one file per report (sites, links, labels, broad access); `fetch` injected; all requests go through `ReadOnlyClient` and the shared `Throttle`.

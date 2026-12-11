@@ -22,7 +22,9 @@
   --warn: var(--kit-warn);
   --warn-soft: var(--kit-warn-soft);
 
-  /* risk: raw values, light */
+  /* risk: raw values, light. design: D-004, the fills are the risk group's own and stay the same in
+     every theme, not the theme's status soft roles (the badge element's "badge-fill" is accepted in
+     design-check.json for this reason). */
   --risk-high: #b42318;
   --risk-high-soft: #fbe9e7;
   --risk-medium: #8a5a00;

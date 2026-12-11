@@ -1,12 +1,12 @@
 // Licenses in the dashboard: view icons and the facts of one product or user in the item panel.
 // The panel shows the item's own table row, column by column, with the table's labels and formats,
 // so table and panel name and show a fact alike.
-import { Fragment } from "react";
 import { licenseBundleSchema, type LicenseBundle } from "../../../shared/modules/licenses/model";
 import { rowsForBundle } from "../../../shared/modules/licenses/rows";
 import type { LicViewKey } from "../../../shared/modules/licenses/views";
 import { viewId } from "../../../shared/registry";
 import { RISK_KEY, SCANNED_EARLIER_KEY, SCANNED_KEY } from "../../../shared/viewDefs";
+import { Fact } from "../../components/Facts";
 import { VIEW_COLUMNS } from "../../components/viewTables";
 import type { ItemProps, ModuleUi } from "../moduleUi";
 
@@ -18,10 +18,7 @@ function LicenseDetails({ bundle, scannedAt }: ItemProps<LicenseBundle>) {
   return (
     <dl className="kit-dl">
       {VIEW_COLUMNS[viewId("licenses", view)]!.filter((c) => c.key !== RISK_KEY).map((c) => (
-        <Fragment key={c.key}>
-          <dt>{c.label}</dt>
-          <dd>{c.render(shown)}</dd>
-        </Fragment>
+        <Fact key={c.key} label={c.label}>{c.render(shown)}</Fact>
       ))}
     </dl>
   );

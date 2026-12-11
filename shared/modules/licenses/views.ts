@@ -14,12 +14,12 @@ export const LIC_VIEWS = {
   },
   users: {
     title: "Licensed users",
-    intro: "Every user with a license: account state, products, when they last used a service or signed in, and the end date when Entra ID has one.",
+    intro: "Every user with a license: account state, products, when they last used a service or signed in, the end date when Entra ID has one, and whether the account is a shared mailbox (read with Exchange Online PowerShell).",
     noun: LIC_NOUN.user,
     columns: [
       RISK_COLUMN, col("name", "User", "text", true), col("upn", "Sign-in name"), col("account", "Account"), col("type", "Type"),
       col("products", "Products"), col("lastActivity", "Last used", "date"), col("lastSignIn", "Last sign-in", "date"),
-      col("leaveDate", "Leaves on", "date"), col("source", "Source"),
+      col("leaveDate", "Leaves on", "date"), col("source", "Source"), col("mailbox", "Shared mailbox"),
       col(SCANNED_KEY, "Read at", "scan"),
     ],
   },

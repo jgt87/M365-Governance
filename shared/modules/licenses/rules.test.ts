@@ -6,7 +6,11 @@ import { rowsForBundle } from "./rows";
 import { findingsForBundle, lastSeen, LIMITS } from "./rules";
 import { productTitle } from "./skus";
 import { LIC_VIEWS } from "./views";
-import { NOT_AVAILABLE, NOT_SET } from "./words";
+import { NOT_AVAILABLE, NOT_SET, PS_NOT_CONNECTED } from "./words";
+import { createHash } from "node:crypto";
+
+/** The demo users without the shared mailbox mark, hashed before it was added (2026-12-11). */
+const DEMO_USERS_HASH = "f206fa8c01cca251";
 
 const NOW = Date.parse("2026-12-01T09:00:00Z");
 const DAY = 86_400_000;
@@ -89,5 +93,25 @@ describe("license rules", () => {
     }
     expect(JSON.stringify(demoLicenses())).toBe(JSON.stringify(demoLicenses()));
     expect(new Set(all.flatMap((x) => x.findings.map((f) => f.kind))).size).toBeGreaterThanOrEqual(4);
+  });
+
+  it("flags a licensed shared mailbox only when PowerShell read it as one (D-026)", () => {
+    expect(findingsForBundle(userBundle(user({ sharedMailbox: "yes" })), NOW)).toMatchObject([{ kind: "sharedMailboxLicensed", level: "low" }]);
+    for (const state of ["no", "notConnected", "notReadable", undefined] as const) expect(kinds(userBundle(user({ sharedMailbox: state })))).toEqual([]);
+    expect(kinds(userBundle(user({ sharedMailbox: "yes", products: [] })))).toEqual([]);
+  });
+
+  it("shows the shared mailbox cell: yes, no, not connected, not readable, or Not available in older runs", () => {
+    const cell = (sharedMailbox: LicenseUser["sharedMailbox"]) => rowsForBundle(userBundle(user({ sharedMailbox })), NOW).rows.users[0]!.cells.mailbox;
+    expect([cell("yes"), cell("no"), cell("notConnected"), cell("notReadable"), cell(undefined)]).toEqual(["Yes", "No", PS_NOT_CONNECTED, "Not readable", NOT_AVAILABLE]);
+    expect(PS_NOT_CONNECTED).toBe("Not readable: PowerShell not connected");
+  });
+
+  it("marks demo shared mailboxes from their own generator, without changing the other draws", () => {
+    const users = demoLicenses().filter((b) => b.kind === "user").map((b) => (b.kind === "user" ? b.user : null)!);
+    expect(users.some((u) => u.sharedMailbox === "yes")).toBe(true);
+    expect(users.every((u) => u.sharedMailbox === "yes" || u.sharedMailbox === "no")).toBe(true);
+    const plain = users.map(({ sharedMailbox: _m, ...u }) => u);
+    expect(createHash("sha256").update(JSON.stringify(plain)).digest("hex").slice(0, 16)).toBe(DEMO_USERS_HASH);
   });
 });

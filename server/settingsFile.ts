@@ -1,13 +1,16 @@
 // Writes settings to the settings file (settings.env, or .env from the source), so the next start
-// uses them too: the app registration IDs (D-023) and the modules that are on. A local file only:
+// uses them too: the app registration IDs (D-023), the modules that are on and the storage price
+// per GB. A local file only:
 // nothing is written to the tenant. The other lines stay as they are; the file before the change is
 // kept as <file>.bak.
 import { promises as fs } from "node:fs";
 import type { ModuleId } from "../shared/model";
+import { storagePriceSchema, type StoragePrice } from "../shared/storagePrice";
 import type { AppIds } from "./auth/signin";
 
 const KEYS = { clientId: "M365GOV_CLIENT_ID", tenantId: "M365GOV_TENANT_ID" } as const;
 const MODULES_KEY = "M365GOV_MODULES";
+const PRICE_KEYS = { perGb: "M365GOV_STORAGE_PRICE", currency: "M365GOV_STORAGE_CURRENCY" } as const;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -35,6 +38,12 @@ export function withIds(text: string, ids: AppIds): string {
   return withSettings(text, { [KEYS.clientId]: ids.clientId ?? "", [KEYS.tenantId]: ids.tenantId ?? "" });
 }
 
+/** The settings text with the storage price lines set; null empties both (no price). */
+export function withStoragePrice(text: string, price: StoragePrice | null): string {
+  const p = price === null ? null : storagePriceSchema.parse(price);
+  return withSettings(text, { [PRICE_KEYS.perGb]: p ? String(p.perGb) : "", [PRICE_KEYS.currency]: p?.currency ?? "" });
+}
+
 /** The settings text with the modules line set. */
 export const withModules = (text: string, modules: readonly ModuleId[]): string => withSettings(text, { [MODULES_KEY]: modules.join(",") });
 
@@ -56,3 +65,6 @@ export const writeIds = (file: string, ids: AppIds): Promise<void> => rewrite(fi
 
 /** Sets the modules that are on in the file. */
 export const writeModules = (file: string, modules: readonly ModuleId[]): Promise<void> => rewrite(file, (t) => withModules(t, modules));
+
+/** Sets the storage price in the file; null: no price. */
+export const writeStoragePrice = (file: string, price: StoragePrice | null): Promise<void> => rewrite(file, (t) => withStoragePrice(t, price));

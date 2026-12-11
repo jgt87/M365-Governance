@@ -6,10 +6,12 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { ModuleId } from "../shared/model";
 import type { CollectRequest } from "../shared/registry";
-import { createHandler, parseCollect, parseRowQuery, parseSetModules, type JobState } from "./app";
+import { createHandler, parseCollect, parsePsModule, parseRowQuery, parseSetModules, parseStoragePrice, type JobState } from "./app";
 import { buildStaticIndex } from "./http/static";
+import { demoPsSession } from "./powershell/demoSession";
 import { demoRun } from "./store/demoRun";
 import { MemoryRunSource } from "./store/runStore";
+import { storagePriceDeps } from "./storagePriceSetting";
 
 let server: Server;
 let base: string;
@@ -20,6 +22,9 @@ const setTo: (string | null)[] = [];
 const APP_ID = "11111111-2222-4333-8444-555555555555";
 const IDLE: JobState = { status: "idle", phase: "", done: 0, total: 0, startedAt: null, runId: null, error: null };
 let modulesOn: ModuleId[] = ["sharepoint"];
+/** Whether the fake has a run to stop, and how often the route asked it to. */
+let running = false;
+let stops = 0;
 
 beforeAll(async () => {
   const dist = realpathSync(mkdtempSync(path.join(os.tmpdir(), "m365gov-dist-")));
@@ -35,9 +40,13 @@ beforeAll(async () => {
   const handler = createHandler({
     ports: [port], demo: true, modules: () => modulesOn, setModules: async (m) => (modulesOn = m), runs: new MemoryRunSource(run), files, user: () => null, job: () => IDLE, resumable: () => false,
     signIn: refuse, cancelSignIn: async () => false, signOut: refuse, startCollect: (r) => { asked.push(r); return IDLE; },
+    stopCollect: () => { stops++; return running; },
     app: () => ({ mode: "public", clientId: null, tenantId: null }),
     findApps: async () => [{ clientId: APP_ID, name: "M365 Governance", fits: true }],
     setApp: async (clientId) => { setTo.push(clientId); return { mode: clientId ? "own" : "public", clientId, tenantId: null }; },
+    probe: async () => [{ module: "sharepoint", name: "A", status: 200, count: 3, more: false, error: null }],
+    ...storagePriceDeps(null),
+    powershell: demoPsSession(),
   });
 });
 
@@ -120,6 +129,26 @@ describe("app routes", () => {
     expect(modulesOn).toEqual(["sharepoint"]);
   });
 
+  it("sets and clears the storage price: checked with the schema, guarded, read back", async () => {
+    const read = async () => (await (await fetch(`${base}/api/storage-price`)).json()) as unknown;
+    expect(await read()).toEqual({ price: null });
+    expect(await (await post("/api/storage-price", { price: { perGb: 0.2, currency: " EUR " } })).json()).toEqual({ price: { perGb: 0.2, currency: "EUR" } });
+    expect(await read()).toEqual({ price: { perGb: 0.2, currency: "EUR" } });
+    for (const bad of [{ perGb: -1, currency: "EUR" }, { perGb: "1", currency: "EUR" }, { perGb: 1, currency: "" }, { perGb: 1, currency: "<script>" }, { perGb: 1 }]) {
+      expect((await post("/api/storage-price", { price: bad })).status, JSON.stringify(bad)).toBe(400);
+    }
+    expect((await post("/api/storage-price", {})).status).toBe(400);
+    const unguarded = await fetch(`${base}/api/storage-price`, { method: "POST", headers: { Origin: base }, body: JSON.stringify({ price: null }) });
+    expect(unguarded.status).toBe(403);
+    expect(parseStoragePrice({ price: null })).toBeNull();
+    expect(await (await post("/api/storage-price", { price: null })).json()).toEqual({ price: null });
+  });
+
+  it("tests the other list sources only on a guarded POST", async () => {
+    expect(await (await post("/api/probe", {})).json()).toEqual({ results: [{ module: "sharepoint", name: "A", status: 200, count: 3, more: false, error: null }] });
+    expect((await fetch(`${base}/api/probe`, { method: "POST" })).status).toBe(403);
+  });
+
   it("refuses a module that is off or unknown", () => {
     expect(() => parseCollect({ modules: ["sharepoint"] }, [])).toThrow(/off: sharepoint/);
     expect(() => parseCollect({ selected: { sharepoint: ["https://contoso.sharepoint.com/sites/a"] } }, [])).toThrow(/off/);
@@ -127,10 +156,40 @@ describe("app routes", () => {
     expect(parseCollect({}, ["sharepoint"])).toEqual({});
   });
 
+  it("shows the PowerShell status and connects or disconnects a listed module only, on a guarded POST", async () => {
+    const status = (await (await fetch(`${base}/api/powershell/status`)).json()) as { state: string; connected: { module: string }[] };
+    expect(status.state).toBe("connected");
+    expect(status.connected.map((c) => c.module)).toEqual(["sharepoint", "exchange"]);
+    expect((await post("/api/powershell/connect", { module: "exchange" })).status).toBe(200);
+    expect((await post("/api/powershell/disconnect", { module: "sharepoint" })).status).toBe(200);
+    for (const route of ["connect", "disconnect"]) {
+      expect((await fetch(`${base}/api/powershell/${route}`, { method: "POST", body: JSON.stringify({ module: "exchange" }) })).status).toBe(403);
+      expect((await post(`/api/powershell/${route}`, { module: "teams" })).status).toBe(400);
+      expect((await post(`/api/powershell/${route}`, { module: "Set-SPOTenant" })).status).toBe(400);
+      expect((await post(`/api/powershell/${route}`, {})).status).toBe(400);
+    }
+    expect(() => parsePsModule({ module: "exchange; Remove-Mailbox" })).toThrow(/sharepoint, exchange/);
+  });
+
   it("refuses POST without the app header or from another origin", async () => {
     expect((await fetch(`${base}/api/collect`, { method: "POST" })).status).toBe(403);
     const r = await fetch(`${base}/api/collect`, { method: "POST", headers: { "X-M365Gov": "1", Origin: "http://localhost.evil.example" } });
     expect(r.status).toBe(403);
+  });
+
+  it("stops a running collection: 403 without the app header or from another origin, 409 when none runs, 202 when one runs", async () => {
+    const before = stops;
+    expect((await fetch(`${base}/api/collect/stop`, { method: "POST" })).status).toBe(403);
+    expect((await fetch(`${base}/api/collect/stop`, { method: "POST", headers: { "X-M365Gov": "1", Origin: "http://localhost.evil.example" } })).status).toBe(403);
+    expect(stops).toBe(before);
+    running = false;
+    expect((await post("/api/collect/stop", {})).status).toBe(409);
+    running = true;
+    const r = await post("/api/collect/stop", {});
+    expect(r.status).toBe(202);
+    expect(await r.json()).toMatchObject({ job: { status: "idle" } });
+    expect(stops).toBe(before + 2);
+    running = false;
   });
 
   it("serves only allow-listed static files", async () => {

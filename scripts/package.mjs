@@ -23,6 +23,7 @@ export const FILES = [
   ['tools/update.ps1', 'tools/update.ps1'],
   ['tools/Release.psm1', 'tools/Release.psm1'],
   ['tools/NodeRuntime.psm1', 'tools/NodeRuntime.psm1'],
+  ['server/powershell/psHost.ps1', 'tools/psHost.ps1'],
   // The shortcut icon, made from public/favicon.svg by `npm run app-icon`.
   ['tools/app/M365 Governance.ico', 'M365 Governance.ico'],
   ['THIRD_PARTY_NOTICES.md', 'THIRD_PARTY_NOTICES.md'],

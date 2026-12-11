@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { countByLevel } from "../../findings";
 import { topLevel } from "../../rows";
 import { demoTenant } from "./demo";
-import { bundlesOf, siteBundleSchema, type Site, type SiteBundle } from "./model";
+import { bundlesOf, siteBundleSchema, type Site, type SiteBundle, type SitePs } from "./model";
 import { findingsForBundle, LIMITS, REPORT_TARGET, RULES } from "./rules";
 
 const NOW = Date.parse("2026-12-01T09:00:00Z");
@@ -112,5 +112,46 @@ describe("SharePoint rules", () => {
     expect(demoTenant()).toEqual(a);
     expect(JSON.stringify(a)).not.toMatch(/@(?![a-z-]+\.example)/);
     expect(bundlesOf(a).flatMap((b) => findingsForBundle(b, NOW)).length).toBeGreaterThan(10);
+  });
+});
+
+/** PowerShell facts of a site that raise nothing. */
+const PS: SitePs = {
+  state: "read", readAt: "2026-12-01T09:00:00Z", note: null, sharing: "externalUserSharingOnly", tenantSharing: "externalUserSharingOnly",
+  unmanagedDevices: "AllowLimitedAccess", lockState: "Unlock", restricted: true,
+};
+const anyone = { id: "k", siteId: "s1", itemId: "i", itemPath: "/a.docx", isFolder: false, scope: "anonymous" as const, type: "view", expires: null, hasPassword: false, recipients: 0 };
+const psKinds = (ps: Partial<SitePs>, over: Partial<SiteBundle> = {}) => kinds(bundle({ ps: { ...PS, ...ps }, ...over })).filter((k) => !k.startsWith("anyoneLink"));
+
+describe("SharePoint rules from PowerShell (D-026)", () => {
+  it("flag a site that allows Anyone links, a locked site, and Anyone links without restricted access", () => {
+    expect(psKinds({})).toEqual([]);
+    expect(psKinds({ sharing: "externalUserAndGuestSharing" })).toEqual(["siteAllowsAnyone"]);
+    expect(psKinds({ sharing: "disabled" })).toEqual([]);
+    expect(psKinds({ sharing: "externalUserAndGuestSharing", tenantSharing: "externalUserAndGuestSharing" })).toEqual(["siteAllowsAnyone"]);
+    expect(psKinds({ sharing: "externalUserSharingOnly", tenantSharing: "disabled" })).toEqual([]);
+    expect(psKinds({ sharing: null })).toEqual([]);
+    expect(psKinds({ lockState: "NoAccess" })).toEqual(["siteLocked"]);
+    expect(psKinds({ lockState: "ReadOnly" })).toEqual(["siteLocked"]);
+    expect(psKinds({ restricted: false })).toEqual([]); // no Anyone link
+    expect(psKinds({ restricted: false }, { links: [anyone] })).toEqual(["anyoneWithoutRestriction"]);
+    expect(psKinds({ restricted: false }, { site: site({ reportLinks: { anonymous: 2, organization: 0, guest: 0, member: 0 } }) })).toEqual(["anyoneWithoutRestriction"]);
+    expect([RULES.siteAllowsAnyone.level, RULES.siteLocked.level, RULES.anyoneWithoutRestriction.level]).toEqual(["medium", "low", "low"]);
+  });
+
+  it("make no finding from a fact not read: no session, a failed read, an unknown value, or no facts", () => {
+    const open: Partial<SitePs> = { sharing: "externalUserAndGuestSharing", lockState: "NoAccess", restricted: false };
+    for (const state of ["notConnected", "notReadable"] as const) expect(psKinds({ ...open, state }, { links: [anyone] })).toEqual([]);
+    expect(psKinds({ sharing: null, tenantSharing: "disabled" })).toEqual([]);
+    expect(psKinds({ sharing: null, tenantSharing: "externalUserAndGuestSharing", lockState: null, restricted: null }, { links: [anyone] })).toEqual([]);
+    expect(kinds(bundle({ links: [anyone] })).filter((k) => !k.startsWith("anyoneLink"))).toEqual([]);
+  });
+
+  it("the demo reads every site as if connected, from its own generator, and shows each new kind", () => {
+    const t = demoTenant();
+    expect(Object.keys(t.ps ?? {})).toEqual(t.sites.map((s) => s.id));
+    const all = new Set(bundlesOf(t).flatMap((b) => findingsForBundle(b, NOW)).map((f) => f.kind));
+    for (const k of ["siteAllowsAnyone", "siteLocked", "anyoneWithoutRestriction"]) expect(all.has(k), k).toBe(true);
+    for (const b of bundlesOf(t)) expect(siteBundleSchema.parse(b)).toEqual(b);
   });
 });

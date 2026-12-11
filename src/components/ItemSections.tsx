@@ -34,6 +34,7 @@ function Section({ section }: { section: ItemSection }) {
             </summary>
             <div className="kit-accordion__body kit-table-wrap">
               <table className="kit-table">
+                <caption className="kit-sr-only">{`${section.title}: ${g.label}`}</caption>
                 <thead>
                   <tr>
                     {section.columns.map((c) => (

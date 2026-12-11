@@ -4,31 +4,26 @@
 import { useState } from "react";
 import { MODULE_IDS, type ModuleId } from "../../../shared/model";
 import { MODULES } from "../../../shared/registry";
-import { api, type ServerStatus } from "../../lib/api";
+import { api, errorText as message, type ServerStatus } from "../../lib/api";
 import { flipped, isLast, savedText, switchBlocked } from "../../lib/modulesSetting";
 import { MODULE_UI } from "../../modules/registry";
+import { Switch } from "../../styles/kit/react/Switch";
 import { Section } from "./Section";
 
-const message = (err: unknown) => (err instanceof Error ? err.message : "The server did not answer.");
 
 /** One switch. The last module that is on keeps its colours and says why it stays on when flipped
  *  (isLast); a run in progress or a change being saved fades every switch (aria-disabled). */
 function ModuleSwitch({ id, on, blocked, last, busy, onFlip, onRefused }: { id: ModuleId; on: boolean; blocked: string | null; last: boolean; busy: boolean; onFlip: () => void; onRefused: (why: string) => void }) {
-  const faded = (blocked !== null && !last) || busy;
-  const hint = `module-${id}-about`;
+  // The kit Switch (button role="switch" in a clickable row): a blocked switch is disabled; the last
+  // one that is on stays enabled, so a press says why it stays on (onRefused) instead of doing nothing.
   const change = () => {
-    if (busy) return;
     if (blocked !== null) onRefused(blocked);
     else onFlip();
   };
   return (
     <li className="settings-modules__row">
-      <label className="kit-switch" title={blocked ?? undefined}>
-        <input aria-describedby={hint} aria-disabled={faded || undefined} checked={on} onChange={change} role="switch" type="checkbox" />
-        <span aria-hidden="true" className="kit-switch__track" />
-        {MODULES[id].title}
-      </label>
-      <p className="kit-muted settings-modules__about" id={hint}>{MODULE_UI[id].about}</p>
+      <Switch busy={busy} checked={on} disabled={blocked !== null && !last} label={MODULES[id].title} onChange={change} />
+      <p className="kit-muted settings-modules__about">{blocked && !last ? blocked : MODULE_UI[id].about}</p>
     </li>
   );
 }

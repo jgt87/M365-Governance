@@ -30,10 +30,16 @@ export const ICON_NAMES = [
   "building-2",
   "settings",
   "package",
+  "hard-drive",
+  "square-terminal",
   "user-round",
   "history",
   "palette",
   "key-round",
   "blocks",
+  "arrow-up-down",
+  "arrow-up",
+  "arrow-down",
+  "user-plus",
 ] as const;
 export type IconName = (typeof ICON_NAMES)[number];

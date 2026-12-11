@@ -33,11 +33,18 @@ describe("carryOver", () => {
     expect(r.bundle.site).toMatchObject({ readability: "full", title: "Finance", storageBytes: 999 });
   });
 
-  it("waits for a scan when the site changed, was never read, or has no earlier run", () => {
+  it("waits for a scan when the site changed or was named, and keeps its earlier findings until then", () => {
     const busy = site({ lastActivity: "2026-12-03", readability: "pending" });
-    expect(carryOver(busy, { bundle: old, scannedAt: "2026-12-01T09:00:00Z" })).toMatchObject({ scannedAt: null, bundle: { links: [] } });
+    const due = carryOver(busy, { bundle: old, scannedAt: "2026-12-01T09:00:00Z" });
+    expect(due).toMatchObject({ scannedAt: "2026-12-01T09:00:00Z", bundle: { site: { readability: "pending", title: "Finance" } } });
+    expect(due.bundle.links).toHaveLength(1);
+    const named = carryOver(site({ lastActivity: "2026-11-01" }), { bundle: old, scannedAt: "2026-12-01T09:00:00Z" }, true);
+    expect([named.bundle.site.readability, named.bundle.links.length]).toEqual(["pending", 1]);
+  });
+
+  it("starts empty when the site was never read or has no earlier run", () => {
     const pendingBefore = { ...old, site: { ...old.site, readability: "pending" as const } };
-    expect(carryOver(site({ lastActivity: "2026-11-01" }), { bundle: pendingBefore, scannedAt: null }).scannedAt).toBeNull();
+    expect(carryOver(site({ lastActivity: "2026-11-01" }), { bundle: pendingBefore, scannedAt: null })).toMatchObject({ scannedAt: null, bundle: { links: [] } });
     expect(carryOver(site(), null).bundle.site.readability).toBe("pending");
   });
 });

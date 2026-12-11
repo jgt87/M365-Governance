@@ -17,6 +17,14 @@ describe("configuration (D-023)", () => {
     expect(loadConfig({ M365GOV_CLIENT_ID: ` ${ID} ` }, ROOT).clientId).toBe(ID);
   });
 
+  it("reads the storage price only with both parts; none set means no price, never 0", () => {
+    expect(loadConfig({}, ROOT).storagePrice).toBeNull();
+    expect(loadConfig({ M365GOV_STORAGE_PRICE: "", M365GOV_STORAGE_CURRENCY: "" }, ROOT).storagePrice).toBeNull();
+    expect(loadConfig({ M365GOV_STORAGE_PRICE: "0.2" }, ROOT).storagePrice).toBeNull();
+    expect(loadConfig({ M365GOV_STORAGE_PRICE: "0.2", M365GOV_STORAGE_CURRENCY: "EUR" }, ROOT).storagePrice).toEqual({ perGb: 0.2, currency: "EUR" });
+    expect(() => loadConfig({ M365GOV_STORAGE_PRICE: "-1", M365GOV_STORAGE_CURRENCY: "EUR" }, ROOT)).toThrow(ConfigError);
+  });
+
   it("refuses an ID in the wrong form and names the settings file", () => {
     const home = path.resolve("home");
     expect(() => loadConfig({ M365GOV_CLIENT_ID: "abc", M365GOV_HOME: home }, ROOT)).toThrow(ConfigError);

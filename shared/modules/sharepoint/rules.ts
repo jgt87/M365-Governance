@@ -2,7 +2,10 @@
 // Each finding kind has one entry in RULES (total over FindingKind), so a new kind does not
 // compile until it names its level and wording.
 import { DAY_MS, rulesVersion, sortByRisk, type Finding, type RiskRule } from "../../findings";
-import { EDIT_LINK, type BroadGrant, type LibraryLabels, type LinkScope, type SharingLink, type Site, type SiteBundle } from "./model";
+import { EXPOSURE_WEIGHTS } from "./exposureWeights";
+import { ANYONE_SHARING } from "../tenant/psNames";
+import type { LockState } from "../tenant/psNames";
+import { EDIT_LINK, type BroadGrant, type LibraryLabels, type LinkScope, type SharingLink, type Site, type SiteBundle, type SitePs } from "./model";
 
 export type FindingKind =
   | "anyoneLink"
@@ -19,7 +22,10 @@ export type FindingKind =
   | "singleOwner"
   | "inactive"
   | "notReadable"
-  | "notScanned";
+  | "notScanned"
+  | "siteAllowsAnyone"
+  | "siteLocked"
+  | "anyoneWithoutRestriction";
 
 export const RULES: Record<FindingKind, RiskRule> = {
   anyoneEditLink: { level: "high", title: "Anyone link that can edit", why: "Anyone with the link can change or delete the content, without signing in." },
@@ -36,7 +42,11 @@ export const RULES: Record<FindingKind, RiskRule> = {
   singleOwner: { level: "low", title: "Site with one owner", why: "Access decisions stop when that person leaves." },
   inactive: { level: "low", title: "Inactive site", why: "No activity for a long time; the content may be stale but still shared." },
   notReadable: { level: "medium", title: "Not readable", why: "The signed-in account cannot read this site, so its sharing is unknown. This does not mean it is safe." },
-  notScanned: { level: "low", title: "Not scanned yet", why: "The detailed scan has not reached this site; only the usage report speaks for it. A later run scans it." },
+  // From PowerShell's Get-SPOSite (D-026); only when the session read the site, never without one.
+  siteAllowsAnyone: { level: "medium", title: "Site allows Anyone links", why: "The site's external sharing setting allows Anyone links, so a file on it can be opened by whoever has the link, without signing in." },
+  siteLocked: { level: "low", title: "Site locked", why: "The site is locked (no access or read only); check that the lock is meant and that its owners know." },
+  anyoneWithoutRestriction: { level: "low", title: "Anyone links without restricted access control", why: "The site has Anyone links and no restricted access control, so nothing limits the site to the groups that need it." },
+  notScanned: { level: "low", title: "Scan due", why: "The detailed scan has not read this site since its last activity. Its other findings come from its last scan (see Scanned), or from the usage report when it was never scanned. A later run scans it." },
 };
 
 export const LIMITS = {
@@ -48,7 +58,8 @@ export const LIMITS = {
   inactiveDays: 180,
 };
 
-export const RULES_VERSION = rulesVersion(RULES, LIMITS);
+// The exposure weights are part of the rules: a changed weight builds stored rows again.
+export const RULES_VERSION = rulesVersion(RULES, { ...LIMITS, exposure: EXPOSURE_WEIGHTS });
 
 
 /** Target text for a finding counted by the usage report instead of a detailed read. */
@@ -75,11 +86,18 @@ function ownerKind(owners: number): FindingKind | null {
   return owners === 1 ? "singleOwner" : null;
 }
 
+/** Whether a site is inactive (no activity for LIMITS.inactiveDays); "unknown" without a readable activity date. */
+export function inactiveState(lastActivity: string | null, now: number): "yes" | "no" | "unknown" {
+  const at = lastActivity ? Date.parse(lastActivity) : Number.NaN;
+  if (Number.isNaN(at)) return "unknown";
+  return now - at > LIMITS.inactiveDays * DAY_MS ? "yes" : "no";
+}
+
 function siteFindings(site: Site, now: number): Finding[] {
   const kinds: (FindingKind | null)[] = [
     ownerKind(site.owners.length),
     site.label ? null : "noSiteLabel",
-    site.lastActivity && now - Date.parse(site.lastActivity) > LIMITS.inactiveDays * DAY_MS ? "inactive" : null,
+    inactiveState(site.lastActivity, now) === "yes" ? "inactive" : null,
   ];
   const plain = kinds.filter((k): k is FindingKind => k !== null).map((k) => finding(k, site.id, "", "", 1));
   return [...unreadableFindings(site), ...plain];
@@ -130,6 +148,30 @@ export function siteLabelFinding(b: SiteBundle): Finding | null {
   return finding(kind, b.site.id, "", `Site: ${label?.name ?? "no label"}; files up to: ${top.name}`, 1);
 }
 
+/** Lock states that keep people out of the site or stop changes (LockState). */
+const LOCKED = new Set<LockState>(["NoAccess", "ReadOnly"]);
+
+/** Anyone links on the site: read by the scan, or counted by the usage report. */
+const hasAnyoneLinks = (b: SiteBundle) => b.links.some((l) => l.scope === "anonymous") || (b.site.reportLinks?.anonymous ?? 0) > 0;
+
+/** The site's own sharing setting allows Anyone links (operator "2a", 2026-12-11); false when unknown. */
+const allowsAnyone = (ps: SitePs): boolean => ps.sharing === ANYONE_SHARING;
+
+/**
+ * Findings from the site's PowerShell facts (D-026): only from facts PowerShell read. Not
+ * connected, not readable or a value not known makes none: unknown, never safe and never a gap.
+ */
+export function psFindings(b: SiteBundle): Finding[] {
+  const ps = b.ps;
+  if (ps?.state !== "read") return [];
+  const kinds: (FindingKind | null)[] = [
+    allowsAnyone(ps) ? "siteAllowsAnyone" : null,
+    ps.lockState !== null && LOCKED.has(ps.lockState) ? "siteLocked" : null,
+    ps.restricted === false && hasAnyoneLinks(b) ? "anyoneWithoutRestriction" : null,
+  ];
+  return kinds.filter((k): k is FindingKind => k !== null).map((k) => finding(k, b.site.id, "", "", 1));
+}
+
 /** Every finding for one site, highest risk first. */
 export function findingsForBundle(b: SiteBundle, now: number): Finding[] {
   return sortByRisk([
@@ -138,5 +180,6 @@ export function findingsForBundle(b: SiteBundle, now: number): Finding[] {
     ...b.broad.map(grantFinding).filter(present),
     ...b.labels.map(labelFinding).filter(present),
     ...[siteLabelFinding(b)].filter(present),
+    ...psFindings(b),
   ]);
 }

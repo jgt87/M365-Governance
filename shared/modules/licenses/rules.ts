@@ -5,7 +5,7 @@ import { unusedOf, type LicenseBundle, type LicenseUser, type Product } from "./
 
 export type FindingKind =
   | "suspended" | "expiring" | "manyUnused" | "unused" | "disabledLicensed" | "inactiveLicensed" | "guestLicensed"
-  | "licenseAfterLeave" | "enabledAfterLeave" | "leavingSoon";
+  | "licenseAfterLeave" | "enabledAfterLeave" | "leavingSoon" | "sharedMailboxLicensed";
 
 export const RULES: Record<FindingKind, RiskRule> = {
   suspended: { level: "high", title: "Subscription suspended", why: "Its users lose the services, or soon will; renew it or move them to another product." },
@@ -19,6 +19,11 @@ export const RULES: Record<FindingKind, RiskRule> = {
   licenseAfterLeave: { level: "medium", title: "License after the end date", why: "The person's end date has passed and the account still holds a license; remove it or give it to someone else." },
   enabledAfterLeave: { level: "medium", title: "Account enabled after the end date", why: "The person's end date has passed and the account can still sign in; disable it, or correct the date." },
   leavingSoon: { level: "low", title: "End date soon", why: "The person leaves soon; plan to take back the license." },
+  // From Exchange Online PowerShell (D-026); only when the session read the list of shared mailboxes.
+  sharedMailboxLicensed: {
+    level: "low", title: "Shared mailbox holds a license",
+    why: "A shared mailbox under 50 GB needs no license. Keep it only when the mailbox is larger, has an archive or a hold, or someone signs in to it.",
+  },
 };
 
 export const LIMITS = {
@@ -86,6 +91,12 @@ function userFindings(u: LicenseUser, now: number): Finding[] {
   return out;
 }
 
+/** A licensed shared mailbox: only from a "yes" PowerShell read; no session or a failed read is unknown, never a finding. */
+function mailboxFindings(u: LicenseUser): Finding[] {
+  if (u.sharedMailbox !== "yes" || !u.products.length) return [];
+  return [finding("sharedMailboxLicensed", u.id, u.products.join(", "), u.products.length)];
+}
+
 export function findingsForBundle(b: LicenseBundle, now: number): Finding[] {
-  return sortByRisk(b.kind === "product" ? productFindings(b.product) : userFindings(b.user, now));
+  return sortByRisk(b.kind === "product" ? productFindings(b.product) : [...userFindings(b.user, now), ...mailboxFindings(b.user)]);
 }

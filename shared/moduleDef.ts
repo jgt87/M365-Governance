@@ -40,4 +40,7 @@ export interface ModuleDef<B = unknown> {
   sections(bundle: B): ItemSection[];
   /** The items an operator may name for a scan of only those (SharePoint: site addresses). */
   selectionSchema: z.ZodType<string[]>;
+  /** A summary over every row of a view, by view key (SharePoint sites: the tenant exposure score).
+   *  The server gives it the cells of all the view's rows; none: the view has no summary. */
+  summaries?: Record<string, (cells: Row["cells"][]) => unknown>;
 }

@@ -1,6 +1,8 @@
 // SharePoint module: the records a run reads for one site. The item of this module is a site.
 import { z } from "zod";
 import { isoDate, personSchema, READABILITY } from "../../model";
+import { PS_READ_STATES } from "../tenant/model";
+import { LOCK_STATES, SHARING_LEVELS, UNMANAGED_POLICIES } from "../tenant/psNames";
 
 export const LINK_SCOPES = ["anonymous", "organization", "users"] as const;
 export type LinkScope = (typeof LINK_SCOPES)[number];
@@ -110,12 +112,42 @@ export type BroadGrant = z.infer<typeof broadGrantSchema>;
 export const SITE_STEPS = ["label names", "groups", "owners", "links", "broad", "labels"] as const;
 export type SiteStep = (typeof SITE_STEPS)[number];
 
+const psSharing = z.enum(SHARING_LEVELS).nullable();
+
+/**
+ * The site's policies only PowerShell gives (Get-SPOSite -Identity, D-026), read for every listed
+ * site in its own step after the site list (operator "1b", 2026-12-11). A null value: PowerShell gave none or one this version does not know ("Not available").
+ * The names are those of tenant/psNames.ts.
+ */
+export const sitePsSchema = z.object({
+  state: z.enum(PS_READ_STATES),
+  /** When PowerShell read these values; a later run that cannot read them keeps them with this date (D-025). */
+  readAt: isoDate.nullable(),
+  /** Why the read failed (state notReadable). */
+  note: z.string().max(500).nullable(),
+  /** SharingCapability of the site, and of the tenant (Get-SPOTenant) when it was read. */
+  sharing: psSharing,
+  tenantSharing: psSharing,
+  /** ConditionalAccessPolicy: access from unmanaged devices. */
+  unmanagedDevices: z.enum(UNMANAGED_POLICIES).nullable(),
+  /** LockState. */
+  lockState: z.enum(LOCK_STATES).nullable(),
+  /** RestrictedAccessControl: only members of named groups can open the site. */
+  restricted: z.boolean().nullable(),
+});
+export type SitePs = z.infer<typeof sitePsSchema>;
+
+/** A site's PowerShell facts when no session was connected (D-026). */
+export const SITE_PS_NOT_CONNECTED: SitePs = { state: "notConnected", readAt: null, note: null, sharing: null, tenantSharing: null, unmanagedDevices: null, lockState: null, restricted: null };
+
 /** One site with everything read for it: the unit a run stores and replaces. */
 export const siteBundleSchema = z.object({
   site: siteSchema,
   links: z.array(sharingLinkSchema),
   broad: z.array(broadGrantSchema),
   labels: z.array(libraryLabelsSchema),
+  /** The PowerShell facts; absent until a scan read them (and in runs before D-026): "Not available". */
+  ps: sitePsSchema.optional(),
 });
 export type SiteBundle = z.infer<typeof siteBundleSchema>;
 
@@ -125,11 +157,17 @@ export interface SiteRecords {
   links: SharingLink[];
   broad: BroadGrant[];
   labels: LibraryLabels[];
+  /** PowerShell facts per site id; a site without an entry has none. */
+  ps?: Record<string, SitePs>;
 }
 
 /** Groups records by site, in site order. */
 export function bundlesOf(r: SiteRecords): SiteBundle[] {
-  const by = new Map<string, SiteBundle>(r.sites.map((site) => [site.id, { site, links: [], broad: [], labels: [] }]));
+  const one = (site: Site): SiteBundle => {
+    const ps = r.ps?.[site.id];
+    return ps ? { site, links: [], broad: [], labels: [], ps } : { site, links: [], broad: [], labels: [] };
+  };
+  const by = new Map<string, SiteBundle>(r.sites.map((site) => [site.id, one(site)]));
   for (const l of r.links) by.get(l.siteId)?.links.push(l);
   for (const g of r.broad) by.get(g.siteId)?.broad.push(g);
   for (const l of r.labels) by.get(l.siteId)?.labels.push(l);

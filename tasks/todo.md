@@ -97,34 +97,39 @@ OneDrive, Teams chat files, external users report, scheduled runs, multi-tenant,
 remediation (changing links or permissions).
 
 ## Policy reads with PowerShell (agreed 2026-12-10, D-012; after the install script and design checks)
-1. [ ] Test which settings Graph gives with `.Read` scopes (SharePoint tenant settings, Teams,
+1. [x] (2026-12-11, from the docs) Test which settings Graph gives with `.Read` scopes (SharePoint tenant settings, Teams,
    Exchange, Purview); list each setting with its source: Graph read scope or PowerShell.
-2. [ ] PowerShell runner: `Get-` allow-list in code, argument list, no shell, token on stdin,
+2. [~] (built 2026-12-11; the token is not given, D-026) PowerShell runner: `Get-` allow-list in code, argument list, no shell, token on stdin,
    output as JSON checked with a schema; rule test for the allow-list; works in Constrained
    Language mode or says why not.
-3. [ ] Module names, versions and token sign-in support checked on powershellgallery.com.
-4. [ ] SharePoint tenant settings module (first), then Teams policies, then Exchange Online and
+3. [x] (2026-12-11: SharePoint 16.0.27814.12015 and ExchangeOnlineManagement 3.11.1, both in Windows PowerShell 5.1; token files not ruled out, needs a live probe) Module names, versions and token sign-in support checked on powershellgallery.com.
+4. [~] (SharePoint tenant settings built 2026-12-11; Teams, Exchange and Purview policies later) SharePoint tenant settings module (first), then Teams policies, then Exchange Online and
    Purview policies; each stored in the run file with its own risk rules.
-5. [ ] Machine check script: PowerShell modules present; README: view-only admin role advice.
+5. [x] (2026-12-11: tools/check-powershell.ps1, README) Machine check script: PowerShell modules present; README: view-only admin role advice.
 
-Change asked by the operator (2026-12-11, not agreed yet; proposed D-025, amends D-012): the
+Change asked by the operator (2026-12-11, agreed with "1b"; D-026, amends D-012): the
 PowerShell part signs in by itself, with a separate account, inside PowerShell; it never gets the
 dashboard's token. Proposed shape:
-6. [ ] PowerShell session (operator "1", 2026-12-11: a visible PowerShell window that opens
+6. [~] (built 2026-12-11; operator "1a": the process shares the server window, sign-in windows are separate, D-026; not tried live) PowerShell session (operator "1", 2026-12-11: a visible PowerShell window that opens
    Microsoft's sign-in window): the server starts one PowerShell process in its own visible window
    (argument list, no shell) that stays open for the run. "Connect PowerShell" in the dashboard makes it run the module's own
    `Connect-` sign-in (for example `Connect-SPOService -Url https://<tenant>-admin.sharepoint.com`),
    where the operator picks the separate admin account. The session lives in that process only; a
    check that the modules keep no token file (D-009), or the module is left out.
-7. [ ] Allow-list: `Connect-*` and `Disconnect-*` of the listed modules, and named `Get-*` commands,
+7. [~] (built 2026-12-11) Allow-list: `Connect-*` and `Disconnect-*` of the listed modules, and named `Get-*` commands,
    with fixed parameters; output as JSON, checked with a schema; rule test fails on any other verb.
-8. [ ] Status in the dashboard: PowerShell connected or not, the account, the modules. Without a
+8. [~] (built 2026-12-11: Settings, PowerShell) Status in the dashboard: PowerShell connected or not, the account, the modules. Without a
    session the run continues and each PowerShell fact shows "Not readable: PowerShell not
    connected", never "no finding".
-9. [ ] First reads (where Graph has no read): `Get-SPOTenant` (tenant sharing settings),
+9. [~] (built 2026-12-11; property names from the Set- docs, not tried on a tenant) First reads (where Graph has no read): `Get-SPOTenant` (tenant sharing settings),
    `Get-SPOSite` per site (restricted access control, unmanaged-device policy, lock state, sharing
    capability); Exchange Online `Get-Mailbox`/`Get-EXOMailbox` for shared mailboxes that hold a
-   license (Licenses module). Teams and Purview after.
+   license (Licenses module). Teams and Purview after. Operator "1b" (2026-12-11): `Get-SPOSite
+   -Identity` (the policy values come only per site) reads every listed site in a run, not only
+   the sites the detailed scan picks. Operator "2a, 3a, 4a" (2026-12-11): the site finding is
+   "Site allows Anyone links" (medium), not "more open than the tenant"; site locked, Anyone links
+   without restricted access and licensed shared mailbox stay low; a run gets a Stop that also
+   stops the PowerShell site step.
 
 ## One row per site, expandable (agreed 2026-12-10: 1a all three views, 2a CSV per row; D-014)
 Today the Findings and Sharing links views show a row per link or folder, so one site fills many rows.
@@ -146,14 +151,18 @@ a scope adds it to README → Configuration and `tests/readOnly.test.ts` checks 
 Phase A — from the data a run already holds (no new scope)
 1. [x] Compare runs (D-019; done in code 2026-12-11): each finding gets "first seen" (the earliest run that had it); a run shows
    New and Closed findings against the run before it; a "Changes" view per module.
-2. [ ] Action list (CSV): one line per selected finding: site, what to change, why, risk.
-3. [ ] PowerShell fix script (D-016): built from the same selection, downloaded as a `.ps1`.
+2. [~] (built 2026-12-11; not tried on a tenant) Action list (CSV): one line per selected finding: site, what to change, why, risk.
+3. [~] (built 2026-12-11; PnP parameter names and -WhatIf support not checked on a tenant) PowerShell fix script (D-016): built from the same selection, downloaded as a `.ps1`.
    Safety: every command runs with `-WhatIf` unless the operator starts it with `-Apply`; the
    script names the tenant and stops on another tenant; one command per finding with its site
    in a comment; only commands from an allow-list in code (rule test); no command removes a
    site or a file. The server never runs it (test: no child process, no PowerShell host).
 4. [ ] Exposure score per site and for the tenant, from the risk rules (weights in one table),
    and Copilot readiness: sites where broad access or Anyone links meet unlabelled content.
+   [~] Built 2026-12-11. Operator "6a", "7a" (2026-12-11): the tenant score is the mean of the
+   scored sites; a partly read site gets no score, like "not readable" and "scan due", and its
+   Exposure cell says why ("Not scored: partly read"); the tenant summary counts each reason.
+   Operator "8a": in a highest-first sort the unscored sites come first, so unread sites are not missed.
 
 Phase B — new reads
 5. [x] Licenses module (Entra ID; done in code 2026-12-11, not yet run on the tenant): subscribed SKUs, assigned and unused counts, users with a
@@ -161,13 +170,30 @@ Phase B — new reads
    AuditLog.Read.All and Entra ID P1, else "not available" (not "never").
 6. [ ] Guests: guest users, invite state, last sign-in (same P1 rule), the sites and groups
    they can reach (User.Read.All, GroupMember.Read.All).
+   [~] Built 2026-12-11 (groups; off by default). Operator "4a", "5a" (2026-12-11): levels kept
+   (not signed in 90 days: medium; 10+ groups: medium; invite not accepted 30 days: low); the
+   sites they can reach come later, through each group's own site.
 7. [ ] Groups and Teams module: owners, owner-less groups, public groups, guests in groups,
    inactive teams (Group.Read.All, Team.ReadBasic.All, usage report).
+   [~] Built 2026-12-11 (off by default; not tried on a tenant): Group.Read.All,
+   GroupMember.Read.All, Reports.Read.All; "has a team" from the group, so no Team scope. Levels
+   proposed: no owner high, one owner low, public with guests medium, public low, no activity 180
+   days medium. Direct members only. Operator "3a" (2026-12-11): levels kept.
 8. [ ] SharePoint tenant settings baseline: sharing level, default link type, link expiry,
    guest settings against a recommended baseline, a finding per gap
    (SharePointTenantSettings.Read.All). Settings Graph does not give wait for D-012.
+   [~] Built 2026-12-11 (off by default; not tried on a tenant): 14 settings in one baseline table,
+   7 from Graph, 7 wait for PowerShell (OneDrive sharing, default link type and permission, Anyone
+   link expiry, guest reauthentication, guest expiry, unmanaged devices). Operator "1a"
+   (2026-12-11): levels kept (Anyone sharing high; resharing, guest same account, legacy
+   authentication medium; domain limit, sync on domain-joined PCs, idle sign-out low). Operator
+   "2a": the status reads "Not available (needs PowerShell)", without the decision id.
 9. [ ] Storage: inactive sites, archived sites, storage per site and a cost estimate from a
    price per GB the operator sets (setting, no fixed price in code).
+   [~] Built 2026-12-11 (not tried on a tenant): Storage view and summary, price per GB per month
+   in Settings (1 GB = 1024³ bytes). Archived sites left out: the usage report has no archive
+   state (Graph beta `archivalDetails` to test on the tenant). Operator "4a, 5a, 6a"
+   (2026-12-11): price per GB per month, 1 GB = 1024³ bytes, no cost column per site for now.
 10. [ ] Permissions: items with broken inheritance and access per user ("what can this person
     reach"), with read calls only; first a probe of which calls work with Sites.Read.All
     (D-006 leaves out `/sites/{id}/permissions`). Last, because it reads the most.
@@ -229,3 +255,54 @@ registration later. Proposed D-023 (amends D-002).
 5. [x] Install bootstrap without a final line break (done in the tree, commit with this change).
 6. [x] Tests: config, sign-in mode, settings route (guard, ID format), readOnly test still holds.
    Docs: D-023, README (first start, permissions), CHANGELOG, STATUS.
+
+## Failed requests in the app (operator "2a", agreed "yes" 2026-12-11)
+Today a failed request shows only in the console window (one line per try); the run stores only
+item errors (`errors` table: module, item, step, message). The operator sent photos of the console.
+1. [x] Run file: a `request_failures` table, one row per (status, place): count of tries, first and
+   last time, last message. Place = host and path as `where()` gives it (no query, no page token,
+   a download address as its host only). Written by the client's `log` hook for the run's client.
+2. [x] API: the run detail gets `requests`: the 20 rows with the most tries, and the total.
+3. [x] Banner: one line "N requests failed" under the coverage text, with a "Show" disclosure: a
+   row per (status, place) with the count and a cause and fix from one wording table by status:
+   401/403 permission or app registration (Settings, App registration); 429/503 Microsoft is busy
+   or throttles, try later; 500/502/504 a fault at Microsoft, check Service health; no answer:
+   network. A request that later succeeded is counted as "retried", not as "failed".
+4. [x] Demo run: invented failures (one 503 retried, one 403) so the line and the panel show.
+5. [x] Tests: store (counts, no query or token in a place), API shape, wording table total over the
+   statuses; `check:a11y` opens the disclosure. Docs: CHANGELOG, README, STATUS.
+
+## One current view: append and update (operator, agreed "1a" 2026-12-11; D-025)
+"Get rid of the drop-down menu on the top right. The app should [show] all data from all runs and
+always the most recent for the same content … always append + update." Amends D-007 (D-025).
+Today a run already keeps an earlier run's results for a quiet site. Data is lost in 3 places: a
+site with new activity is emptied to "not scanned yet" until the scan reaches it; a site missing
+from this run's list (report failed or left it out) drops out; the run picker shows older runs.
+1. [x] Carry forward: every item of the newest earlier run that this run did not read keeps its
+   last results, with its own scan date. A site with new activity keeps its old findings, marked
+   "scan due" (not "safe"), until it is scanned again. A site missing from this run's list keeps
+   its results, marked "not in the latest list since <date>"; it is never removed.
+2. [x] (the existing compare; compare.test.ts holds "closed only when read in full") Rescan replaces: an item read in full gets its new findings; findings it no longer has are
+   "closed" in Changes; new ones are "new". Partly read: old findings of the unread parts stay,
+   shown as "not checked" (D-005), never as closed.
+3. [x] A run that stops or fails still carries every item forward, so the newest run is never
+   smaller than the one before.
+4. [x] UI: remove the run picker; the app always shows the newest run. The banner says the last
+   run date and how many items were read in this run and how many carry an older scan date. Each
+   row keeps its "Scanned" date column.
+5. [x] Old run files stay on disk as history (Changes compares with them). No retention change.
+6. [x] (collect.test.ts, listing.test.ts; carryForward is common code, the same for every module) Tests: carry-forward (pending, missing, failed run), rescan closes and adds, licenses module
+   the same; golden demo hashes kept. Docs: DECISIONS, README, CHANGELOG, STATUS.
+
+## Second source for the site list (operator "2a", agreed "yes" 2026-12-11)
+The site list comes from the usage report only (file, then paged). Both failed on 2026-12-11 with
+502 and 503 at Microsoft. A second source is read only when both fail.
+1. [~] (command built; waits for the operator's run) Check first, on the target machine, read-only: a probe command (`npm run probe:sites`)
+   signs in and asks Graph for the first page of `GET /v1.0/sites/getAllSites` and of
+   `GET /v1.0/sites?search=*`, and prints the status and the count only (no names). Record which one
+   answers with a delegated sign-in in DECISIONS.md. Stop the track if neither does.
+2. [ ] Collector: after the report fails, read the site list from the source that answered. Its
+   sites have no usage facts (activity, storage, file and link counts): they show as "Not
+   available", never 0, and the banner says the list came from the second source.
+3. [ ] Tests with Graph fakes (report fails, second source pages, fields not available); readOnly
+   test holds (GET only, `*.Read*` scopes). Docs: DECISIONS, README, CHANGELOG, STATUS.

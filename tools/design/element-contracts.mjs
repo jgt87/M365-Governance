@@ -229,24 +229,31 @@ export const CONTRACTS = [
     }) },
   { tag: 'segmented-aria', el: 'el-segmented', sel: G('el-segmented', '[role=radiogroup]'), parts: ['css/03-segmented.css', 'kit/segmented.js', 'kit/roving.js'],
     say: 'role="radiogroup" with a name, segments role="radio" + aria-checked, one tab stop, ArrowRight moves and selects',
-    test: (els, h) => h.per(els, (g) => {
-      const items = [...g.querySelectorAll('[role=radio]')];
-      const stops = () => items.filter((i) => i.tabIndex >= 0).length;
-      const checked = () => items.find((i) => i.getAttribute('aria-checked') === 'true');
+    test: async (els, h) => {
+      const radios = (g) => [...g.querySelectorAll('[role=radio]')];
+      const checked = (g) => radios(g).find((i) => i.getAttribute('aria-checked') === 'true');
       // ArrowRight from the checked segment moves focus and the check together; ArrowLeft puts it back.
-      const stuck = () => {
-        const on = checked(); if (!on) return false;
-        on.focus(); h.key(on, 'ArrowRight'); const now = checked();
+      // A framework may render the new state after the key event returns (React flushes its update in
+      // a microtask), so each key gets a moment, as the switch's clicks do (a React kit audit, 11 Dec 2026).
+      const stuck = async (g) => {
+        const on = checked(g); if (!on) return false;
+        on.focus(); h.key(on, 'ArrowRight'); await h.wait(80); const now = checked(g);
         if (now === on || document.activeElement !== now) return true;
-        h.key(now, 'ArrowLeft'); return false;
+        h.key(now, 'ArrowLeft'); await h.wait(80); return false;
       };
-      return [
-        [!h.name(g), 'no name'],
-        [!items.length || items.some((i) => !['true', 'false'].includes(i.getAttribute('aria-checked'))), 'segments are not role="radio" with aria-checked'],
-        [stops() !== 1, stops() + ' tab stops'],
-        [stuck(), 'ArrowRight does not move and select'],
-      ];
-    }) },
+      const moved = new Map();
+      for (const g of els) moved.set(g, await stuck(g));
+      return h.per(els, (g) => {
+        const items = radios(g);
+        const stops = items.filter((i) => i.tabIndex >= 0).length;
+        return [
+          [!h.name(g), 'no name'],
+          [!items.length || items.some((i) => !['true', 'false'].includes(i.getAttribute('aria-checked'))), 'segments are not role="radio" with aria-checked'],
+          [stops !== 1, stops + ' tab stops'],
+          [moved.get(g), 'ArrowRight does not move and select'],
+        ];
+      });
+    } },
   { tag: 'segmented-look', el: 'el-segmented', sel: G('el-segmented', '.kit-segmented'), parts: ['css/03-segmented.css'],
     say: 'track 1px edge, 2px inner padding (1px where 2px would leave segments under 24px: the small track), height --control-h; labels 13-14px on one line',
     test: (els, h) => h.per(els, (e) => {
@@ -1230,6 +1237,10 @@ export const CONTRACTS = [
     test: (els, h) => h.per(els, (t) => {
       const row = [...t.querySelectorAll('tbody tr')].find((r) => h.seen(r) && r.cells.length > 1); const dense = /dense/.test(t.className);
       const sort = t.querySelector('thead button');
+      // The arrow is the last element of the button: an <svg>, or an icon wrapper that holds only one
+      // (a React icon part renders <span aria-hidden><svg/></span>; 11 Dec 2026).
+      const last = sort && sort.lastElementChild;
+      const arrowLast = !!last && (last.matches('svg') || (!last.textContent.trim() && !!last.querySelector(':scope > svg')));
       const cells = (r) => {
         const first = r.cells[0]; const last = r.cells[r.cells.length - 1];
         return [
@@ -1241,7 +1252,7 @@ export const CONTRACTS = [
       return [
         ...(row ? cells(row) : []),
         [['Top', 'Left', 'Right'].some((k) => h.px(h.cs(t)['border' + k + 'Width']) > 0), 'an outer border'],
-        [sort && (!sort.querySelector('svg') || sort.lastElementChild !== sort.querySelector('svg')), 'the sort arrow is not an SVG after the title'],
+        [sort && !arrowLast, 'the sort arrow is not an SVG after the title'],
       ];
     }) },
   { tag: 'tags-chips', el: 'el-tag-input', sel: G('el-tag-input', '.kit-tags'), parts: ['css/06b-tags.css', 'kit/tags.js'],

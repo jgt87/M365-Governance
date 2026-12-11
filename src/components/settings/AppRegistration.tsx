@@ -2,13 +2,13 @@
 // registration: pick one from the tenant's list (a read) or enter its client ID. The server writes
 // the ID to the settings file on this computer, never to the tenant, and the operator signs in again.
 import { useState } from "react";
-import { api, type AppRegistration as Registration, type ServerStatus } from "../../lib/api";
+import { api, errorText as message, type AppRegistration as Registration, type ServerStatus } from "../../lib/api";
 import { changeBlocked as changeBlockedOf, clientIdError, findBlocked, modeText, PUBLIC_APP_LIMIT } from "../../lib/appRegistration";
+import { Fact } from "../Facts";
 import { Section } from "./Section";
 
 type ListState = { state: "idle" } | { state: "loading" } | { state: "ready"; items: Registration[] } | { state: "error"; message: string };
 
-const message = (err: unknown) => (err instanceof Error ? err.message : "The server did not answer.");
 
 /** A button that is off with a reason: still focusable, its handler does nothing (aria-disabled). */
 function ActionButton({ label, blocked, busy, onClick, primary }: { label: string; blocked: string | null; busy?: boolean; onClick: () => void; primary?: boolean }) {
@@ -28,9 +28,8 @@ function Current({ status }: { status: ServerStatus }) {
       <p className="settings-section__text">{modeText(app)}</p>
       {app.mode === "public" ? <p className="kit-muted settings-section__text">{PUBLIC_APP_LIMIT}</p> : null}
       <dl className="settings-facts">
-        {app.clientId ? (<><dt>Client ID</dt><dd className="settings-facts__id">{app.clientId}</dd></>) : null}
-        <dt>Tenant ID</dt>
-        {app.tenantId ? <dd className="settings-facts__id">{app.tenantId}</dd> : <dd>Taken from the sign-in</dd>}
+        {app.clientId ? <Fact className="settings-facts__id" label="Client ID">{app.clientId}</Fact> : null}
+        {app.tenantId ? <Fact className="settings-facts__id" label="Tenant ID">{app.tenantId}</Fact> : <Fact label="Tenant ID">Taken from the sign-in</Fact>}
       </dl>
     </Section>
   );

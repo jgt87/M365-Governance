@@ -2,6 +2,7 @@ import type { Coverage, ModuleId, RunDetail } from "../../shared/model";
 import { MODULES } from "../../shared/registry";
 import { coverageText, hasGaps } from "../lib/coverageText";
 import { formatDateTime } from "../lib/format";
+import { RequestFailures } from "./RequestFailures";
 
 const STATE_TEXT: Record<RunDetail["state"], string> = { done: "", running: " (running)", stopped: " (stopped before the end)" };
 
@@ -21,6 +22,7 @@ export function CoverageNotice({ run }: { run: RunDetail }) {
         {parts.map(({ m, c }) => (
           <p key={m}>{parts.length > 1 ? `${MODULES[m].title}: ` : ""}{coverageText(c, MODULES[m].itemNoun)}</p>
         ))}
+        <RequestFailures requests={run.requests} />
       </div>
     </div>
   );

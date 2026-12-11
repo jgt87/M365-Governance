@@ -9,7 +9,7 @@ export type RiskLevel = (typeof RISK_LEVELS)[number];
 
 /** The modules that exist, in navigation order. A module is added here and in each registry
  *  (shared/registry.ts, server/modules/registry.ts, src/modules/registry.ts; tasks/todo.md). */
-export const MODULE_IDS = ["sharepoint", "licenses"] as const;
+export const MODULE_IDS = ["sharepoint", "licenses", "guests", "groups", "tenant"] as const;
 export type ModuleId = (typeof MODULE_IDS)[number];
 
 /** Whether the signed-in account could read an item's details (D-002, D-005); "pending": the
@@ -61,11 +61,41 @@ export const coverageSchema = z.object({
   none: z.number().int().nonnegative(),
   pending: z.number().int().nonnegative(),
   errors: z.number().int().nonnegative(),
+  /** Items this run did not list or scan, kept with an earlier run's results; an older run file has none. */
+  carried: z.number().int().nonnegative().default(0),
+  /** Items whose results come from a scan before this run (their own scan date); an older run file has none. */
+  earlier: z.number().int().nonnegative().default(0),
 });
 export type Coverage = z.infer<typeof coverageSchema>;
 
+/** One kind of request that had failed tries in a run: per status, place and outcome. */
+export const requestFailureSchema = z.object({
+  /** The last failed try's HTTP status; null when no answer came (network). */
+  status: z.number().int().nullable(),
+  /** Host and path with the IDs taken out; no query, a download address as its host only. */
+  place: z.string(),
+  /** "failed": the request ended in an error; "retried": a later try got it. */
+  outcome: z.enum(["failed", "retried"]),
+  requests: z.number().int().nonnegative(),
+  tries: z.number().int().nonnegative(),
+  lastAt: isoDate,
+  message: z.string(),
+});
+export type RequestFailure = z.infer<typeof requestFailureSchema>;
+
+/** The failed requests of a run: totals, and the kinds with the most requests (REQUESTS_SHOWN). */
+export const requestsSchema = z.object({
+  failed: z.number().int().nonnegative(),
+  retried: z.number().int().nonnegative(),
+  kinds: z.number().int().nonnegative(),
+  top: z.array(requestFailureSchema),
+});
+export type Requests = z.infer<typeof requestsSchema>;
+
 export const runDetailSchema = runSummarySchema.extend({
   tenantId: z.string(),
+  /** Requests with failed tries; an older run file has none recorded. */
+  requests: requestsSchema,
   /** Coverage per module that the run read. */
   coverage: z.partialRecord(z.enum(MODULE_IDS), coverageSchema),
   totals: z.record(z.string(), z.number().int().nonnegative()),
