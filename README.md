@@ -112,8 +112,8 @@ Before an install on a managed machine, run `validation/Check-TargetMachine.ps1`
 ## Configuration
 Copy `.env.example` to `.env` (an installed tool reads `settings.env` in its settings folder).
 Every key has a working default; optional keys switch features off instead of crashing. **Sign
-in** opens the Microsoft sign-in page in your browser; you enter your password and MFA there,
-never in the tool.
+in** opens the Microsoft sign-in page in your browser, always with the account picker, so you can
+choose a separate administrator account; you enter your password and MFA there, never in the tool.
 
 ### Sign-in app (D-023)
 - **No IDs set** (`M365GOV_CLIENT_ID` empty): the tool signs in with Microsoft's public app,

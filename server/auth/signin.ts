@@ -47,6 +47,9 @@ export const PUBLIC_CLIENT_ID = "14d82eec-204b-4c2f-b7e8-296a70dab67e";
 /** The Graph scope that lists the tenant's app registrations; asked only when the operator looks for one. */
 export const APP_LIST_SCOPE = "Application.Read.All";
 
+/** The sign-in page shows the account picker every time, never a silent sign-in with the browser's account. */
+export const SIGN_IN_PROMPT = "select_account";
+
 /** Which app the sign-in uses: the own app registration, or Microsoft's public app. */
 export type AppMode = "own" | "public";
 
@@ -108,6 +111,9 @@ export class SignIn {
   async interactive(): Promise<string> {
     const result = await this.app.acquireTokenInteractive({
       scopes: this.graphScopes,
+      // Always ask which account: the browser is often signed in with the operator's daily account,
+      // and the run needs the separate administrator account (SharePoint Administrator).
+      prompt: SIGN_IN_PROMPT,
       openBrowser,
       successTemplate: PAGE("Signed in. You can close this tab and go back to M365 Governance."),
       errorTemplate: PAGE("Sign-in failed. Go back to M365 Governance and try again."),
