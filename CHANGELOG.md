@@ -5,6 +5,8 @@ versions follow [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-11
+
 ### Added
 - Licenses module (turn it on with `M365GOV_MODULES=sharepoint,licenses`): a Products view with licenses bought, assigned and unused per subscription, and a Licensed users view with account state, last use and last sign-in. Findings for unused licenses, expiring or suspended subscriptions, disabled or inactive users with a license, and guests with a license. Last sign-in needs Entra ID P1; without it the tool shows "Not available", not "never". The demo shows the module too.
 - Licenses: products show their Microsoft name ("Microsoft 365 E3") with the code in its own column, from a copy of Microsoft's product list; `npm run skus` refreshes the copy and lists the products added, removed or renamed. Licenses sit in the navigation under "Microsoft 365", not beside SharePoint.
