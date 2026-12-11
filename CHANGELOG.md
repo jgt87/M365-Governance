@@ -5,6 +5,8 @@ versions follow [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-12-11
+
 ### Changed
 - Sign in always shows Microsoft's account picker, so you can choose your separate administrator account instead of the account the browser is already signed in with.
 
