@@ -41,6 +41,14 @@ const MAX_WAIT_MS = 60_000;
 /** Pause before a list starts again from its first page (getAllRestarting). */
 const RESTART_WAIT_MS = 20_000;
 /**
+ * A report download address is tried DOWNLOAD_TRIES times; then Graph is asked for a new address,
+ * at most DOWNLOAD_ADDRESSES addresses in all, NEW_ADDRESS_WAIT_MS apart. One address failed five
+ * times in a row with 502 while Graph itself answered (operator, 2026-12-11).
+ */
+const DOWNLOAD_TRIES = 2;
+const DOWNLOAD_ADDRESSES = 3;
+const NEW_ADDRESS_WAIT_MS = 20_000;
+/**
  * A request's place for the log: host and path, never the query (page tokens). A pre-authenticated
  * download address is a credential in its path, so it shows as its host only.
  */
@@ -48,6 +56,8 @@ export function where(url: string, withPath: boolean): string {
   const u = new URL(url);
   return withPath ? `${u.host}${u.pathname}` : `${u.host} (report download address)`;
 }
+
+const isOk = (res: Response): boolean => res.ok;
 
 /** A report file is CSV text, not JSON. */
 const ANY_TYPE = { Accept: "*/*" };
@@ -82,7 +92,7 @@ export class ReadOnlyClient {
   }
 
   async get<T>(resource: Resource, url: string, headers: Record<string, string> = {}): Promise<T> {
-    const res = await this.retrying((attempt) => this.send(resource, url, headers, attempt, {}));
+    const res = await this.retrying((attempt) => this.send(resource, url, headers, attempt, {}), isOk);
     return (await res.json()) as T;
   }
 
@@ -90,20 +100,36 @@ export class ReadOnlyClient {
    * A Graph report as one CSV file. Graph answers 302 with a pre-authenticated download address,
    * valid for a few minutes; that address gets no token (it needs none, and is not Graph).
    * design: one file has no page tokens to refuse, unlike the paged JSON form (operator, 2026-12-11).
+   * A download that keeps failing with a retryable error gets a new address from Graph (DOWNLOAD_ADDRESSES).
    */
   async getReportFile(url: string): Promise<string> {
+    for (let address = 1; ; address++) {
+      const text = await this.reportOnce(url, address >= DOWNLOAD_ADDRESSES);
+      if (text !== null) return text;
+      this.log(`report download failed; asking Graph for a new download address (address ${address + 1} of ${DOWNLOAD_ADDRESSES})`);
+      await this.sleep(NEW_ADDRESS_WAIT_MS);
+    }
+  }
+
+  /** One report request and its download; null when the download failed and a new address may help. */
+  private async reportOnce(url: string, last: boolean): Promise<string | null> {
     const first = await this.retrying((attempt) => this.send("graph", url, ANY_TYPE, attempt, { redirect: "manual" }), (r) => r.ok || r.status === 302);
     if (first.ok) return first.text();
     const location = first.headers.get("location");
     if (!location || new URL(location).protocol !== "https:") throw new HttpError(502, "502: The report answer had no download address.");
-    const file = await this.retrying((attempt) => this.send("graph", location, ANY_TYPE, attempt, { token: false }));
-    return file.text();
+    try {
+      const file = await this.retrying((attempt) => this.send("graph", location, ANY_TYPE, attempt, { token: false, tries: DOWNLOAD_TRIES }), isOk, DOWNLOAD_TRIES);
+      return await file.text();
+    } catch (err) {
+      if (last || (err instanceof HttpError && !RETRY_STATUS.has(err.status))) throw err;
+      return null;
+    }
   }
 
-  /** Sends until `done` holds, retrying transport errors and RETRY_STATUS with backoff. */
-  private async retrying(call: (attempt: number) => Promise<Response | Error>, done: (res: Response) => boolean = (r) => r.ok): Promise<Response> {
+  /** Sends until `done` holds, retrying transport errors and RETRY_STATUS with backoff, at most `tries` times. */
+  private async retrying(call: (attempt: number) => Promise<Response | Error>, done: (res: Response) => boolean, tries = this.maxTries): Promise<Response> {
     for (let attempt = 0; ; attempt++) {
-      const last = attempt + 1 >= this.maxTries;
+      const last = attempt + 1 >= tries;
       const res = await call(attempt);
       if (res instanceof Error) {
         if (last) throw res;
@@ -119,19 +145,20 @@ export class ReadOnlyClient {
   }
 
   /** One request through the throttle; a transport error is returned, not thrown. */
-  private async send(resource: Resource, url: string, headers: Record<string, string>, attempt: number, opts: { redirect?: RequestRedirect; token?: boolean }): Promise<Response | Error> {
+  private async send(resource: Resource, url: string, headers: Record<string, string>, attempt: number, opts: { redirect?: RequestRedirect; token?: boolean; tries?: number }): Promise<Response | Error> {
     const t = this.deps.throttle;
     await t?.acquire();
     let throttled: number | null = null;
     const place = where(url, opts.token !== false);
+    const tries = opts.tries ?? this.maxTries;
     try {
       const res = await this.deps.fetch(url, await this.init(resource, headers, opts));
       if (THROTTLE_STATUS.has(res.status)) throttled = retryDelay(attempt, res.headers.get("retry-after"), this.random);
-      if (!res.ok && res.status !== 302) this.failed(`${res.status} on GET ${place}`, attempt);
+      if (!res.ok && res.status !== 302) this.failed(`${res.status} on GET ${place}`, attempt, tries);
       return res;
     } catch (err) {
       const e = err instanceof Error ? err : new Error(String(err));
-      this.failed(`no answer on GET ${place}`, attempt, e.message);
+      this.failed(`no answer on GET ${place}`, attempt, tries, e.message);
       return e;
     } finally {
       t?.release(throttled);
@@ -144,8 +171,8 @@ export class ReadOnlyClient {
     return { method: "GET", headers: all, ...(opts.redirect ? { redirect: opts.redirect } : {}) };
   }
 
-  private failed(what: string, attempt: number, detail?: string): void {
-    this.log(`${what} (try ${attempt + 1} of ${this.maxTries})${detail ? `: ${detail}` : ""}`);
+  private failed(what: string, attempt: number, tries: number, detail?: string): void {
+    this.log(`${what} (try ${attempt + 1} of ${tries})${detail ? `: ${detail}` : ""}`);
   }
 
   /** Follows `@odata.nextLink` (Graph) or `odata.nextLink` (SharePoint) until the last page. */
