@@ -26,6 +26,7 @@ Updated: 2026-12-10. Status values: `todo` / `done (code)` / `verified` / `unver
 | 7n | Compare runs: Changes view (New, Closed, Not checked) and "first seen" (D-019) | released v0.3.0 | compare tests on two demo runs; checked in the demo; not run on two live runs |
 | 7o | Node 24 or newer; installer and updater try Node 26 for the user (D-018) | released v0.3.0 | Pester tests; smoke on Node 24.20.0; the real download put Node 26.15.0 in a test home folder (41 s) and smoke passed on it; CI on Node 24 and 26 |
 | 7p | Site label against the most sensitive file label (D-020) | done (code) | rule and collector tests; demo shows 12 "below" and 1 "above"; not run on a live tenant |
+| 7y | Reports read again from page one after a refused page (503 continuation); Scan sites panel title and Close readable | released v0.3.6 | Graph fakes, browser colour check, design checks; not tried on a live tenant |
 | 7x | Sign-in cancel and 5-minute limit; readable account name; job line above the page; user list survives a Graph 500; private-term check | released v0.3.5 | offline MSAL test, Graph fakes, design checks; not tried on a live tenant |
 | 7w | Update replaces every file (same size and date skipped by robocopy: blank page after an update) | released v0.3.4 | Pester, also 8.3 short paths; not yet run on the target machine |
 | 7v | Licenses: account end date ("Leaves on", source, 3 findings; D-024) | released v0.3.4 | collector, rules, rows tests; not read on a live tenant |
