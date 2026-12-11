@@ -5,6 +5,8 @@ versions follow [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.5] - 2026-12-11
+
 ### Fixed
 - Sign in no longer stays on "Signing in…" when you close or leave the Microsoft sign-in page. A "Cancel sign-in" button ends the wait, and the sign-in ends by itself after 5 minutes.
 - The signed-in account name in the top bar is now readable (white on the bar).
