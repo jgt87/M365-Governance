@@ -5,6 +5,14 @@ versions follow [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- Findings when a site's sensitivity label does not match the most sensitive label on its files: "Site label below its files' labels" (medium; also when the site has no label) and "Site label above its files' labels" (low). Labels are compared by their sensitivity value in Microsoft Purview.
+- File labels view: a "Cannot take a label" column with the documents of other types per site (text files, archives, pictures and others).
+- The Start menu and desktop shortcuts "M365 Governance" show the app's shield icon. Each start puts the Start menu shortcut back when it is missing, also for an install from an earlier version.
+
+### Changed
+- File label counts and the finding "Many files without a sensitivity label" now count only the file types SharePoint can label: Word, Excel and PowerPoint files (old and new formats) and PDFs. Before, every document counted, so text files, archives and pictures made the unlabelled share too high.
+
 ## [0.3.0] - 2026-12-11
 
 ### Added

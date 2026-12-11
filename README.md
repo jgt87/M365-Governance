@@ -15,7 +15,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubus
   checked against its `SHASUMS256.txt`. When that fails (no network, or the machine does not let a
   user folder run programs), they say why and the tool runs on the Node 24 or newer already installed.
 - The tool goes to `%LOCALAPPDATA%\Programs\M365 Governance` (no admin rights), with a shortcut
-  on the desktop and in the Start menu. The download is checked against the release's `SHA256SUMS`.
+  "M365 Governance" on the desktop and in the Start menu. Each start puts the Start menu shortcut
+  back when it is missing. The download is checked against the release's `SHA256SUMS`.
 - Settings and run data go to `%LOCALAPPDATA%\M365 Governance` (`settings.env`, `data\`), which
   updates never touch. Fill in the two IDs in `settings.env` (see Configuration).
 - Each start takes the latest release first. `update.cmd` updates now; `update.cmd -To v0.1.3`
@@ -50,7 +51,10 @@ The site report for a site owner, to put in the site's Site Pages library:
 ## Features
 - Site inventory: every site from the usage report, with owners, last activity, storage, site label and Teams link.
 - Sharing links: "Anyone", organisation and specific-people links, with expiry dates.
-- File labels: labelled and unlabelled files per site, counted by SharePoint search.
+- File labels: labelled and unlabelled files per site, counted by SharePoint search over the
+  file types SharePoint can label (Word, Excel, PowerPoint and PDF), with the other documents
+  counted apart, and a finding when the site label does not match the most sensitive label on
+  its files.
 - Broad access: sites open to "Everyone", "Everyone except external users" or large groups.
 - A risk level (high, medium, low) with its reason for each finding.
 - Large tenants: the usage report scores every site; the detailed scan takes the highest-risk
@@ -114,7 +118,7 @@ browser; you enter your password and MFA there, never in the tool.
 | Microsoft Graph | Sites.Read.All | Site details, libraries, label column |
 | Microsoft Graph | Files.Read.All | Shared items and their links |
 | Microsoft Graph | GroupMember.Read.All | Site label of group sites, Teams link, group sizes |
-| Microsoft Graph | InformationProtectionPolicy.Read | Label names |
+| Microsoft Graph | InformationProtectionPolicy.Read | Label names and their sensitivity order |
 | SharePoint | AllSites.Read | Role assignments ("Everyone", large groups) |
 
 With the Licenses module on (`M365GOV_MODULES=sharepoint,licenses`), also:

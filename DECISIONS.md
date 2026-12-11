@@ -145,7 +145,21 @@ Format and checks: CommonShared docs/09 §8, `templates/scripts/decisions.mjs`.
 
 ## D-019 Changes since the earlier run: "closed" only for an item read in full — active
 - Date: 2026-12-11
-- By: agent (to confirm)
+- By: operator ("yes" to "3a confirm D-019")
 - Intent: compare runs (D-015) never reports a risk as gone when the run could not see it (the "not readable" invariant).
 - Decision: one Changes view for every module, beside Findings. It compares a finished run with the newest finished run of the same tenant before it: New (not in the earlier run), Closed (gone, and this run read its item in full), Not checked (gone, but the item was not read in full; kept for the next comparison). Each finding has "first seen": the earliest run in an unbroken line of runs that had it (or could not check it), shown in the Changes view and the item panel.
 - Revisit when: the operator wants a Changes view per module, or a comparison with a run they pick.
+
+## D-020 The site label matches the most sensitive file label — active
+- Date: 2026-12-11
+- By: operator (the rule: "the label of the site should match with the highest applied sensitivity label of the content, a mismatch there should also result in a finding"; the levels: "2a")
+- Intent: a site's label sets its sharing and access settings, so it must cover the most sensitive file in it.
+- Decision: "highest" is Graph's `sensitivity` value of the label (higher is more sensitive; `InformationProtectionPolicy.Read`, already asked). The most sensitive label is taken over the files SharePoint search counts (only complete counts). Site label below it, or no site label: "Site label below its files' labels", medium. Site label above it: "Site label above its files' labels", low. No finding when either value is unknown, so older runs and labels without a value stay silent.
+- Revisit when: the operator wants other levels, or wants the label policy's priority order in place of the sensitivity value.
+
+## D-021 File labels are counted over the file types SharePoint can label — active
+- Date: 2026-12-11
+- By: operator ("1b": count only the file types that take a label, and show the other files per site)
+- Intent: "Many files without a sensitivity label" counts only files that could have one; text files, archives and pictures do not make it.
+- Decision: the label query of each site keeps to the extensions in `LABEL_FILE_TYPES` (shared SharePoint model): the Office types whose label SharePoint reads on upload, and PDF, as Microsoft Learn lists them. A second search query counts all documents; the difference is "Cannot take a label" in the File labels view (empty when that query fails). MP4 is left out: a tenant turns it on, and a read-only run cannot see that setting. Runs before this count all documents as files.
+- Revisit when: Microsoft adds file types, or the operator wants MP4 counted.

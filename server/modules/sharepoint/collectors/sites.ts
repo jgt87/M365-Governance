@@ -57,17 +57,31 @@ function reportOwner(row: ReportRow): Site["owners"] {
   return row.ownerDisplayName ? [{ name: row.ownerDisplayName, email: row.ownerPrincipalName ?? null }] : [];
 }
 
-/** A label id with its name from the label list. */
-export function namedLabel(id: string | null | undefined, names: Map<string, string>): Site["label"] {
-  return id ? { id, name: names.get(id) ?? UNKNOWN_LABEL } : null;
+/** A sensitivity label as a run knows it: its name and Graph's sensitivity value (higher: more sensitive; null: not given). */
+export interface LabelInfo {
+  name: string;
+  sensitivity: number | null;
+}
+
+/** The tenant's labels by id, in lower case (labelCatalog). */
+export type LabelCatalog = Map<string, LabelInfo>;
+
+/** A label by its id in any case: search gives ids in lower case, the usage report may not. */
+export const labelById = (labels: LabelCatalog, id: string): LabelInfo | null => labels.get(id.toLowerCase()) ?? null;
+
+/** A label id with its name and sensitivity from the label list. */
+export function namedLabel(id: string | null | undefined, labels: LabelCatalog): Site["label"] {
+  if (!id) return null;
+  const info = labelById(labels, id);
+  return { id, name: info?.name ?? UNKNOWN_LABEL, sensitivity: info?.sensitivity ?? null };
 }
 
 /** The site label from the report, else from the site's group. */
-function siteLabel(row: ReportRow, group: GroupInfo | null, names: Map<string, string>): Site["label"] {
-  return namedLabel(row.siteSensitivityLabelId || group?.labelId, names);
+function siteLabel(row: ReportRow, group: GroupInfo | null, labels: LabelCatalog): Site["label"] {
+  return namedLabel(row.siteSensitivityLabelId || group?.labelId, labels);
 }
 
-export function siteFromReport(row: ReportRow, labelNames: Map<string, string>, groups: Map<string, GroupInfo>): Site | null {
+export function siteFromReport(row: ReportRow, labelNames: LabelCatalog, groups: Map<string, GroupInfo>): Site | null {
   if (row.isDeleted || !row.siteUrl) return null;
   const group = groups.get(urlKey(row.siteUrl)) ?? null;
   return {
@@ -102,9 +116,10 @@ export async function reportRows(c: ReadOnlyClient): Promise<ReportRow[]> {
   return raw.map((r) => reportRowSchema.parse(r));
 }
 
-export async function labelNames(c: ReadOnlyClient): Promise<Map<string, string>> {
-  const labels = await c.getAll<{ id: string; name: string }>("graph", `${G}/beta/me/security/informationProtection/sensitivityLabels?$select=id,name`);
-  return new Map(labels.map((l) => [l.id, l.name]));
+/** The tenant's labels with their sensitivity value ("lower is less sensitive"; InformationProtectionPolicy.Read). */
+export async function labelCatalog(c: ReadOnlyClient): Promise<LabelCatalog> {
+  const labels = await c.getAll<{ id: string; name: string; sensitivity?: number | null }>("graph", `${G}/beta/me/security/informationProtection/sensitivityLabels?$select=id,name,sensitivity`);
+  return new Map(labels.map((l) => [l.id.toLowerCase(), { name: l.name, sensitivity: Number.isInteger(l.sensitivity) ? l.sensitivity! : null }]));
 }
 
 export async function sharePointHost(c: ReadOnlyClient): Promise<string> {

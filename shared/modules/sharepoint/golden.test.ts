@@ -2,10 +2,12 @@
 // SharePoint code builds for the demo tenant, as plain tuples, hashed. The hashes were taken
 // before the move. Intended changes are undone in `canon` and named here, nowhere else:
 // - a row's `siteId` is now `itemId`;
-// - a findings row's key starts with "sharepoint:", and its cell "site" is now "item".
+// - a findings row's key starts with "sharepoint:", and its cell "site" is now "item";
+// - the site label against the files' labels makes the findings in NEW_KINDS;
+// - a labels row has the cell "otherFiles" (files that cannot take a label).
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { findingRows, type Row } from "../../rows";
+import { findingRows, levelRank, topLevel, type Row } from "../../rows";
 import { demoTenant } from "./demo";
 import { bundlesOf } from "./model";
 import { rowsForBundle } from "./rows";
@@ -13,6 +15,8 @@ import { RULES } from "./rules";
 
 const VIEWS = ["sites", "links", "access", "labels"] as const;
 const START = Date.parse("2026-12-01T09:00:00Z");
+/** Finding kinds added after the move. */
+const NEW_KINDS = new Set(["siteLabelBelowFiles", "siteLabelAboveFiles"]);
 
 /** A row as a tuple: key, item id, level, cells sorted by key. */
 function canon(r: Row): unknown[] {
@@ -29,7 +33,15 @@ function golden(seed: number): string {
   const t = demoTenant(seed, START, 40);
   const now = Date.parse(t.startedAt);
   const out = bundlesOf(t).map((b) => {
-    const { findings, rows } = rowsForBundle(b, now);
+    const built = rowsForBundle(b, now);
+    const findings = built.findings.filter((f) => !NEW_KINDS.has(f.kind));
+    // The site row's level comes from the findings without the new kinds.
+    const level = topLevel(findings);
+    const rows = {
+      ...built.rows,
+      sites: built.rows.sites.map((r) => ({ ...r, level, cells: { ...r.cells, risk: levelRank(level) } })),
+      labels: built.rows.labels.map((r) => ({ ...r, cells: Object.fromEntries(Object.entries(r.cells).filter(([k]) => k !== "otherFiles")) })),
+    };
     const fRows = findingRows("sharepoint", findings, b.site.title, RULES).map(oldFinding);
     return [findings.map((f) => [f.id, f.kind, f.level, f.target, f.count]), [fRows.map(canon), ...VIEWS.map((v) => rows[v].map(canon))]];
   });

@@ -40,6 +40,8 @@ function Get-Target([string]$Current) {
 
 try {
     if (Test-Path -LiteralPath (Join-Path $appDir '.git')) { if ($Report) { Say 'This is a source folder (git clone); update it with git.' }; exit 0 }
+    # The Start menu shortcut "M365 Governance", also for an install that predates it or lost it.
+    try { Update-AppShortcuts $appDir } catch { Say "shortcut not written: $($_.Exception.Message)" }
     if (-not $Force -and -not $To -and -not (Get-UpdateSettings $homeDir).autoUpdate) { exit 0 }
     Initialize-Web
     # Node 26 for this user, kept on the newest 26; a failure keeps the Node there is (D-018).

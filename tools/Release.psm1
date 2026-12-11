@@ -155,4 +155,34 @@ function Write-SettingsTemplate([string]$HomeDir) {
     $true
 }
 
+function Get-ShortcutPaths {
+    <# The Start menu and desktop shortcuts of the tool, both named "M365 Governance". #>
+    [pscustomobject]@{
+        StartMenu = Join-Path ([Environment]::GetFolderPath('Programs')) 'M365 Governance.lnk'
+        Desktop   = Join-Path ([Environment]::GetFolderPath('Desktop')) 'M365 Governance.lnk'
+    }
+}
+
+function Set-AppShortcut([string]$Path, [string]$AppDir) {
+    <# Writes one shortcut to the start file, with the app icon when the package has it. #>
+    $shell = New-Object -ComObject WScript.Shell
+    $lnk = $shell.CreateShortcut($Path)
+    $lnk.TargetPath = Join-Path $AppDir 'Start M365 Governance.cmd'
+    $lnk.WorkingDirectory = $AppDir
+    $lnk.Description = 'M365 Governance - read-only risk report for one Microsoft 365 tenant'
+    $icon = Join-Path $AppDir 'M365 Governance.ico'
+    if (Test-Path -LiteralPath $icon) { $lnk.IconLocation = "$icon,0" }
+    $lnk.Save()
+}
+
+function Update-AppShortcuts([string]$AppDir, [switch]$Install) {
+    <# The installer writes both shortcuts. The updater puts the Start menu one back (with the
+       current icon) and refreshes the desktop one only when it is still there: a person may
+       have removed it. $env:M365GOV_NO_SHORTCUTS = '1' writes none. #>
+    if ($env:M365GOV_NO_SHORTCUTS -eq '1') { return }
+    $paths = Get-ShortcutPaths
+    Set-AppShortcut $paths.StartMenu $AppDir
+    if ($Install -or (Test-Path -LiteralPath $paths.Desktop)) { Set-AppShortcut $paths.Desktop $AppDir }
+}
+
 Export-ModuleMember -Function *

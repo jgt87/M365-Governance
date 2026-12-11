@@ -3,7 +3,7 @@
 import type { SiteBundle } from "../../../shared/modules/sharepoint/model";
 import { mapPool } from "../../graph/client";
 import { errorMessage, RunStopped, type Collector, type ModuleEnv, type ModuleRun } from "../collector";
-import { labelNames, namesConcealed, sharePointHost, urlKey } from "./collectors/sites";
+import { labelCatalog, namesConcealed, sharePointHost, urlKey, type LabelCatalog } from "./collectors/sites";
 import { listSites } from "./listing";
 import { scanSite, type ScanOptions } from "./siteScan";
 
@@ -16,8 +16,8 @@ const GRAPH_SCOPES = [
   "https://graph.microsoft.com/InformationProtectionPolicy.Read",
 ] as const;
 
-/** Label names for this run; a tenant without labels (or without the permission) gives none. */
-const namesOf = (m: ModuleEnv) => labelNames(m.client).catch(() => new Map<string, string>());
+/** The labels for this run; a tenant without labels (or without the permission) gives none. */
+const namesOf = (m: ModuleEnv) => labelCatalog(m.client).catch((): LabelCatalog => new Map());
 
 async function prepare(env: ModuleEnv) {
   env.onProgress({ phase: "Checking report settings", done: 0, total: 0 });

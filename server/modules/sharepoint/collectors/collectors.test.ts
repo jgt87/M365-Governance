@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { fakeFetch } from "../../../../tests/helpers/fakeFetch";
 import { ReadOnlyClient } from "../../../graph/client";
 import { classifyLogin, collectBroad, realRoles } from "./broad";
-import { labelQueryUrl, labelsFromSearch } from "./labels";
+import { collectLabels, documentQueryUrl, labelQueryUrl, labelsFromSearch, otherFilesOf, topLabel } from "./labels";
 import { expiry, linkFromPermission, parseSharingGroup } from "./links";
 import { spPath, spString } from "./sharepoint";
 import { siteFromReport, titleFromUrl, urlKey } from "./sites";
@@ -16,10 +16,10 @@ describe("sites", () => {
     const groups = new Map([[urlKey(SITE + "/"), { id: "g1", isTeam: true, labelId: null }]]);
     const site = siteFromReport(
       { siteId: "s1", siteUrl: SITE, ownerDisplayName: "Ada Verhoef", ownerPrincipalName: "ada@demo-tenant.example", siteSensitivityLabelId: "l1", anonymousLinkCount: 2, companyLinkCount: 1.4 },
-      new Map([["l1", "Confidential"]]),
+      new Map([["l1", { name: "Confidential", sensitivity: 30 }]]),
       groups,
     );
-    expect(site).toMatchObject({ id: "s1", title: "project atlas", groupId: "g1", isTeam: true, label: { name: "Confidential" }, readability: "pending" });
+    expect(site).toMatchObject({ id: "s1", title: "project atlas", groupId: "g1", isTeam: true, label: { name: "Confidential", sensitivity: 30 }, readability: "pending" });
     expect(site?.reportLinks).toEqual({ anonymous: 2, organization: 1, guest: 0, member: 0 });
   });
 
@@ -103,13 +103,43 @@ describe("labels", () => {
     const body = { PrimaryQueryResult: { RelevantResults: { TotalRows: 100 }, RefinementResults: { Refiners: [{ Name: "InformationProtectionLabelId", Entries: [
       { RefinementName: "l1", RefinementCount: "30" }, { RefinementName: "l2", RefinementCount: 10 }, { RefinementName: "", RefinementCount: 60 },
     ] }] } } };
-    expect(labelsFromSearch(body, "s1", new Map([["l1", "Internal"]]))).toMatchObject({ files: 100, labelled: 40, byLabel: { Internal: 30, "Unknown label": 10 }, complete: true });
-    expect(labelsFromSearch({}, "s1", new Map())).toMatchObject({ files: 0, labelled: 0, complete: false });
+    expect(labelsFromSearch(body, "s1", new Map([["l1", { name: "Internal", sensitivity: 10 }]]))).toMatchObject({ files: 100, labelled: 40, byLabel: { Internal: 30, "Unknown label": 10 }, complete: true, top: { name: "Internal", sensitivity: 10 } });
+    expect(labelsFromSearch({}, "s1", new Map())).toMatchObject({ files: 0, labelled: 0, complete: false, top: null });
   });
 
-  it("builds a query limited to the site", () => {
+  it("finds the most sensitive label on at least one file, by sensitivity value", () => {
+    const labels = new Map([["l1", { name: "Internal", sensitivity: 10 }], ["l2", { name: "Highly confidential", sensitivity: 40 }], ["l3", { name: "Secret", sensitivity: 90 }], ["l4", { name: "No value", sensitivity: null }]]);
+    const e = (id: string, n: number) => ({ RefinementName: id, RefinementCount: n });
+    // Ids match in any case; a label with no file and one with no value do not count.
+    expect(topLabel([e("L1", 5), e("l2", 1), e("l3", 0), e("l4", 9), e("", 50)], labels)).toEqual({ name: "Highly confidential", sensitivity: 40 });
+    expect(topLabel([e("l4", 9)], labels)).toBeNull();
+  });
+
+  it("builds queries limited to the site: label counts over labelable types, and all documents", () => {
     const q = decodeURIComponent(labelQueryUrl(SITE));
-    expect(q).toContain(`querytext='path:"${SITE}" IsDocument:true'`);
+    expect(q).toContain(`querytext='path:"${SITE}" IsDocument:true (FileExtension:doc OR FileExtension:docx OR `);
+    expect(q).toContain("FileExtension:xlsb OR ");
+    expect(q).toContain(" OR FileExtension:pdf)'");
+    expect(q).not.toContain("FileExtension:mp4");
+    expect(q).toContain("refiners='InformationProtectionLabelId'");
     expect(q.startsWith(`${SITE}/_api/search/query?`)).toBe(true);
+    const all = decodeURIComponent(documentQueryUrl(SITE));
+    expect(all).toContain(`querytext='path:"${SITE}" IsDocument:true'`);
+    expect(all).not.toContain("refiners");
+  });
+
+  it("counts the documents that cannot take a label, and reads both counts with GET", async () => {
+    expect(otherFilesOf(120, 100)).toBe(20);
+    expect(otherFilesOf(90, 100)).toBe(0);
+    expect(otherFilesOf(null, 100)).toBeNull();
+    const total = (n: number) => ({ PrimaryQueryResult: { RelevantResults: { TotalRows: n }, RefinementResults: { Refiners: [{ Name: "InformationProtectionLabelId", Entries: [] }] } } });
+    const f = fakeFetch({ [labelQueryUrl(SITE)]: [{ status: 200, body: total(100) }], [documentQueryUrl(SITE)]: [{ status: 200, body: total(130) }] });
+    const c = new ReadOnlyClient({ fetch: f.fetch, token: async () => "t" });
+    expect(await collectLabels(c, { id: "s1", url: SITE }, new Map())).toMatchObject({ files: 100, otherFiles: 30, complete: true });
+    expect(f.calls.every((x) => x.method === "GET")).toBe(true);
+    // A failed total leaves the other files unknown; the label counts stay.
+    const g = fakeFetch({ [labelQueryUrl(SITE)]: [{ status: 200, body: total(100) }] });
+    const d = new ReadOnlyClient({ fetch: g.fetch, token: async () => "t" });
+    expect(await collectLabels(d, { id: "s1", url: SITE }, new Map())).toMatchObject({ files: 100, otherFiles: null });
   });
 });

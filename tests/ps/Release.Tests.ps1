@@ -104,3 +104,21 @@ Describe 'Install-AppFolder' {
         } finally { Remove-Item -LiteralPath $d -Recurse -Force }
     }
 }
+
+Describe 'Set-AppShortcut' {
+    It 'points the shortcut at the start file, with the app icon when the package has it' {
+        $d = New-TempDir
+        try {
+            $lnkPath = Join-Path $d 'M365 Governance.lnk'
+            Set-AppShortcut $lnkPath $d
+            $shell = New-Object -ComObject WScript.Shell
+            $lnk = $shell.CreateShortcut($lnkPath)
+            $lnk.TargetPath | Should Be (Join-Path $d 'Start M365 Governance.cmd')
+            $lnk.WorkingDirectory | Should Be $d
+            $lnk.IconLocation | Should Not Match 'M365 Governance\.ico'
+            [IO.File]::WriteAllBytes((Join-Path $d 'M365 Governance.ico'), [byte[]](0, 0, 1, 0))
+            Set-AppShortcut $lnkPath $d
+            $shell.CreateShortcut($lnkPath).IconLocation | Should Be "$(Join-Path $d 'M365 Governance.ico'),0"
+        } finally { Remove-Item -LiteralPath $d -Recurse -Force }
+    }
+}

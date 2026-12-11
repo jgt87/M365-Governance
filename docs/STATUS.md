@@ -23,8 +23,11 @@ Updated: 2026-12-10. Status values: `todo` / `done (code)` / `verified` / `unver
 | 7k | Settings: Mode (System, Light, Dark) and Theme (Blue default, Grey); site report light and blue | done (code) | appearance and palette tests; checked in the demo: both choices kept, System and Blue clear them; report rendered light with a dark system setting |
 | 7l | Settings switches on the title row, sliding; report counts per level with their noun; app icon; README screenshots; site names no longer break inside a word | done (code) | report count test; kit Segmented resize test; checked in the demo in light and dark |
 | 7m | v0.2.0 released | done | release gates: typecheck, lint, test, build, smoke; zip and SHA256SUMS on GitHub |
-| 7n | Compare runs: Changes view (New, Closed, Not checked) and "first seen" (D-019) | done (code) | compare tests on two demo runs; checked in the demo; not run on two live runs |
-| 7o | Node 24 or newer; installer and updater try Node 26 for the user (D-018) | done (code) | Pester tests; v0.2.0 package and the new build pass smoke on Node 24.20.0; the Node 26 download itself not run yet |
+| 7n | Compare runs: Changes view (New, Closed, Not checked) and "first seen" (D-019) | released v0.3.0 | compare tests on two demo runs; checked in the demo; not run on two live runs |
+| 7o | Node 24 or newer; installer and updater try Node 26 for the user (D-018) | released v0.3.0 | Pester tests; smoke on Node 24.20.0; the real download put Node 26.15.0 in a test home folder (41 s) and smoke passed on it; CI on Node 24 and 26 |
+| 7p | Site label against the most sensitive file label (D-020) | done (code) | rule and collector tests; demo shows 12 "below" and 1 "above"; not run on a live tenant |
+| 7r | File labels counted over labelable file types; "Cannot take a label" column (D-021) | done (code) | collector tests (queries, counts, failed total); golden hashes unchanged; not run on a live tenant |
+| 7q | Shortcut icon; each start puts the Start menu shortcut back | done (code) | Pester test of the shortcut; icon in the package; not run through a real install |
 | 7j | Site report: one HTML file per site for its owner (operator "1a") | done (code) | report tests (hostile values escaped, no script or load); demo download checked and rendered in Edge; not yet uploaded to a real Site Pages library |
 | 8 | Design checks and CommonShared audit | todo | `design-check.json` needs API stubs |
 | 9 | Live run on the tenant | todo | operator: app registration, role, concealed names off |

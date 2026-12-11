@@ -12,8 +12,9 @@ import { findingRows, levelRank, rankLevel, searchText, type Row } from "../../s
 import { GROUP_ROWS_KEY, MODULE_KEY, RISK_KEY, SCANNED_EARLIER_KEY, SCANNED_KEY } from "../../shared/viewDefs";
 import { CHANGE_WORD, NO_VALUE, TAG_JOIN, type Change } from "../../shared/words";
 
-/** The rules of every module, and how rows are built here: "rows=2" adds the scan time to item rows. */
-const ROWS_VERSION = `${RULES_VERSION};rows=2`;
+/** The rules of every module, and how rows are built here: "rows=2" adds the scan time to item rows;
+ *  "rows=3" adds the SharePoint labels cell for files that cannot take a label. */
+const ROWS_VERSION = `${RULES_VERSION};rows=3`;
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);

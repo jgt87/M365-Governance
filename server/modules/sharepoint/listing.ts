@@ -3,7 +3,7 @@
 import type { Site, SiteBundle } from "../../../shared/modules/sharepoint/model";
 import type { Stored } from "../../store/runDb";
 import type { ModuleRun } from "../collector";
-import { reportRows, siteFromReport, titleFromUrl, urlKey } from "./collectors/sites";
+import { reportRows, siteFromReport, titleFromUrl, urlKey, type LabelCatalog } from "./collectors/sites";
 
 const CHUNK = 1000;
 
@@ -32,7 +32,7 @@ export function siteFromUrl(url: string): Site {
 
 const previousOf = (m: ModuleRun, id: string) => (m.previous?.item("sharepoint", id) ?? null) as Stored<SiteBundle> | null;
 
-export async function listSites(m: ModuleRun, names: Map<string, string>): Promise<void> {
+export async function listSites(m: ModuleRun, names: LabelCatalog): Promise<void> {
   m.onProgress({ phase: "Reading the site list", done: 0, total: 0 });
   const selected = new Set(m.selected ?? []);
   const sites = (await reportRows(m.client)).map((r) => siteFromReport(r, names, new Map())).filter((s): s is Site => s !== null);

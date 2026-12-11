@@ -17,7 +17,8 @@ export const siteSchema = z.object({
   lastActivity: isoDate.nullable(),
   storageBytes: z.number().nonnegative().nullable(),
   fileCount: z.number().int().nonnegative().nullable(),
-  label: z.object({ id: z.string().max(64), name: z.string().max(256) }).nullable(),
+  /** The site's label; `sensitivity` is Graph's value for it (higher: more sensitive; absent in older runs). */
+  label: z.object({ id: z.string().max(64), name: z.string().max(256), sensitivity: z.number().int().nullable().optional() }).nullable(),
   groupId: z.string().max(64).nullable(),
   isTeam: z.boolean(),
   readability: z.enum(READABILITY),
@@ -52,14 +53,32 @@ export const sharingLinkSchema = z.object({
 });
 export type SharingLink = z.infer<typeof sharingLinkSchema>;
 
+/**
+ * File extensions that SharePoint reads a sensitivity label on (D-021): the Office types whose
+ * label it extracts on upload, and PDF ("Supported file types", Microsoft Learn, page
+ * sensitivity-labels-sharepoint-onedrive-files, 2026-12-08). MP4 is left out: a tenant must turn
+ * it on, and a read-only run cannot see that setting.
+ */
+export const LABEL_FILE_TYPES = [
+  "doc", "docx", "docm", "dot", "dotx", "dotm",
+  "xls", "xlt", "xla", "xlc", "xlm", "xlw", "xlsx", "xltx", "xlsm", "xltm", "xlam", "xlsb",
+  "ppt", "pot", "pps", "ppa", "pptx", "ppsx", "ppsxm", "potx", "ppam", "pptm", "potm", "ppsm",
+  "pdf",
+] as const;
+
 export const libraryLabelsSchema = z.object({
   siteId: z.string().max(512),
   driveId: z.string().max(256),
   library: z.string().max(256),
+  /** Files of a type in LABEL_FILE_TYPES (all documents in runs before D-021). */
   files: z.number().int().nonnegative(),
   labelled: z.number().int().nonnegative(),
+  /** Documents of other types, which cannot take a label; null: not counted (absent in older runs). */
+  otherFiles: z.number().int().nonnegative().nullable().optional(),
   byLabel: z.record(z.string().max(256), z.number().int().nonnegative()),
   complete: z.boolean(),
+  /** The most sensitive label on the files, by Graph's sensitivity value; null: none with a known value (absent in older runs). */
+  top: z.object({ name: z.string().max(256), sensitivity: z.number().int() }).nullable().optional(),
 });
 export type LibraryLabels = z.infer<typeof libraryLabelsSchema>;
 

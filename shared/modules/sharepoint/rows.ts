@@ -44,6 +44,7 @@ export function rowsForBundle(b: SiteBundle, now: number): { findings: Finding[]
     labels: b.labels.map((l) =>
       row(`${l.siteId}:${l.driveId}`, l.siteId, labelFinding(l)?.level ?? null, {
         site: title, files: l.files, unlabelled: l.files - l.labelled, labelledShare: l.files ? l.labelled / l.files : null, topLabels: topLabels(l.byLabel),
+        otherFiles: l.otherFiles ?? null,
       }),
     ),
   };

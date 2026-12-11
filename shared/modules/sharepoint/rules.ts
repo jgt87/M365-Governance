@@ -13,6 +13,8 @@ export type FindingKind =
   | "largeGroup"
   | "noSiteLabel"
   | "unlabelledFiles"
+  | "siteLabelBelowFiles"
+  | "siteLabelAboveFiles"
   | "noOwner"
   | "singleOwner"
   | "inactive"
@@ -27,6 +29,8 @@ export const RULES: Record<FindingKind, RiskRule> = {
   largeGroup: { level: "medium", title: "Open to a large group", why: "A group above the size limit has access; few members may need it." },
   orgLinkNoExpiry: { level: "medium", title: "Organisation link without expiry", why: "Every employee with the link can open the content, with no end date." },
   unlabelledFiles: { level: "medium", title: "Many files without a sensitivity label", why: "Unlabelled files get no protection from label policies or DLP rules for labels." },
+  siteLabelBelowFiles: { level: "medium", title: "Site label below its files' labels", why: "Files carry a more sensitive label than the site, so the site's sharing and access settings are too open for them." },
+  siteLabelAboveFiles: { level: "low", title: "Site label above its files' labels", why: "No file carries a label as sensitive as the site's; the site label or the file labels may be wrong." },
   noOwner: { level: "medium", title: "Site without an owner", why: "Nobody is responsible for who has access." },
   noSiteLabel: { level: "low", title: "Site without a sensitivity label", why: "The site's sharing and access settings are not set by a label." },
   singleOwner: { level: "low", title: "Site with one owner", why: "Access decisions stop when that person leaves." },
@@ -107,6 +111,25 @@ export function labelFinding(lib: LibraryLabels): Finding | null {
 
 const present = <T,>(x: T | null): x is T => x !== null;
 
+/** The most sensitive file label over the site's complete counts, or null. */
+function topFileLabel(labels: LibraryLabels[]): NonNullable<LibraryLabels["top"]> | null {
+  return labels.reduce<NonNullable<LibraryLabels["top"]> | null>((best, l) => (l.complete && l.top && (!best || l.top.sensitivity > best.sensitivity) ? l.top : best), null);
+}
+
+/**
+ * The site's label against its most sensitive file label: they should be the same. Below: the
+ * files are more sensitive than the site (also when the site has no label). Above: no file is as
+ * sensitive as the site. No finding when either value is unknown.
+ */
+export function siteLabelFinding(b: SiteBundle): Finding | null {
+  const top = topFileLabel(b.labels);
+  const label = b.site.label;
+  const rank = label ? (label.sensitivity ?? null) : Number.NEGATIVE_INFINITY;
+  if (!top || rank === null || rank === top.sensitivity) return null;
+  const kind: FindingKind = rank < top.sensitivity ? "siteLabelBelowFiles" : "siteLabelAboveFiles";
+  return finding(kind, b.site.id, "", `Site: ${label?.name ?? "no label"}; files up to: ${top.name}`, 1);
+}
+
 /** Every finding for one site, highest risk first. */
 export function findingsForBundle(b: SiteBundle, now: number): Finding[] {
   return sortByRisk([
@@ -114,5 +137,6 @@ export function findingsForBundle(b: SiteBundle, now: number): Finding[] {
     ...b.links.map(linkFinding).filter(present),
     ...b.broad.map(grantFinding).filter(present),
     ...b.labels.map(labelFinding).filter(present),
+    ...[siteLabelFinding(b)].filter(present),
   ]);
 }

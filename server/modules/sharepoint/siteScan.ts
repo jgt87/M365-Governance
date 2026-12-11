@@ -7,7 +7,7 @@ import { errorMessage } from "../collector";
 import { collectBroad } from "./collectors/broad";
 import { collectLabels } from "./collectors/labels";
 import { collectLinks } from "./collectors/links";
-import { namedLabel, siteGroup, type GroupInfo } from "./collectors/sites";
+import { namedLabel, siteGroup, type GroupInfo, type LabelCatalog } from "./collectors/sites";
 
 const NO_ACCESS = new Set([401, 403, 404]);
 
@@ -28,7 +28,7 @@ async function groupOwners(c: ReadOnlyClient, groupId: string): Promise<Person[]
 }
 
 export interface ScanOptions {
-  labelNames: Map<string, string>;
+  labelNames: LabelCatalog;
   /** Shared items per site whose links are read; the usage report still counts all links. */
   maxLinkItems: number;
 }
@@ -84,7 +84,7 @@ export async function scanSite(c: ReadOnlyClient, site: Site, o: ScanOptions): P
 }
 
 /** The site with its group's Teams link and, when the site has none, the group's label. */
-export function withGroup(site: Site, g: GroupInfo | null, names: Map<string, string>): Site {
+export function withGroup(site: Site, g: GroupInfo | null, names: LabelCatalog): Site {
   if (!g) return { ...site, groupId: null, isTeam: false };
   const label = site.label ?? namedLabel(g.labelId, names);
   return { ...site, groupId: g.id, isTeam: g.isTeam, label };

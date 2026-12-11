@@ -29,11 +29,11 @@ export const SP_VIEWS = {
   },
   labels: {
     title: "File labels",
-    intro: "Files with and without a sensitivity label, counted by search in each readable site.",
+    intro: "Files with and without a sensitivity label, counted by search in each readable site. Files counts Office files and PDFs, the types SharePoint can label; other documents are counted apart.",
     noun: SP_NOUN.site,
     columns: [
       RISK_COLUMN, col("site", "Site", "text", true), col("files", "Files", "number"), col("unlabelled", "Unlabelled", "number"),
-      col("labelledShare", "Labelled", "percent"), col("topLabels", "Most used labels"),
+      col("labelledShare", "Labelled", "percent"), col("topLabels", "Most used labels"), col("otherFiles", "Cannot take a label", "number"),
     ],
   },
 } satisfies Record<string, ViewDef>;

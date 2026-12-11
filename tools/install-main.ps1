@@ -45,16 +45,7 @@ try {
     try { [IO.Directory]::Delete($tmp, $true) } catch { Write-Host "  (the download folder $tmp could not be removed yet; it can be deleted later)" -ForegroundColor DarkGray }
 }
 
-if ($env:M365GOV_NO_SHORTCUTS -ne '1') {
-    $shell = New-Object -ComObject WScript.Shell
-    foreach ($folder in @([Environment]::GetFolderPath('Programs'), [Environment]::GetFolderPath('Desktop'))) {
-        $lnk = $shell.CreateShortcut((Join-Path $folder 'M365 Governance.lnk'))
-        $lnk.TargetPath = Join-Path $dir 'Start M365 Governance.cmd'
-        $lnk.WorkingDirectory = $dir
-        $lnk.Description = 'M365 Governance - read-only risk report for one Microsoft 365 tenant'
-        $lnk.Save()
-    }
-}
+Update-AppShortcuts $dir -Install
 
 Write-Host ''
 Write-Host "M365 Governance $($release.tag_name) is installed." -ForegroundColor Green

@@ -13,12 +13,20 @@ const SITE_NAMES = [
   "Legal contracts", "Product roadmap", "Facilities", "Payroll", "Customer success", "Engineering wiki",
   "Recruitment", "Brand guidelines", "Procurement", "Quality", "Training", "Partner portal", "Archive 2021",
 ];
+/** The demo's labels with a sensitivity value as Graph gives it (higher: more sensitive). */
 const LABELS = [
-  { id: "lbl-public", name: "Public" },
-  { id: "lbl-internal", name: "Internal" },
-  { id: "lbl-confidential", name: "Confidential" },
-  { id: "lbl-highly", name: "Highly confidential" },
+  { id: "lbl-public", name: "Public", sensitivity: 0 },
+  { id: "lbl-internal", name: "Internal", sensitivity: 1 },
+  { id: "lbl-confidential", name: "Confidential", sensitivity: 2 },
+  { id: "lbl-highly", name: "Highly confidential", sensitivity: 3 },
 ];
+const [, INTERNAL, CONFIDENTIAL] = LABELS as [unknown, (typeof LABELS)[number], (typeof LABELS)[number]];
+
+/** The most sensitive label with files, as the label collector works it out (no random draw). */
+const topOf = (internal: number, confidential: number): LibraryLabels["top"] => {
+  const top = confidential > 0 ? CONFIDENTIAL : internal > 0 ? INTERNAL : null;
+  return top ? { name: top.name, sensitivity: top.sensitivity } : null;
+};
 const LINK_TYPES = ["view", EDIT_LINK];
 
 function person(name: string): Person {
@@ -97,7 +105,10 @@ function demoLabels(R: Rand, site: Site): LibraryLabels {
   const files = Math.floor(R.r() * 5000);
   const labelled = Math.floor(files * R.r());
   const internal = Math.floor(labelled * 0.6);
-  return { siteId: site.id, driveId: `${site.id}-drive`, library: "Documents", files, labelled, byLabel: { Internal: internal, Confidential: labelled - internal }, complete: site.readability === "full" };
+  const byLabel = { [INTERNAL.name]: internal, [CONFIDENTIAL.name]: labelled - internal };
+  // Documents of other types: a share of the files, with no random draw (the draw order stays).
+  const otherFiles = Math.floor(files / 6);
+  return { siteId: site.id, driveId: `${site.id}-drive`, library: "Documents", files, labelled, byLabel, complete: site.readability === "full", top: topOf(internal, labelled - internal), otherFiles };
 }
 
 function demoBroad(R: Rand, siteId: string): BroadGrant[] {
