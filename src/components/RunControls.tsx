@@ -79,7 +79,8 @@ function Account({ status, action }: { status: ServerStatus; action: Action }) {
       </>
     );
   }
-  const blocked = status.job.status === "running" || busy !== null;
+  const blockedBy = scanBlockedBy(status.job.status === "running", busy !== null);
+  const blocked = blockedBy !== null;
   return (
     <>
       <span className="kit-muted run-controls__user" title={status.user}>{status.user}</span>
@@ -98,7 +99,7 @@ function Account({ status, action }: { status: ServerStatus; action: Action }) {
           panel's title and Close button white on white (operator, 2026-12-11). */}
       {createPortal(
         <ScanSites
-          blocked={blocked}
+          blockedBy={blockedBy}
           onClose={() => setScanOpen(false)}
           onScan={(sites) => { setScanOpen(false); void run("collect", () => api.collect({ sharepoint: sites }))(); }}
           open={scanOpen}
@@ -107,6 +108,12 @@ function Account({ status, action }: { status: ServerStatus; action: Action }) {
       )}
     </>
   );
+}
+
+/** Why a run or scan cannot start now, or null. Only asked when signed in: sign-in is never the cause. */
+function scanBlockedBy(running: boolean, busy: boolean): string | null {
+  if (running) return "A collection is running. Scan the sites when it ends.";
+  return busy ? "Wait until the current action ends." : null;
 }
 
 /**

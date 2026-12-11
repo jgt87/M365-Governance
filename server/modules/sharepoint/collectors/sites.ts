@@ -1,10 +1,11 @@
-// Site inventory (D-005): every site from the SharePoint site usage report (beta, JSON). The
+// Site inventory (D-005): every site from the SharePoint site usage report (beta; CSV file, JSON pages as fallback). The
 // Microsoft 365 group of a site (Teams link, group label) is read when the site is scanned
 // (D-007). Calls are GET only (D-006).
 import { z } from "zod";
 import type { Site } from "../../../../shared/modules/sharepoint/model";
 import { UNKNOWN_LABEL } from "../../../../shared/modules/sharepoint/words";
 import { GRAPH as G, type ReadOnlyClient } from "../../../graph/client";
+import { csvRecords } from "../../../graph/csv";
 import { spPath } from "./sharepoint";
 
 const reportRowSchema = z.object({
@@ -111,9 +112,43 @@ export async function namesConcealed(c: ReadOnlyClient): Promise<boolean> {
   return s.displayConcealedNames === true;
 }
 
+/** The beta CSV header of each field the tool uses (Graph docs, getSharePointSiteUsageDetail). */
+const CSV_TEXT = {
+  siteId: "Site Id", siteUrl: "Site URL", ownerDisplayName: "Owner Display Name", ownerPrincipalName: "Owner Principal Name",
+  lastActivityDate: "Last Activity Date", rootWebTemplate: "Root Web Template", siteSensitivityLabelId: "Site Sensitivity Label Id",
+  externalSharing: "External Sharing",
+} as const satisfies Partial<Record<keyof ReportRow, string>>;
+const CSV_NUMBER = {
+  storageUsedInBytes: "Storage Used (Byte)", fileCount: "File Count", anonymousLinkCount: "Anonymous Link Count",
+  companyLinkCount: "Company Link Count", secureLinkForGuestCount: "Secure Link For Guest Count", secureLinkForMemberCount: "Secure Link For Member Count",
+} as const satisfies Partial<Record<keyof ReportRow, string>>;
+
+/** One CSV record as a report row; an empty cell is null. */
+export function rowFromCsv(rec: Record<string, string>): ReportRow {
+  const text = (h: string) => rec[h]?.trim() || null;
+  const num = (h: string) => { const v = text(h); return v === null || !Number.isFinite(Number(v)) ? null : Number(v); };
+  const row: Record<string, unknown> = { isDeleted: text("Is Deleted")?.toLowerCase() === "true" };
+  for (const [k, h] of Object.entries(CSV_TEXT)) row[k] = text(h);
+  for (const [k, h] of Object.entries(CSV_NUMBER)) row[k] = num(h);
+  return reportRowSchema.parse(row);
+}
+
+const REPORT = `${G}/beta/reports/getSharePointSiteUsageDetail(period='D30')`;
+
+/**
+ * Every site of the usage report. Read as one CSV file first: the paged JSON form failed for good on
+ * a tenant with "503: The continuation cannot be processed currently" (operator, 2026-12-11). If the
+ * file fails, the paged form is read, starting again from page one when a page is refused.
+ */
 export async function reportRows(c: ReadOnlyClient): Promise<ReportRow[]> {
-  // The report's page tokens can be refused for good: start again from page one (client.ts).
-  const raw = await c.getAllRestarting<unknown>("graph", `${G}/beta/reports/getSharePointSiteUsageDetail(period='D30')?$format=application/json`);
+  try {
+    const rows = csvRecords(await c.getReportFile(`${REPORT}?$format=text/csv`)).map(rowFromCsv);
+    c.log(`site usage report read as one file: ${rows.length} rows`);
+    return rows;
+  } catch (err) {
+    c.log(`the site usage report as one file failed (${err instanceof Error ? err.message : String(err)}); reading it page by page`);
+  }
+  const raw = await c.getAllRestarting<unknown>("graph", `${REPORT}?$format=application/json`);
   return raw.map((r) => reportRowSchema.parse(r));
 }
 

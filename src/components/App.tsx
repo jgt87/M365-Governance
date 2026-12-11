@@ -59,7 +59,7 @@ function RunView({ run, view, data, action }: { run: RunDetail; view: ViewId; da
   return (
     <>
       <CoverageNotice run={run} />
-      <TableView key={`${run.id}:${view}`} note={view === CHANGES_VIEW ? compareText(run.compare) : undefined} onOpenItem={setItem} runId={run.id} view={view} />
+      <TableView key={`${run.id}:${view}`} note={view === CHANGES_VIEW ? compareText(run.compare) : undefined} onOpenItem={setItem} runId={run.id} runState={run.state} view={view} />
       <ItemPanel item={item} onClose={() => setItem(null)} onRescan={canScan ? rescan : undefined} runId={run.id} />
     </>
   );

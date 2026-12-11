@@ -2,6 +2,8 @@
 export interface FakeResponse {
   status: number;
   body?: unknown;
+  /** A plain text body (a CSV file), sent as is. */
+  text?: string;
   headers?: Record<string, string>;
 }
 
@@ -14,7 +16,7 @@ export function fakeFetch(routes: Record<string, FakeResponse[]>) {
     calls.push({ url, method: init?.method ?? "GET", auth: headers.Authorization });
     const next = queues.get(url)?.shift();
     if (!next) return new Response(JSON.stringify({ error: { message: `no fake for ${url}` } }), { status: 404 });
-    const text = next.body === undefined ? "" : JSON.stringify(next.body);
+    const text = next.text ?? (next.body === undefined ? "" : JSON.stringify(next.body));
     return new Response(text, { status: next.status, headers: next.headers });
   };
   return { fetch: impl as typeof fetch, calls };

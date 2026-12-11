@@ -59,6 +59,23 @@ describe("ReadOnlyClient", () => {
     expect(denied.calls).toHaveLength(1);
   });
 
+  it("reads a report file from its download address, without the token, and logs no address", async () => {
+    const lines: string[] = [];
+    const f = fakeFetch({
+      "https://g.example/r?$format=text/csv&$skiptoken=secret": [{ status: 503, body: {} }, { status: 302, headers: { location: "https://dl.example/data/download/abc" } }],
+      "https://dl.example/data/download/abc": [{ status: 500, text: "" }, { status: 200, text: "a,b\n1,2" }],
+    });
+    const c = new ReadOnlyClient({ fetch: f.fetch, token: async () => "tok", sleep: async () => {}, random: () => 0.5, log: (l) => lines.push(l) });
+    expect(await c.getReportFile("https://g.example/r?$format=text/csv&$skiptoken=secret")).toBe("a,b\n1,2");
+    expect(f.calls.map((x) => [x.method, x.auth])).toEqual([["GET", "Bearer tok"], ["GET", "Bearer tok"], ["GET", undefined], ["GET", undefined]]);
+    expect(lines).toEqual(["503 on GET g.example/r (try 1 of 5)", "500 on GET dl.example (report download address) (try 1 of 5)"]);
+  });
+
+  it("refuses a report answer without an https download address", async () => {
+    const { c } = client({ "https://g.example/r": [{ status: 302, headers: { location: "http://dl.example/x" } }] });
+    await expect(c.getReportFile("https://g.example/r")).rejects.toThrow("no download address");
+  });
+
   it("caps the wait and uses jittered backoff without Retry-After", () => {
     expect(retryDelay(0, "9999", () => 0)).toBe(60_000);
     expect(retryDelay(2, null, () => 0)).toBe(2000);

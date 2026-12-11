@@ -20,6 +20,8 @@ export interface ClientDeps {
   throttle?: Throttle;
   /** Names the tool to Microsoft, as its throttling guidance asks ("NONISV|<company>|<app>/<version>"). */
   userAgent?: string;
+  /** One line per failed request, for the console: status, host and path, try number; no tokens. */
+  log?: (line: string) => void;
 }
 
 /** Answers that mean "slow down": every worker waits, not only the one that got it. */
@@ -38,6 +40,17 @@ const RETRY_STATUS = new Set([408, 429, 500, 502, 503, 504]);
 const MAX_WAIT_MS = 60_000;
 /** Pause before a list starts again from its first page (getAllRestarting). */
 const RESTART_WAIT_MS = 20_000;
+/**
+ * A request's place for the log: host and path, never the query (page tokens). A pre-authenticated
+ * download address is a credential in its path, so it shows as its host only.
+ */
+export function where(url: string, withPath: boolean): string {
+  const u = new URL(url);
+  return withPath ? `${u.host}${u.pathname}` : `${u.host} (report download address)`;
+}
+
+/** A report file is CSV text, not JSON. */
+const ANY_TYPE = { Accept: "*/*" };
 
 export function retryDelay(attempt: number, retryAfter: string | null, random: () => number): number {
   const seconds = retryAfter ? Number(retryAfter) : NaN;
@@ -63,16 +76,41 @@ export class ReadOnlyClient {
     this.maxTries = deps.maxTries ?? 5;
   }
 
+  /** A line for the console log, when the client has one. */
+  log(line: string): void {
+    this.deps.log?.(line);
+  }
+
   async get<T>(resource: Resource, url: string, headers: Record<string, string> = {}): Promise<T> {
+    const res = await this.retrying((attempt) => this.send(resource, url, headers, attempt, {}));
+    return (await res.json()) as T;
+  }
+
+  /**
+   * A Graph report as one CSV file. Graph answers 302 with a pre-authenticated download address,
+   * valid for a few minutes; that address gets no token (it needs none, and is not Graph).
+   * design: one file has no page tokens to refuse, unlike the paged JSON form (operator, 2026-12-11).
+   */
+  async getReportFile(url: string): Promise<string> {
+    const first = await this.retrying((attempt) => this.send("graph", url, ANY_TYPE, attempt, { redirect: "manual" }), (r) => r.ok || r.status === 302);
+    if (first.ok) return first.text();
+    const location = first.headers.get("location");
+    if (!location || new URL(location).protocol !== "https:") throw new HttpError(502, "502: The report answer had no download address.");
+    const file = await this.retrying((attempt) => this.send("graph", location, ANY_TYPE, attempt, { token: false }));
+    return file.text();
+  }
+
+  /** Sends until `done` holds, retrying transport errors and RETRY_STATUS with backoff. */
+  private async retrying(call: (attempt: number) => Promise<Response | Error>, done: (res: Response) => boolean = (r) => r.ok): Promise<Response> {
     for (let attempt = 0; ; attempt++) {
       const last = attempt + 1 >= this.maxTries;
-      const res = await this.send(resource, url, headers, attempt);
+      const res = await call(attempt);
       if (res instanceof Error) {
         if (last) throw res;
         await this.sleep(retryDelay(attempt, null, this.random));
         continue;
       }
-      if (res.ok) return (await res.json()) as T;
+      if (done(res)) return res;
       const body = await res.text();
       if (last || !RETRY_STATUS.has(res.status)) throw new HttpError(res.status, errorText(res.status, body));
       // With a throttle, a 429/503 pause is already waited for in acquire(), by every worker.
@@ -81,19 +119,33 @@ export class ReadOnlyClient {
   }
 
   /** One request through the throttle; a transport error is returned, not thrown. */
-  private async send(resource: Resource, url: string, headers: Record<string, string>, attempt: number): Promise<Response | Error> {
+  private async send(resource: Resource, url: string, headers: Record<string, string>, attempt: number, opts: { redirect?: RequestRedirect; token?: boolean }): Promise<Response | Error> {
     const t = this.deps.throttle;
     await t?.acquire();
     let throttled: number | null = null;
+    const place = where(url, opts.token !== false);
     try {
-      const res = await this.deps.fetch(url, { method: "GET", headers: await this.headers(resource, headers) });
+      const res = await this.deps.fetch(url, await this.init(resource, headers, opts));
       if (THROTTLE_STATUS.has(res.status)) throttled = retryDelay(attempt, res.headers.get("retry-after"), this.random);
+      if (!res.ok && res.status !== 302) this.failed(`${res.status} on GET ${place}`, attempt);
       return res;
     } catch (err) {
-      return err instanceof Error ? err : new Error(String(err));
+      const e = err instanceof Error ? err : new Error(String(err));
+      this.failed(`no answer on GET ${place}`, attempt, e.message);
+      return e;
     } finally {
       t?.release(throttled);
     }
+  }
+
+  /** The request: always GET; a pre-authenticated download address gets no token. */
+  private async init(resource: Resource, headers: Record<string, string>, opts: { redirect?: RequestRedirect; token?: boolean }): Promise<RequestInit> {
+    const all = opts.token === false ? { ...this.plainHeaders(resource), ...headers } : await this.headers(resource, headers);
+    return { method: "GET", headers: all, ...(opts.redirect ? { redirect: opts.redirect } : {}) };
+  }
+
+  private failed(what: string, attempt: number, detail?: string): void {
+    this.log(`${what} (try ${attempt + 1} of ${this.maxTries})${detail ? `: ${detail}` : ""}`);
   }
 
   /** Follows `@odata.nextLink` (Graph) or `odata.nextLink` (SharePoint) until the last page. */
@@ -127,9 +179,13 @@ export class ReadOnlyClient {
   }
 
   private async headers(resource: Resource, extra: Record<string, string>): Promise<Record<string, string>> {
+    return { ...this.plainHeaders(resource), ...extra, Authorization: `Bearer ${await this.deps.token(resource)}` };
+  }
+
+  /** Headers without a token: for a pre-authenticated download address. */
+  private plainHeaders(resource: Resource): Record<string, string> {
     const accept = resource === "sharepoint" ? "application/json;odata=nometadata" : "application/json";
-    const agent: Record<string, string> = this.deps.userAgent ? { "User-Agent": this.deps.userAgent } : {};
-    return { Accept: accept, ...agent, ...extra, Authorization: `Bearer ${await this.deps.token(resource)}` };
+    return { Accept: accept, ...(this.deps.userAgent ? { "User-Agent": this.deps.userAgent } : {}) };
   }
 }
 

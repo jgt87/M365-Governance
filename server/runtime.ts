@@ -68,8 +68,14 @@ export async function createDeps(cfg: Config, ports: number[], files: StaticLook
     const tenantId = signin.tenantId;
     if (!signin.user || !tenantId) throw new HttpStatusError(401, "Sign in first.");
     job = { ...IDLE, status: "running", phase: "Starting", startedAt: new Date().toISOString() };
-    const client = new ReadOnlyClient({ fetch, token: signin.token, throttle: new Throttle(), userAgent: o.userAgent });
-    const deps = { client, store, tenantId, limits: cfg.limits, setSharePointHost: (h: string) => signin.setSharePointHost(h), onProgress: (p: Omit<JobState, "status" | "startedAt" | "runId" | "error">) => { job = { ...job, ...p }; } };
+    const client = new ReadOnlyClient({ fetch, token: signin.token, throttle: new Throttle(), userAgent: o.userAgent, log });
+    log("run started");
+    // Each new step goes to the console once, so a failed run shows the step it stopped in.
+    const onProgress = (p: Omit<JobState, "status" | "startedAt" | "runId" | "error">) => {
+      if (p.phase !== job.phase) log(`step: ${p.phase}`);
+      job = { ...job, ...p };
+    };
+    const deps = { client, store, tenantId, limits: cfg.limits, setSharePointHost: (h: string) => signin.setSharePointHost(h), onProgress };
     runCollection(deps, request(r))
       .then((id) => {
         job = { ...job, status: "done", phase: "Done", runId: id };

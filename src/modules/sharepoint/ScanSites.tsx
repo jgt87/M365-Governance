@@ -12,7 +12,8 @@ import { Icon } from "../../styles/kit/react/Icon";
 
 const MAX_FILE_BYTES = 5_000_000;
 
-export function ScanSites({ open, onClose, onScan, blocked }: { open: boolean; onClose: () => void; onScan: (sites: string[]) => void; blocked: boolean }) {
+/** `blockedBy`: why a scan cannot start now, or null. */
+export function ScanSites({ open, onClose, onScan, blockedBy }: { open: boolean; onClose: () => void; onScan: (sites: string[]) => void; blockedBy: string | null }) {
   const [text, setText] = useState("");
   const [fileError, setFileError] = useState<string | null>(null);
   const list = useMemo(() => parseSiteList(text), [text]);
@@ -24,7 +25,7 @@ export function ScanSites({ open, onClose, onScan, blocked }: { open: boolean; o
     setFileError(null);
     setText(await f.text());
   };
-  const ready = list.sites.length > 0 && !blocked;
+  const ready = list.sites.length > 0 && blockedBy === null;
   return (
     <Drawer onClose={onClose} open={open} title="Scan sites">
       <p className="kit-muted">Scan only these sites now. Other sites keep the results of the last run. At most {formatNumber(MAX_SELECTED_SITES)} sites.</p>
@@ -38,7 +39,7 @@ export function ScanSites({ open, onClose, onScan, blocked }: { open: boolean; o
       <button aria-disabled={!ready || undefined} className="kit-btn kit-btn--primary" onClick={() => ready && onScan(list.sites)} type="button">
         <Icon name={SCAN_ICON} /> {list.sites.length ? `Scan ${formatCount(list.sites.length, SP_NOUN.site)}` : "Scan sites"}
       </button>
-      {blocked ? <p className="kit-muted">A run is busy, or nobody is signed in.</p> : null}
+      {blockedBy ? <p className="kit-muted">{blockedBy}</p> : null}
     </Drawer>
   );
 }

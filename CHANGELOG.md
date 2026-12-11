@@ -5,6 +5,14 @@ versions follow [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- The console window now shows each step of a collection, and each request that failed: its status, the address path and the try number. Tokens and page tokens are never shown.
+
+### Fixed
+- The list of all sites is now read as one file from Microsoft, so a collection or a site scan no longer stops with "503: The continuation cannot be processed currently". If that file fails, the tool reads the report page by page as before.
+- An empty table of a run that stopped before the end, or is still running, no longer says "Nothing found in this run". It says that the run did not read everything, so an empty table does not read as safe.
+- The "Scan sites" panel no longer says "nobody is signed in" while you are signed in. When a scan cannot start, it now says why: a collection is running, or another action has not ended.
+
 ## [0.3.6] - 2026-12-11
 
 ### Fixed

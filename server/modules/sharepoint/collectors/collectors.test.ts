@@ -6,7 +6,8 @@ import { collectLabels, labelQueryUrl, labelsFromSearch, topLabel } from "./labe
 import { documentQueryUrl, otherFileOf, otherFilesOf, otherListUrl, otherTypesOf } from "./otherFiles";
 import { expiry, linkFromPermission, parseSharingGroup } from "./links";
 import { spPath, spString } from "./sharepoint";
-import { siteFromReport, titleFromUrl, urlKey } from "./sites";
+import { csvRecords } from "../../../graph/csv";
+import { reportRows, rowFromCsv, siteFromReport, titleFromUrl, urlKey } from "./sites";
 
 const SITE = "https://demo.sharepoint.com/sites/project-atlas";
 const ITEM = "0f1e2d3c-4b5a-4968-8776-655443322110";
@@ -31,6 +32,37 @@ describe("sites", () => {
 
   it("makes a title from the URL", () => {
     expect(titleFromUrl("https://x.sharepoint.com/sites/HR_Policies/")).toBe("hr policies");
+  });
+
+  const CSV_HEAD = "Report Refresh Date,Site Id,Site URL,Owner Display Name,Is Deleted,Last Activity Date,Site Sensitivity Label Id,External Sharing,Unmanaged Device Policy,Geo Location,File Count,Active File Count,Page View Count,Visited Page Count,Anonymous Link Count,Company Link Count,Secure Link For Guest Count,Secure Link For Member Count,Storage Used (Byte),Storage Allocated (Byte),Root Web Template,Owner Principal Name,Report Period";
+  const CSV_ROW = `2026-12-10,s1,${SITE},Ada Verhoef,False,2026-12-01,l1,ExternalUserSharingOnly,,EUR,12,3,40,9,2,1,0,4,2048,1099511627776,Group,ada@demo-tenant.example,30`;
+  const REPORT = "https://graph.microsoft.com/beta/reports/getSharePointSiteUsageDetail(period='D30')";
+
+  it("maps a CSV row of the usage report like a JSON row; empty cells are null", () => {
+    const [rec] = csvRecords(`${CSV_HEAD}\n${CSV_ROW}`);
+    expect(rowFromCsv(rec)).toEqual({
+      siteId: "s1", siteUrl: SITE, ownerDisplayName: "Ada Verhoef", ownerPrincipalName: "ada@demo-tenant.example", isDeleted: false,
+      lastActivityDate: "2026-12-01", siteSensitivityLabelId: "l1", externalSharing: "ExternalUserSharingOnly", fileCount: 12,
+      anonymousLinkCount: 2, companyLinkCount: 1, secureLinkForGuestCount: 0, secureLinkForMemberCount: 4, storageUsedInBytes: 2048, rootWebTemplate: "Group",
+    });
+    expect(rowFromCsv({ "Site URL": SITE, "Is Deleted": "True", "File Count": "" })).toMatchObject({ isDeleted: true, fileCount: null, siteId: null });
+  });
+
+  it("reads the usage report as one file, and page by page when the file fails", async () => {
+    const lines: string[] = [];
+    const file = fakeFetch({
+      [`${REPORT}?$format=text/csv`]: [{ status: 302, headers: { location: "https://dl.example/d/1" } }],
+      "https://dl.example/d/1": [{ status: 200, text: `${CSV_HEAD}\n${CSV_ROW}\n` }],
+    });
+    const c1 = new ReadOnlyClient({ fetch: file.fetch, token: async () => "t", sleep: async () => {}, log: (l) => lines.push(l) });
+    expect((await reportRows(c1)).map((r) => r.siteUrl)).toEqual([SITE]);
+    const paged = fakeFetch({
+      [`${REPORT}?$format=text/csv`]: [{ status: 403, body: { error: { message: "No" } } }],
+      [`${REPORT}?$format=application/json`]: [{ status: 200, body: { value: [{ siteUrl: SITE }] } }],
+    });
+    const c2 = new ReadOnlyClient({ fetch: paged.fetch, token: async () => "t", sleep: async () => {}, log: (l) => lines.push(l) });
+    expect((await reportRows(c2)).map((r) => r.siteUrl)).toEqual([SITE]);
+    expect(lines.at(-1)).toMatch(/as one file failed \(403: No\); reading it page by page/);
   });
 });
 

@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { RISK_LEVELS, type RiskLevel } from "../../shared/model";
+import { RISK_LEVELS, type RiskLevel, type RunState } from "../../shared/model";
 import { isColumn, VIEW_DEFS, type ViewId } from "../../shared/registry";
 import { RISK_KEY } from "../../shared/viewDefs";
 import type { Load } from "../hooks/useAppData";
 import { PAGE_SIZE, useGroups, useRows, type RowFilter } from "../hooks/useRows";
 import { api } from "../lib/api";
 import { formatCount, formatNumber } from "../lib/format";
-import { DOWNLOAD_ICON, RISK_WORD } from "../lib/wording";
+import { DOWNLOAD_ICON, EMPTY_TABLE_TEXT, RISK_WORD } from "../lib/wording";
 import { Icon } from "../styles/kit/react/Icon";
 import { MultiSelect } from "../styles/kit/react/MultiSelect";
 import { DataTable, type Sort } from "./DataTable";
@@ -23,6 +23,8 @@ interface ViewProps {
   onOpenItem: (item: ItemRef) => void;
   /** A line under the intro about this run (the changes view: what it compares with). */
   note?: string;
+  /** The run's state: an empty table of a run that did not read everything says so. */
+  runState: RunState;
 }
 
 /** What the view parts share: the filter, its setter and a retry counter. */
@@ -49,7 +51,7 @@ function ViewHead({ view, note }: { view: ViewId; note?: string }) {
   );
 }
 
-function FlatView({ runId, view, onOpenItem, note }: ViewProps) {
+function FlatView({ runId, view, onOpenItem, note, runState }: ViewProps) {
   const def = VIEW_DEFS[view]!;
   const s = useViewState();
   const { page } = useRows(runId, view, s.f, s.attempt);
@@ -63,7 +65,7 @@ function FlatView({ runId, view, onOpenItem, note }: ViewProps) {
         busy={page.state === "loading"}
         caption={def.title}
         columns={VIEW_COLUMNS[view]}
-        empty={<EmptyRows f={s.f} loading={page.state === "loading"} onClear={() => s.set({ text: "", levels: [] })} />}
+        empty={<EmptyRows f={s.f} loading={page.state === "loading"} onClear={() => s.set({ text: "", levels: [] })} runState={runState} />}
         onOpen={(r) => onOpenItem({ module: r.module, itemId: r.itemId })}
         onSort={(x: Sort) => s.set({ sort: x.key, dir: x.dir })}
         rows={ready?.rows ?? []}
@@ -74,7 +76,7 @@ function FlatView({ runId, view, onOpenItem, note }: ViewProps) {
   );
 }
 
-function GroupedView({ runId, view, onOpenItem, note }: ViewProps) {
+function GroupedView({ runId, view, onOpenItem, note, runState }: ViewProps) {
   const def = VIEW_DEFS[view]!;
   const s = useViewState();
   const { page, req } = useGroups(runId, view, s.f, s.attempt);
@@ -87,7 +89,7 @@ function GroupedView({ runId, view, onOpenItem, note }: ViewProps) {
       <LoadError page={page} onRetry={s.retry} />
       <GroupTable
         busy={page.state === "loading"}
-        empty={<EmptyRows f={s.f} loading={page.state === "loading"} onClear={() => s.set({ text: "", levels: [] })} />}
+        empty={<EmptyRows f={s.f} loading={page.state === "loading"} onClear={() => s.set({ text: "", levels: [] })} runState={runState} />}
         groups={ready?.groups ?? []}
         onOpen={(g) => onOpenItem({ module: g.module, itemId: g.itemId })}
         onSort={(x: Sort) => s.set({ sort: x.key, dir: x.dir })}
@@ -157,10 +159,10 @@ function Pager({ total, page, onPage }: { total: number; page: number; onPage: (
   );
 }
 
-function EmptyRows({ f, loading, onClear }: { f: RowFilter; loading: boolean; onClear: () => void }) {
+function EmptyRows({ f, loading, onClear, runState }: { f: RowFilter; loading: boolean; onClear: () => void; runState: RunState }) {
   const filtered = f.text !== "" || f.levels.length > 0;
   if (loading) return <p className="kit-empty" role="status">Loading…</p>;
-  if (!filtered) return <p className="kit-empty">Nothing found in this run.</p>;
+  if (!filtered) return <p className="kit-empty">{EMPTY_TABLE_TEXT[runState]}</p>;
   return (
     <div className="kit-empty">
       <p className="kit-empty__title">No rows match the filter.</p>

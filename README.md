@@ -136,7 +136,7 @@ choose a separate administrator account; you enter your password and MFA there, 
 
 | API | Permission | Used for |
 |---|---|---|
-| Microsoft Graph | Reports.Read.All | All sites from the SharePoint site usage report (beta, JSON) |
+| Microsoft Graph | Reports.Read.All | All sites from the SharePoint site usage report (beta; one CSV file, JSON pages if that fails) |
 | Microsoft Graph | ReportSettings.Read.All | Warn when the report hides site names |
 | Microsoft Graph | Sites.Read.All | Site details, libraries, label column |
 | Microsoft Graph | Files.Read.All | Shared items and their links |
