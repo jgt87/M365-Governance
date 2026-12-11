@@ -39,7 +39,9 @@ components:
 ## Overview
 Creative North Star: **"Audit ledger"**. A dense, grey working surface like a well-kept
 spreadsheet. Tables carry the page; colour appears only where a finding has a risk level
-(D-004). Light theme first; dark ships later, whole.
+(D-004). Light and dark themes, both whole: the page follows the computer's setting until the
+header button (kit ThemeToggle) sets one, which the browser keeps; `public/theme-init.js`
+applies a kept choice before the first paint.
 
 Tokens live in `src/styles/tokens.css` (copied from CommonShared `templates/tokens.css`).
 No hard-coded colours or sizes in components.

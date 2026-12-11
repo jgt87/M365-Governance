@@ -40,7 +40,7 @@ const DEFAULTS = { base: '', api: null, wait: 500, size: [1440, 900], brand: fal
 
 // The helpers a contract's test gets as h. Tokens are read through a probe element beside the one
 // measured, so a token redefined in a theme or a scope resolves as the element sees it.
-const HELP = (brand) => `window.__ec = (() => {
+export const HELP = (brand) => `window.__ec = (() => {
   const px = (v) => parseFloat(v) || 0;
   const cs = (e, p) => getComputedStyle(e, p);
   const seen = (e) => { if (!e || !e.isConnected) return false; const r = e.getBoundingClientRect(); const s = cs(e); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none'; };
@@ -152,8 +152,24 @@ const HELP = (brand) => `window.__ec = (() => {
   const srOnly = (e) => { const r = e.getBoundingClientRect(); const s = cs(e); return r.width <= 1 || r.height <= 1 || /rect\\(0/.test(s.clip) || /inset\\(50%\\)/.test(s.clipPath); };
   // A test's checks as small functions, each returning its problem text or a falsy value.
   const probe = (list) => list.map((f) => f()).filter(Boolean);
+  // A test's checks as a list of rows, kept in order: [bad, problem] (the problem a string, or a
+  // function when its text reads what bad guarded), or a problem string ('' for none). A checklist
+  // of rows keeps a test's branches in h, not in every contract.
+  const problem = (r) => { if (!Array.isArray(r)) return r; if (!r[0]) return ''; return typeof r[1] === 'function' ? r[1]() : r[1]; };
+  const rows = (list) => list.map(problem).filter(Boolean);
+  // Each element's rows from fn(e), every problem led by where the element is.
+  const per = (els, fn) => els.flatMap((e) => rows(fn(e)).map((x) => where(e) + ': ' + x));
   const each = async (els, fn) => { const out = []; for (const e of els) for (const x of await fn(e)) out.push(where(e) + ': ' + x); return out; };
-  return { px, cs, seen, exposed, modalOpen, navView, viewNavs, offNav, has, len, col, isCol, anyCol, near, in: inr, fs, fw, controlHeight, probe, name, where, textBox, key, pressBlocked, press, srOnly, wait, openFor, close, each, brand: ${brand ? 'true' : 'false'} };
+  // A size spec: a number is that size (near), [lo, hi] a range, [lo, hi, brandHi] a range whose top
+  // is brandHi in the brand register.
+  const brand = ${brand ? 'true' : 'false'};
+  const fits = (v, s) => { if (typeof s === 'number') return near(v, s); return inr(v, s[0], brand && s[2] ? s[2] : s[1]); };
+  // The type checks most contracts share, on a part that may be absent (then no problem):
+  // "label 15px", "label 15px at 400" (under weight w), "label 15px in rgb(…)" (off the token colour t).
+  const sized = (x, label, s) => (x && !fits(fs(x), s) ? label + ' ' + fs(x) + 'px' : '');
+  const weighed = (x, label, s, w = 600) => (x && (!fits(fs(x), s) || fw(x) < w) ? label + ' ' + fs(x) + 'px at ' + fw(x) : '');
+  const toned = (x, label, s, t) => (x && (!fits(fs(x), s) || !isCol(cs(x).color, t, x)) ? label + ' ' + fs(x) + 'px in ' + cs(x).color : '');
+  return { px, cs, seen, exposed, modalOpen, navView, viewNavs, offNav, has, len, col, isCol, anyCol, near, in: inr, fits, fs, fw, sized, weighed, toned, controlHeight, probe, rows, per, name, where, textBox, key, pressBlocked, press, srOnly, wait, openFor, close, each, brand };
 })(); true`;
 
 // With a modal open (a view's steps opened one), the page behind it is inert: focus and keys cannot
@@ -280,15 +296,25 @@ async function gallery(o) {
   const base = `http://127.0.0.1:${server.address().port}`;
   try {
     const { kept, stripped } = await galleryRun(o, base);
-    const untried = notChecked(kept, { only: o.only });
-    const holdsBare = picked({ only: o.only }).map((c) => c.tag).filter((t) => stripped.tried.has(t) && !stripped.problems.some((p) => p.includes(`[${t}]`)));
-    if (untried.length) console.log(`Not found in the gallery (${untried.length}):\n${untried.map((l) => '  ' + l).join('\n')}`);
-    if (kept.problems.length) console.log(`Broken on the kit (${kept.problems.length}):\n${kept.problems.map((l) => '  ' + l).join('\n')}`);
-    if (holdsBare.length) console.log(`Hold without the kit, so they prove nothing (${holdsBare.length}): ${holdsBare.join(', ')}`);
-    const good = !untried.length && !kept.problems.length && !holdsBare.length;
-    console.log(good ? `OK: all ${picked({ only: o.only }).length} element contracts hold on the kit gallery, and none holds without the kit.` : 'FAIL: see above.');
-    return good ? 0 : 1;
+    return galleryReport(o, kept, stripped);
   } finally { server.close(); }
+}
+
+/** The gallery verdict: every contract found and holding on the kit, none holding once it is stripped. */
+function galleryReport(o, kept, stripped) {
+  const untried = notChecked(kept, { only: o.only });
+  const holdsBare = picked({ only: o.only }).map((c) => c.tag).filter((t) => stripped.tried.has(t) && !stripped.problems.some((p) => p.includes(`[${t}]`)));
+  printFindings(untried, kept.problems, holdsBare);
+  const good = !untried.length && !kept.problems.length && !holdsBare.length;
+  console.log(good ? `OK: all ${picked({ only: o.only }).length} element contracts hold on the kit gallery, and none holds without the kit.` : 'FAIL: see above.');
+  return good ? 0 : 1;
+}
+
+function printFindings(untried, broken, holdsBare) {
+  const list = (lines) => lines.map((l) => '  ' + l).join('\n');
+  if (untried.length) console.log(`Not found in the gallery (${untried.length}):\n${list(untried)}`);
+  if (broken.length) console.log(`Broken on the kit (${broken.length}):\n${list(broken)}`);
+  if (holdsBare.length) console.log(`Hold without the kit, so they prove nothing (${holdsBare.length}): ${holdsBare.join(', ')}`);
 }
 
 // ---------- command line ----------

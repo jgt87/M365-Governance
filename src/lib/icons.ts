@@ -28,6 +28,8 @@ export const ICON_NAMES = [
   "circle-check",
   "id-card",
   "building-2",
+  "sun",
+  "moon",
   "package",
   "user-round",
 ] as const;

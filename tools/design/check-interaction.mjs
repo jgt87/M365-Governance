@@ -120,10 +120,22 @@ const MOD = { ctrl: 2, shift: 8 };
 const KEYS = { Escape: [27, 'Escape'], Tab: [9, 'Tab'], ArrowDown: [40, 'ArrowDown'], ArrowRight: [39, 'ArrowRight'], F10: [121, 'F10'], Shift: [16, 'ShiftLeft'], '+': [187, 'Equal'] };
 const mouse = (c, type, x, y, o = {}) => c.page.S('Input.dispatchMouseEvent', { type, x, y, button: 'none', ...o });
 
-async function click(c, { x, y }, button = 'left') {
+/** The pointer moved to { x, y } and a button pressed there, not released. */
+async function down(c, { x, y }, button = 'left') {
   await mouse(c, 'mouseMoved', x, y);
   await mouse(c, 'mousePressed', x, y, { button, buttons: button === 'left' ? 1 : 2, clickCount: 1 });
-  await mouse(c, 'mouseReleased', x, y, { button, buttons: 0, clickCount: 1 });
+}
+
+const up = (c, { x, y }, button = 'left') => mouse(c, 'mouseReleased', x, y, { button, buttons: 0, clickCount: 1 });
+
+/** A press and release at one spot, with no wait after it. */
+async function tap(c, at, button = 'left') {
+  await down(c, at, button);
+  await up(c, at, button);
+}
+
+async function click(c, at, button = 'left') {
+  await tap(c, at, button);
   await c.page.wait(c.cfg.settle);
 }
 
@@ -143,6 +155,7 @@ const ev = async (c, expr) => { await c.page.js(LIB); return c.page.js(expr); };
 const say = (c, tier, tag, text) => { c.out.tried.add(tag); c.out[tier].push(`${c.view.name}  [${tag}]  ${text}`); };
 const tried = (c, tag) => { c.out.tried.add(tag); c.out.checks++; };
 const skip = (c, tag, why) => { if (!c.out.skipped.has(tag)) c.out.skipped.set(tag, why); };
+const skipAll = (c, tags, why) => { for (const tag of tags) skip(c, tag, why); };
 
 async function fresh(c, size = c.cfg.size) {
   await open(c.page, c.cfg, c.view, size);
@@ -158,12 +171,23 @@ async function openNth(c, auto, extra, i, size) {
   return t;
 }
 
+/** openNth, then what `state` reads of the overlay it opened: { t, s }, or null with no i-th trigger. */
+async function openWith(c, auto, state, extra, i, size) {
+  const t = await openNth(c, auto, extra, i, size);
+  return t && { t, s: await ev(c, state) };
+}
+
 const count = async (c, auto, extra = []) => {
   await fresh(c);
   return Math.min(c.cfg.triggers, await ev(c, `__ic.list(${J(auto)}, ${J(extra)}).length`));
 };
 const gone = (k) => `!__ic.seen(__ic.marked(${J(k)}))`;
 const moved = (a, b) => ['x', 'y', 'w', 'h'].some((k) => Math.abs(a[k] - b[k]) > 0.5);
+const FOCUS_BACK = `document.activeElement === __ic.marked('trigger')`;
+/** The marked element focused by script: true when focus landed in it. */
+const focusMarked = (k) => `(() => { const e = __ic.marked(${J(k)}); e.focus(); return e.contains(document.activeElement); })()`;
+/** The i-th match taken as `k`, with a quiet spot away from it to rest the pointer on. */
+const takeWithRest = (sel, i, k) => `(() => { const b = __ic.take(${J(sel)}, [], ${i}, ${J(k)}); return b && { ...b, rest: __ic.quiet([__ic.marked(${J(k)})]) }; })()`;
 
 // ---------- menus ----------
 
@@ -171,11 +195,18 @@ const MENU_STATE = `(() => { const p = __ic.popup(); if (!p) return null; __ic.m
   // Layout height (offsetHeight), not the drawn box: a menu that opens with a scale reads short mid-animation (7 Dec 2026).
   const rows = [...p.querySelectorAll('[role^=menuitem], [role=option]')].filter(__ic.seen).map((e) => Math.round(e.offsetHeight ?? e.getBoundingClientRect().height));
   return { ...__ic.box(p), rows, vw: innerWidth, vh: innerHeight }; })()`;
+
+/** Esc also puts focus back on the trigger. */
+async function escFocusBack(c, t) {
+  if (!(await ev(c, FOCUS_BACK))) say(c, 'problems', 'menu', `"${t.name}": after Esc, focus does not return to the trigger`);
+}
+
+// Each way to close a menu; `spot`: it acts on a quiet spot outside the menu, so needs one.
 const CLOSERS = [
-  ['menu', 'Esc', (c) => press(c, 'Escape')],
-  ['menu', 'Tab', (c) => press(c, 'Tab')],
-  ['menu', 'an outside pointerdown', (c, q) => click(c, q)],
-  ['menu-wheel', 'the wheel', async (c, q) => { await wheel(c, q, 120); await c.page.wait(c.cfg.settle); }],
+  { tag: 'menu', how: 'Esc', act: (c) => press(c, 'Escape'), after: escFocusBack },
+  { tag: 'menu', how: 'Tab', act: (c) => press(c, 'Tab') },
+  { tag: 'menu', how: 'an outside pointerdown', act: (c, q) => click(c, q), spot: true },
+  { tag: 'menu-wheel', how: 'the wheel', act: async (c, q) => { await wheel(c, q, 120); await c.page.wait(c.cfg.settle); }, spot: true },
 ];
 
 function clampProblem(m) {
@@ -184,9 +215,9 @@ function clampProblem(m) {
 }
 
 async function menuAt(c, i, extra) {
-  const t = await openNth(c, MENU_TRIGGERS, extra, i);
-  if (!t) return;
-  const m = await ev(c, MENU_STATE);
+  const o = await openWith(c, MENU_TRIGGERS, MENU_STATE, extra, i);
+  if (!o) return;
+  const { t, s: m } = o;
   if (!m) { say(c, 'judge', 'menu', `"${t.name}" opened no visible role=menu or role=listbox`); return; }
   tried(c, 'menu');
   tried(c, 'menu-rows');
@@ -198,31 +229,30 @@ async function menuAt(c, i, extra) {
   if (!(await ev(c, `(() => { const p = __ic.marked('popup'); const a = document.activeElement; return !!(p && (p.contains(a) || (a && a.getAttribute('aria-activedescendant')))); })()`))) {
     say(c, 'problems', 'menu', `"${t.name}": ArrowDown does not move into the menu`);
   }
-  for (const [tag, how, act] of CLOSERS) await menuCloses(c, i, extra, tag, how, act);
+  for (const closer of CLOSERS) await menuCloses(c, i, extra, closer);
   await menuNarrow(c, i, extra);
 }
 
-async function menuCloses(c, i, extra, tag, how, act) {
-  const t = await openNth(c, MENU_TRIGGERS, extra, i);
-  if (!t || !(await ev(c, MENU_STATE))) return;
+async function menuCloses(c, i, extra, { tag, how, act, spot, after }) {
+  const o = await openWith(c, MENU_TRIGGERS, MENU_STATE, extra, i);
+  if (!o?.s) return;
   const q = await ev(c, `__ic.quiet([__ic.marked('trigger'), __ic.marked('popup')])`);
-  if (!q && how !== 'Esc' && how !== 'Tab') { skip(c, tag, 'no quiet spot outside the menu to press or wheel on'); return; }
+  if (spot && !q) { skip(c, tag, 'no quiet spot outside the menu to press or wheel on'); return; }
   await act(c, q);
   tried(c, tag);
-  if (!(await ev(c, gone('popup')))) { say(c, 'problems', tag, `"${t.name}": ${how} leaves the menu open`); return; }
-  if (how === 'Esc' && !(await ev(c, `document.activeElement === __ic.marked('trigger')`))) say(c, 'problems', 'menu', `"${t.name}": after Esc, focus does not return to the trigger`);
+  if (!(await ev(c, gone('popup')))) { say(c, 'problems', tag, `"${o.t.name}": ${how} leaves the menu open`); return; }
+  if (after) await after(c, o.t);
 }
 
 async function menuNarrow(c, i, extra) {
-  const t = await openNth(c, MENU_TRIGGERS, extra, i, c.cfg.narrow);
-  const m = t && (await ev(c, MENU_STATE));
-  if (m && clampProblem(m)) say(c, 'problems', 'menu-clamp', `"${t.name}": ${clampProblem(m)}`);
+  const o = await openWith(c, MENU_TRIGGERS, MENU_STATE, extra, i, c.cfg.narrow);
+  if (o?.s && clampProblem(o.s)) say(c, 'problems', 'menu-clamp', `"${o.t.name}": ${clampProblem(o.s)}`);
 }
 
 async function menus(c) {
   const extra = c.view.menus ?? [];
   const n = await count(c, MENU_TRIGGERS, extra);
-  if (!n) { for (const tag of ['menu', 'menu-rows', 'menu-wheel', 'menu-clamp']) skip(c, tag, 'no menu trigger (aria-haspopup) on any view'); return; }
+  if (!n) { skipAll(c, ['menu', 'menu-rows', 'menu-wheel', 'menu-clamp'], 'no menu trigger (aria-haspopup) on any view'); return; }
   for (let i = 0; i < n; i++) await menuAt(c, i, extra);
 }
 
@@ -234,12 +264,18 @@ const DIALOG_STATE = `(() => { const d = __ic.dialog(); if (!d) return null; __i
   const gap = Math.max(0, db.x - (tb.x + tb.w), tb.x - (db.x + db.w)) + Math.max(0, db.y - (tb.y + tb.h), tb.y - (db.y + db.h));
   return { label, modal: d.matches(':modal') || d.getAttribute('aria-modal') === 'true', anchored: gap <= 24, n: __ic.focusables(d).length }; })()`;
 
-/** A non-modal role=dialog beside its trigger is a popover: it closes on Esc with focus back on
- *  the trigger, and keeps no trap, name or layout rule of a dialog. */
-async function popoverAt(c, t) {
+/** Esc closes the open dialog or popover (`open`: the problem when it stays), and focus goes back
+ *  to its trigger (`what`: the thing that closed). */
+async function escCloses(c, t, open, what) {
   await press(c, 'Escape');
-  if (!(await ev(c, gone('dialog')))) say(c, 'problems', 'dialog', `"${t.name}": Esc leaves the popover open`);
-  else if (!(await ev(c, `document.activeElement === __ic.marked('trigger')`))) say(c, 'problems', 'dialog', `"${t.name}": focus does not return to "${t.name}" after its popover closes`);
+  if (!(await ev(c, gone('dialog')))) say(c, 'problems', 'dialog', `"${t.name}": ${open}`);
+  else if (!(await ev(c, FOCUS_BACK))) say(c, 'problems', 'dialog', `"${t.name}": focus does not return to "${t.name}" after ${what} closes`);
+}
+
+/** A modal dialog is modal and has a name. */
+function dialogFaults(c, t, d) {
+  if (!d.modal) say(c, 'problems', 'dialog', `"${t.name}": the dialog is not modal (native showModal() or aria-modal="true")`);
+  if (!d.label) say(c, 'problems', 'dialog', `"${t.name}": the dialog has no name (aria-labelledby or aria-label)`);
 }
 
 /** Tab through every focusable in the dialog and two more: focus must stay inside. */
@@ -251,18 +287,17 @@ async function tabTrap(c, t, n) {
 }
 
 async function dialogAt(c, i, extra) {
-  const t = await openNth(c, DIALOG_TRIGGERS, extra, i);
-  if (!t) return;
-  const d = await ev(c, DIALOG_STATE);
+  const o = await openWith(c, DIALOG_TRIGGERS, DIALOG_STATE, extra, i);
+  if (!o) return;
+  const { t, s: d } = o;
   if (!d) { say(c, 'judge', 'dialog', `"${t.name}" opened no visible dialog`); return; }
   tried(c, 'dialog');
-  if (!d.modal && d.anchored) { await popoverAt(c, t); return; }
-  if (!d.modal) say(c, 'problems', 'dialog', `"${t.name}": the dialog is not modal (native showModal() or aria-modal="true")`);
-  if (!d.label) say(c, 'problems', 'dialog', `"${t.name}": the dialog has no name (aria-labelledby or aria-label)`);
+  // A non-modal role=dialog beside its trigger is a popover: it closes on Esc with focus back on
+  // the trigger, and keeps no trap, name or layout rule of a dialog.
+  if (!d.modal && d.anchored) { await escCloses(c, t, 'Esc leaves the popover open', 'its popover'); return; }
+  dialogFaults(c, t, d);
   await tabTrap(c, t, d.n);
-  await press(c, 'Escape');
-  if (!(await ev(c, gone('dialog')))) say(c, 'problems', 'dialog', `"${t.name}": Esc does not close the dialog`);
-  else if (!(await ev(c, `document.activeElement === __ic.marked('trigger')`))) say(c, 'problems', 'dialog', `"${t.name}": focus does not return to "${t.name}" after the dialog closes`);
+  await escCloses(c, t, 'Esc does not close the dialog', 'the dialog');
   await dialogLayout(c, i, extra);
 }
 
@@ -282,8 +317,9 @@ const DIALOG_LAYOUT = `(() => { const d = __ic.marked('dialog'); const db = __ic
   return { scrolls, closer: !!closer, inHeader, tabs, h: db.h, headMoves: moves(head), footMoves: moves(foot) }; })()`;
 
 async function dialogLayout(c, i, extra) {
-  const t = await openNth(c, DIALOG_TRIGGERS, extra, i);
-  if (!t || !(await ev(c, DIALOG_STATE))) return;
+  const o = await openWith(c, DIALOG_TRIGGERS, DIALOG_STATE, extra, i);
+  if (!o?.s) return;
+  const { t } = o;
   const l = await ev(c, DIALOG_LAYOUT);
   tried(c, 'dialog-scroll');
   if (l.scrolls > 1) say(c, 'problems', 'dialog-scroll', `"${t.name}": ${l.scrolls} scroll areas in one dialog`);
@@ -307,14 +343,14 @@ async function tabHeights(c, t, tabs) {
 async function dialogs(c) {
   const extra = c.view.dialogs ?? [];
   const n = await count(c, DIALOG_TRIGGERS, extra);
-  if (!n) { for (const tag of ['dialog', 'dialog-scroll']) skip(c, tag, 'no dialog trigger (aria-haspopup="dialog" or a view\'s "dialogs")'); return; }
+  if (!n) { skipAll(c, ['dialog', 'dialog-scroll'], 'no dialog trigger (aria-haspopup="dialog" or a view\'s "dialogs")'); return; }
   for (let i = 0; i < n; i++) await dialogAt(c, i, extra);
 }
 
 // ---------- tooltips ----------
 
 async function tooltipAt(c, i) {
-  const t = await ev(c, `(() => { const b = __ic.take(${J(TIP_HOSTS)}, [], ${i}, 'tip'); return b && { ...b, rest: __ic.quiet([__ic.marked('tip')]) }; })()`);
+  const t = await ev(c, takeWithRest(TIP_HOSTS, i, 'tip'));
   if (!t || !t.rest) return false;
   await mouse(c, 'mouseMoved', t.rest.x, t.rest.y);
   await c.page.wait(700);
@@ -413,15 +449,14 @@ function pressFault(b, d) {
 }
 
 async function pressAt(c, i) {
-  const t = await ev(c, `(() => { const b = __ic.take(${J(PRESSABLE)}, [], ${i}, 'press'); return b && { ...b, rest: __ic.quiet([__ic.marked('press')]) }; })()`);
+  const t = await ev(c, takeWithRest(PRESSABLE, i, 'press'));
   if (!t || !t.rest) return;
   const before = await ev(c, PRESS_STATE);
-  await mouse(c, 'mouseMoved', t.cx, t.cy);
-  await mouse(c, 'mousePressed', t.cx, t.cy, { button: 'left', buttons: 1, clickCount: 1 });
+  await down(c, { x: t.cx, y: t.cy });
   await c.page.wait(200);
   const during = await ev(c, PRESS_STATE);
   await mouse(c, 'mouseMoved', t.rest.x, t.rest.y, { buttons: 1 });
-  await mouse(c, 'mouseReleased', t.rest.x, t.rest.y, { button: 'left', buttons: 0, clickCount: 1 });
+  await up(c, t.rest);
   tried(c, 'press-paint');
   const fault = pressFault(before, during);
   if (fault) say(c, 'problems', 'press-paint', `pressing "${t.name}" ${fault}; press feedback only paints`);
@@ -462,8 +497,7 @@ async function dragPointer(c, sel) {
   tried(c, 'drag-cursor');
   if (!/grab|move/.test(a.cursor)) say(c, 'problems', 'drag-cursor', `"${sel}" shows "${a.cursor}" at rest (grab, or move for a selected object)`);
   const step = (dx) => mouse(c, 'mouseMoved', a.cx + dx, a.cy, { button: 'left', buttons: 1 });
-  await mouse(c, 'mouseMoved', a.cx, a.cy);
-  await mouse(c, 'mousePressed', a.cx, a.cy, { button: 'left', buttons: 1, clickCount: 1 });
+  await down(c, { x: a.cx, y: a.cy });
   await step(2);
   await c.page.wait(60);
   tried(c, 'drag-threshold');
@@ -472,7 +506,7 @@ async function dragPointer(c, sel) {
   await c.page.wait(60);
   const after = await ev(c, `__ic.box(__ic.marked('drag'))`);
   const cursor = await ev(c, CURSORS);
-  await mouse(c, 'mouseReleased', a.cx + 14, a.cy, { button: 'left', buttons: 0, clickCount: 1 });
+  await up(c, { x: a.cx + 14, y: a.cy });
   if (!moved(a, after)) say(c, 'judge', 'drag-threshold', `"${sel}" did not move after 14px: is it draggable on this view?`);
   else if (!/grabbing/.test(cursor)) say(c, 'problems', 'drag-cursor', `"${sel}": no grabbing cursor while dragging (${cursor})`);
 }
@@ -484,7 +518,7 @@ async function dragKeys(c, sel) {
   const a = await ev(c, markSel(sel, 'drag'));
   if (!a) return;
   tried(c, 'drag-keyboard');
-  const focused = await ev(c, `(() => { const e = __ic.marked('drag'); e.focus(); return e.contains(document.activeElement); })()`);
+  const focused = await ev(c, focusMarked('drag'));
   if (!focused) {
     if (!(await ev(c, MOVE_BUTTONS))) say(c, 'problems', 'drag-keyboard', `"${sel}" takes no focus and the view has no move buttons: the drag has no keyboard or button path`);
     return;
@@ -496,10 +530,11 @@ async function dragKeys(c, sel) {
 async function drags(c) {
   const list = c.view.drag ?? [];
   for (const sel of list) { await fresh(c); await dragPointer(c, sel); await dragKeys(c, sel); }
-  if (!list.length) for (const tag of ['drag-threshold', 'drag-cursor', 'drag-keyboard']) skip(c, tag, 'no view lists "drag" selectors in design-check.json');
+  if (!list.length) skipAll(c, ['drag-threshold', 'drag-cursor', 'drag-keyboard'], 'no view lists "drag" selectors in design-check.json');
 }
 
-const width = (z) => `__ic.box(document.querySelector(${J(z.content)})).w`;
+const contentBox = (z) => `__ic.box(document.querySelector(${J(z.content)}))`;
+const width = (z) => `${contentBox(z)}.w`;
 
 async function wheelMany(c, at, n, deltaY, modifiers) {
   for (let k = 0; k < n; k++) await wheel(c, at, deltaY, modifiers);
@@ -520,28 +555,39 @@ async function zoomLimits(c, z, at, w0) {
   else if (inA / w0 > 25 || w0 / outA > 12) say(c, 'problems', 'zoom-clamp', `the zoom runs ×${(outA / w0).toFixed(2)}–×${(inA / w0).toFixed(1)}, past the widest range the rule allows (0.1–20)`);
 }
 
-async function zoom(c) {
-  const z = c.view.zoom;
-  if (!z) { for (const tag of ['wheel-pan', 'zoom-clamp']) skip(c, tag, 'no view has a "zoom" { selector, content } in design-check.json'); return; }
-  await fresh(c);
-  const a = await ev(c, markSel(z.selector, 'zoom'));
-  if (!a) { say(c, 'judge', 'zoom-clamp', `"${z.selector}" is not on the view`); return; }
-  const b0 = await ev(c, `__ic.box(document.querySelector(${J(z.content)}))`);
-  await wheel(c, { x: a.cx, y: a.cy }, 120, MOD.shift);
+/** Shift + wheel over the surface pans the content sideways and keeps its size. */
+async function wheelPan(c, z, at, b0) {
+  await wheel(c, at, 120, MOD.shift);
   await c.page.wait(c.cfg.settle);
-  const b1 = await ev(c, `__ic.box(document.querySelector(${J(z.content)}))`);
+  const b1 = await ev(c, contentBox(z));
   tried(c, 'wheel-pan');
   if (Math.abs(b1.w - b0.w) > 0.5) say(c, 'problems', 'wheel-pan', 'Shift + wheel zooms; it pans sideways');
   else if (Math.abs(b1.x - b0.x) < 0.5) say(c, 'judge', 'wheel-pan', 'Shift + wheel does not pan sideways');
-  await fresh(c);
-  await ev(c, markSel(z.selector, 'zoom'));
-  await zoomLimits(c, z, { x: a.cx, y: a.cy }, b0.w);
+}
+
+/** "+" on the focused surface steps the zoom ×1.2. */
+async function plusStep(c, z, w0) {
   await fresh(c);
   await ev(c, `(${markSel(z.selector, 'zoom')}, __ic.marked('zoom').focus(), true)`);
   await press(c, '+');
-  const r = (await ev(c, width(z))) / b0.w;
+  const r = (await ev(c, width(z))) / w0;
   if (Math.abs(r - 1) < 0.01) say(c, 'problems', 'zoom-clamp', '"+" does not zoom (it steps ×1.2)');
   else if (r < 1.1 || r > 1.3) say(c, 'problems', 'zoom-clamp', `"+" steps ×${r.toFixed(2)} (the rule is ×1.2)`);
+}
+
+async function zoom(c) {
+  const z = c.view.zoom;
+  if (!z) { skipAll(c, ['wheel-pan', 'zoom-clamp'], 'no view has a "zoom" { selector, content } in design-check.json'); return; }
+  await fresh(c);
+  const a = await ev(c, markSel(z.selector, 'zoom'));
+  if (!a) { say(c, 'judge', 'zoom-clamp', `"${z.selector}" is not on the view`); return; }
+  const at = { x: a.cx, y: a.cy };
+  const b0 = await ev(c, contentBox(z));
+  await wheelPan(c, z, at, b0);
+  await fresh(c);
+  await ev(c, markSel(z.selector, 'zoom'));
+  await zoomLimits(c, z, at, b0.w);
+  await plusStep(c, z, b0.w);
 }
 
 async function contextAt(c, sel) {
@@ -552,7 +598,7 @@ async function contextAt(c, sel) {
   tried(c, 'context-menu');
   if (!(await ev(c, '!!__ic.popup()'))) say(c, 'problems', 'context-menu', `right-click on "${sel}" opens no menu of the app's own (role=menu)`);
   await fresh(c);
-  const focused = await ev(c, `(${markSel(sel, 'ctx')}, (() => { const e = __ic.marked('ctx'); e.focus(); return e.contains(document.activeElement); })())`);
+  const focused = await ev(c, `(${markSel(sel, 'ctx')}, ${focusMarked('ctx')})`);
   tried(c, 'context-key');
   if (!focused) { say(c, 'problems', 'context-key', `"${sel}" takes no focus, so Shift+F10 cannot open its menu`); return; }
   await press(c, 'F10', MOD.shift);
@@ -562,7 +608,7 @@ async function contextAt(c, sel) {
 async function contextMenus(c) {
   const list = c.view.contextMenu ?? [];
   for (const sel of list) await contextAt(c, sel);
-  if (!list.length) for (const tag of ['context-menu', 'context-key']) skip(c, tag, 'no view lists "contextMenu" selectors in design-check.json');
+  if (!list.length) skipAll(c, ['context-menu', 'context-key'], 'no view lists "contextMenu" selectors in design-check.json');
 }
 
 // ---------- lazy panels, highlights ----------
@@ -579,22 +625,27 @@ const PANEL_STATE = `(() => { const t = __ic.marked('trigger'); const id = t && 
   const filled = p.innerText.trim().length > 0 || !!p.querySelector('img, svg, canvas, video, input, select, textarea, button');
   return { blank: !busy && !filled, filled }; })()`;
 
+/** The panel read every 50ms for up to 1.5s, until it fills: how many reads found it blank,
+ *  whether it filled, and whether a panel showed at all. */
+async function watchPanel(c) {
+  const w = { blank: 0, filled: false, seen: false };
+  for (let k = 0; k < 30 && !w.filled; k++) {
+    const s = await ev(c, PANEL_STATE);
+    if (s) { w.seen = true; w.filled = s.filled; w.blank += s.blank ? 1 : 0; }
+    if (!w.filled) await c.page.wait(50);
+  }
+  return w;
+}
+
 async function lazyAt(c, i) {
   await fresh(c);
   const t = await ev(c, `__ic.take(${J(PANEL_TRIGGERS)}, [], ${i}, 'trigger')`);
   if (!t) return;
-  await mouse(c, 'mouseMoved', t.cx, t.cy);
-  await mouse(c, 'mousePressed', t.cx, t.cy, { button: 'left', buttons: 1, clickCount: 1 });
-  await mouse(c, 'mouseReleased', t.cx, t.cy, { button: 'left', buttons: 0, clickCount: 1 });
-  let blank = 0, filled = false, seenPanel = false;
-  for (let k = 0; k < 30 && !filled; k++) {
-    const s = await ev(c, PANEL_STATE);
-    if (s) { seenPanel = true; filled = s.filled; if (s.blank) blank++; }
-    if (!filled) await c.page.wait(50);
-  }
-  if (!seenPanel) return;
+  await tap(c, { x: t.cx, y: t.cy });
+  const w = await watchPanel(c);
+  if (!w.seen) return;
   tried(c, 'lazy-loading');
-  if (blank && filled) say(c, 'problems', 'lazy-loading', `"${t.name}" shows an empty panel for about ${blank * 50}ms before its content (show a loading state)`);
+  if (w.blank && w.filled) say(c, 'problems', 'lazy-loading', `"${t.name}" shows an empty panel for about ${w.blank * 50}ms before its content (show a loading state)`);
 }
 
 async function lazyPanels(c) {

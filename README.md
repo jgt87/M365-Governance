@@ -39,6 +39,7 @@ port 5231 sends `/api` to the server on port 5230.
 - Scan sites: paste site addresses or import a CSV (at most 5,000), or "Scan this site again".
 - Runs: each run is one SQLite file in `data/runs/` (an install: `%LOCALAPPDATA%\M365 Governance\data\runs`); pick one in the header.
 - Findings, Sharing links and Broad access show one row per site with a tag per kind of finding; expand a site to see where each one is.
+- Light and dark theme: it follows the computer's setting; the header button switches and keeps one.
 - Filters, sorting, a site detail panel and CSV export in every view; tables load one page at a
   time from the server and fill the window.
 - Licenses (module `licenses`, off by default): every subscribed product with licenses bought,

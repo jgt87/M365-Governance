@@ -19,6 +19,9 @@ const REGEX_AFTER = new Set(['(', ',', '=', ':', '[', '!', '&', '|', '?', '{', '
 // Where a `<` starts a JSX element rather than comparing or opening type arguments.
 const JSX_AFTER = new Set(['(', ',', '=', ':', '[', '!', '?', '{', ';', '=>', '&&', '||', '??', 'return', 'default',
   'yield', 'await', 'case']);
+// Lookup tables have no prototype: a plain object made a `toString` or `constructor` token an opening
+// bracket, which shifted every pair after it and hid the file's later functions (a test audit, 24 Nov 2026).
+const table = (o) => Object.assign(Object.create(null), o);
 
 const prevTok = (s) => (s.toks.length ? s.toks[s.toks.length - 1].v : ';');
 // nl: a line break since the previous token (a statement may end there, ASI); tpl: how deep inside
@@ -38,28 +41,36 @@ const advance = (s, to, text = false) => {
   }
   s.i = Math.min(to, s.src.length);
 };
+// The index after the char at k in a string, template or regex: a backslash escapes the next char.
+const pastChar = (src, k) => k + (src[k] === '\\' ? 2 : 1);
+const lineEnds = (src, k) => k >= src.length || src[k] === '\n';
 // Skips to the char after the closing quote (or the line end for a broken string).
 function skipQuoted(s, quote) {
   let k = s.i + 1;
-  while (k < s.src.length && s.src[k] !== quote && s.src[k] !== '\n') k += s.src[k] === '\\' ? 2 : 1;
+  while (!lineEnds(s.src, k) && s.src[k] !== quote) k = pastChar(s.src, k);
   advance(s, k + 1, true);
 }
+const templateStops = (src, k) => src[k] === '`' || src.startsWith('${', k);
 // Inside a template literal: to the closing backtick, or into a ${ expression.
 function templatePart(s) {
   let k = s.i;
-  while (k < s.src.length && s.src[k] !== '`' && !(s.src[k] === '$' && s.src[k + 1] === '{')) k += s.src[k] === '\\' ? 2 : 1;
+  while (k < s.src.length && !templateStops(s.src, k)) k = pastChar(s.src, k);
   const open = s.src[k] === '$';
   advance(s, k + (open ? 2 : 1), true);
   endLast(s);
   if (open) { s.depth++; s.tpl.push(s.depth); }
 }
-function skipRegex(s) {
-  let k = s.i + 1, inClass = false;
-  while (k < s.src.length && s.src[k] !== '\n' && (inClass || s.src[k] !== '/')) {
-    if (s.src[k] === '[') inClass = true; else if (s.src[k] === ']') inClass = false;
-    k += s.src[k] === '\\' ? 2 : 1;
+// A regex literal's body from k: to its closing `/` (one inside a [class] does not close it) or the line end.
+function regexBodyEnd(src, k) {
+  let inClass = false;
+  while (!lineEnds(src, k) && (inClass || src[k] !== '/')) {
+    if (src[k] === '[') inClass = true; else if (src[k] === ']') inClass = false;
+    k = pastChar(src, k);
   }
-  k++;
+  return k;
+}
+function skipRegex(s) {
+  let k = regexBodyEnd(s.src, s.i + 1) + 1;
   while (/[a-z]/i.test(s.src[k] || '')) k++;
   advance(s, k, true);
 }
@@ -86,7 +97,7 @@ function jsxStarts(s) {
   if (!mt) return false;
   if (mt[1]) return true;
   if (s.src.startsWith('extends', TAG.lastIndex - 1)) return false;
-  if (mt[3] === '/' || mt[3] === '{' || /[A-Za-z_$]/.test(mt[3])) return true;
+  if (/[\/{A-Za-z_$]/.test(mt[3])) return true; // an attribute, `/>` or `{` follows the name
   return mt[3] === '>' && s.src.includes(`</${mt[2]}>`, s.i);
 }
 function skipTypeArguments(s) {
@@ -100,17 +111,18 @@ function jsxContainer(s) {
   s.i++;
   run(s, s.depth);
 }
+function jsxQuoted(s) {
+  const e = s.src.indexOf(s.src[s.i], s.i + 1);
+  advance(s, e < 0 ? s.src.length : e + 1, true);
+}
+const jsxText = (s) => advance(s, s.i + 1, true);
+const JSX_PIECES = table({ '{': jsxContainer, '<': jsxElement, '"': jsxQuoted, "'": jsxQuoted });
 // One piece of an opening tag: an { } expression, a quoted value, an element as a value, or one char.
 function jsxAttributePiece(s, c) {
-  const d = s.src[s.i + 1];
-  if (c === '/' && d === '/') lineComment(s); // comments may sit between attributes
-  else if (c === '/' && d === '*') blockComment(s);
-  else if (c === '{') jsxContainer(s);
-  else if (c === '<') jsxElement(s);
-  else if (c === '"' || c === "'") {
-    const e = s.src.indexOf(c, s.i + 1);
-    advance(s, e < 0 ? s.src.length : e + 1, true);
-  } else advance(s, s.i + 1, true);
+  const pair = s.src.slice(s.i, s.i + 2);
+  if (pair === '//') lineComment(s); // comments may sit between attributes
+  else if (pair === '/*') blockComment(s);
+  else (JSX_PIECES[c] || jsxText)(s);
 }
 /** The opening tag's attributes; true when it closes itself (`/>`). */
 function jsxAttributes(s) {
@@ -132,7 +144,7 @@ function jsxChildren(s) {
     const c = s.src[s.i];
     if (c === '{') jsxContainer(s);
     else if (c === '<') jsxElement(s);
-    else advance(s, s.i + 1, true);
+    else jsxText(s);
   }
 }
 // The element is one bracket pair of tokens (<jsx ... jsx>) around the tokens of its { } expressions.
@@ -184,9 +196,6 @@ function scan(src) {
 export const tokenize = (src) => scan(src).toks;
 
 // ---------- brackets ----------
-// No prototype: a plain object made a `toString` or `constructor` token an opening bracket, which
-// shifted every pair after it and hid the file's later functions (a test audit, 24 Nov 2026).
-const table = (o) => Object.assign(Object.create(null), o);
 const OPEN = table({ '(': ')', '[': ']', '{': '}', '<jsx': 'jsx>' });
 const CLOSE = new Set(Object.values(OPEN));
 // match: the other bracket of each pair (-1 for none); parent: the innermost open bracket around each token.
@@ -204,13 +213,14 @@ const tok = (c, i) => (i >= 0 && c.toks[i] ? c.toks[i].v : undefined);
 
 // ---------- types: what a type annotation, alias or interface covers ----------
 const ANGLE = table({ '<': 1, '>': -1, '>>': -2, '>>>': -3 });
+const ANGLE_STOP = new Set([...CLOSE, ';']);
 /** The `>` that closes the `<` at j, or -1 when it is a comparison. */
 function angleEnd(c, j) {
   let depth = 0;
-  for (let k = j; k < c.toks.length && k < j + 400; k++) {
+  for (let k = j; k < Math.min(c.toks.length, j + 400); k++) {
     const t = c.toks[k].v;
     if (OPEN[t] && c.m[k] > k) { k = c.m[k]; continue; }
-    if (CLOSE.has(t) || t === ';') return -1;
+    if (ANGLE_STOP.has(t)) return -1;
     depth += ANGLE[t] || 0;
     if (depth <= 0) return k;
   }
@@ -219,19 +229,24 @@ function angleEnd(c, j) {
 // Tokens that need a type after them, inside a type.
 const TYPE_OPS = new Set(['|', '&', '=>', 'keyof', 'typeof', 'readonly', 'unique', 'infer', 'extends', '?', ':', '.',
   'is', 'asserts', 'new', 'abstract', '-', '+', '...']);
+const OPERAND_OPEN = new Set(['(', '{']);
+// Past a bracket pair (or <type arguments>) whose close is at e: [the next index, no type must
+// follow], or null when it does not close (e < 0).
+const pairStep = (e) => (e < 0 ? null : [e + 1, false]);
 /** One step through a type from token j: [the next index, whether a type must follow], or null at its end.
  *  `operand`: a type must come here, so a ( or { opens one (else a { is the body after a return type). */
 function typeStep(c, j, operand) {
   const v = c.toks[j].v;
-  if (v === '<') { const e = angleEnd(c, j); return e < 0 ? null : [e + 1, false]; }
-  if (v === '[' || ((v === '(' || v === '{') && operand)) return c.m[j] < 0 ? null : [c.m[j] + 1, false];
+  if (v === '<') return pairStep(angleEnd(c, j));
+  if (v === '[' || (operand && OPERAND_OPEN.has(v))) return pairStep(c.m[j]);
   if (TYPE_OPS.has(v)) return [j + 1, true];
   return operand ? [j + 1, false] : null;
 }
 /** The first token after the type that starts at j. In an arrow's return type, `=>` ends it. */
 function typeEnd(c, j, arrow) {
   let operand = true;
-  while (j < c.toks.length && !(arrow && !operand && c.toks[j].v === '=>')) {
+  const arrowEnds = (k) => arrow && !operand && c.toks[k].v === '=>';
+  while (j < c.toks.length && !arrowEnds(j)) {
     const next = typeStep(c, j, operand);
     if (!next) return j;
     [j, operand] = next;
@@ -239,10 +254,13 @@ function typeEnd(c, j, arrow) {
   return j;
 }
 const markTyped = (c, from, to) => { for (let k = from; k <= to; k++) c.typed[k] = 1; };
+const MARKS = new Set(['?', '!']);
+// The `:` at k follows a `?` (optional) or `!` (definitely assigned).
+const marked = (c, k) => MARKS.has(tok(c, k - 1));
 /** Marks the type after the `:` at k (and an optional `?` or `!` before it). */
 function annotation(c, k) {
   const e = typeEnd(c, k + 1, false);
-  markTyped(c, tok(c, k - 1) === '?' || tok(c, k - 1) === '!' ? k - 1 : k, e - 1);
+  markTyped(c, marked(c, k) ? k - 1 : k, e - 1);
 }
 const MODIFIERS = new Set(['public', 'private', 'protected', 'readonly', 'override', 'static', 'declare', 'abstract', 'accessor']);
 // Where a class or object member starts. A method body on the next line also needs one of these
@@ -259,20 +277,33 @@ function isParamName(c, k) {
 function markParams(c, open) {
   c.params.add(open);
   for (let k = open + 1; k < c.m[open]; k++) {
-    if (c.parent[k] === open && c.toks[k].v === ':' && !c.typed[k] && isParamName(c, k)) annotation(c, k);
+    if (c.parent[k] === open && untypedColon(c, k) && isParamName(c, k)) annotation(c, k);
   }
 }
+const untypedColon = (c, k) => c.toks[k].v === ':' && !c.typed[k];
 const statementStart = (c, j) => j === 0 || c.toks[j].nl || ['{', '}', ';', 'export', 'declare'].includes(tok(c, j - 1));
+// `type Name` or `interface Name` at the start of a statement.
+const namedStatement = (c, j) => isIdent(tok(c, j + 1)) && statementStart(c, j);
 function typeAlias(c, j) {
-  if (!isIdent(tok(c, j + 1)) || !statementStart(c, j)) return;
+  if (!namedStatement(c, j)) return;
   let k = j + 2;
   if (tok(c, k) === '<') k = angleEnd(c, k) + 1;
   if (k > 0 && tok(c, k) === '=') markTyped(c, j, typeEnd(c, k + 1, false) - 1);
 }
+const HEAD_END = new Set(['{', ';']);
+// From k through type parameters and `extends` to the `{` or `;` that ends an interface's head (0 when
+// type parameters do not close).
+function interfaceHeadEnd(c, k) {
+  while (k > 0 && k < c.toks.length) {
+    const t = tok(c, k);
+    if (HEAD_END.has(t)) break;
+    k = t === '<' ? angleEnd(c, k) + 1 : k + 1;
+  }
+  return k;
+}
 function interfaceBody(c, j) {
-  if (!isIdent(tok(c, j + 1)) || !statementStart(c, j)) return;
-  let k = j + 2;
-  while (k > 0 && k < c.toks.length && tok(c, k) !== '{' && tok(c, k) !== ';') k = tok(c, k) === '<' ? angleEnd(c, k) + 1 : k + 1;
+  if (!namedStatement(c, j)) return;
+  const k = interfaceHeadEnd(c, j + 2);
   if (tok(c, k) === '{' && c.m[k] > k) markTyped(c, j, c.m[k]);
 }
 // const x: T, const { a = 1 }: P = ..., for (const [k, v = 0] of ...)
@@ -289,13 +320,16 @@ function classBody(c, j) {
   while (k < c.toks.length && !(tok(c, k) === '{' && c.parent[k] === c.parent[j]) && tok(c, k) !== ';') k++;
   if (tok(c, k) === '{') c.classes.add(k);
 }
+// A member starts at token k: on a new line, or after a token that ends the member before it.
+const memberStarts = (c, k) => c.toks[k].nl || MEMBER_AFTER.has(tok(c, k - 1));
+// A member key ends here: a name, a 'quoted' name or a [computed] key's `]`.
+const isKeyEnd = (t) => isIdent(t) || t === '"s"' || t === ']';
 // A class member's annotation: `name: T`, `name?: T`, `#name!: T` at the start of the member.
 function memberAnnotation(c, k) {
   if (!c.classes.has(c.parent[k])) return;
-  const p = tok(c, k - 1) === '?' || tok(c, k - 1) === '!' ? k - 2 : k - 1, t = tok(c, p);
-  if (!(isIdent(t) || t === '"s"' || t === ']')) return;
-  const first = t === ']' ? c.m[p] : p;
-  if (c.toks[first].nl || MEMBER_AFTER.has(tok(c, first - 1))) annotation(c, k);
+  const p = marked(c, k) ? k - 2 : k - 1, t = tok(c, p);
+  if (!isKeyEnd(t)) return;
+  if (memberStarts(c, t === ']' ? c.m[p] : p)) annotation(c, k);
 }
 // Type arguments of a call: f<T>(...), new Map<K, V>(), tag<T>`...`. A comparison holds an operator.
 const NOT_IN_TYPE = new Set(['&&', '||', '??', '==', '===', '!=', '!==', '+', '*', '/', '%', '<=', '>=', ';', '=']);
@@ -338,13 +372,14 @@ function declared(c, i) {
   if (body >= 0) c.spans.push({ name, start: tok(c, i - 1) === 'async' ? i - 1 : i, end: c.m[body], head: i });
 }
 const methodName = (c, i, before) => !CONTROL.has(c.toks[i].v) && ['(', '<'].includes(tok(c, i + 1)) && !NOT_METHOD_AFTER.has(before);
+const generatorName = (c, key) => tok(c, key - 1) === '*' && tok(c, key - 2) === 'function';
 /** A method: its key runs from token `key` to token i (a name, or a computed [key]), then a header. */
 function method(c, i, key) {
   const before = tok(c, key - 1);
-  if (!methodName(c, i, before) || (before === '*' && tok(c, key - 2) === 'function')) return; // function* f: declared()
+  if (!methodName(c, i, before) || generatorName(c, key)) return; // function* f: declared()
   const member = MEMBER_AFTER.has(before);
   // A class member that starts with a name and ( but has no body is an overload signature.
-  const signature = (member || c.toks[key].nl) && c.classes.has(c.parent[key]);
+  const signature = memberStarts(c, key) && c.classes.has(c.parent[key]);
   const body = header(c, i + 1, (b) => member || !c.toks[b].nl, signature);
   if (body >= 0) c.spans.push({ name: key === i ? c.toks[i].v : '[computed]', start: key, end: c.m[body], head: key });
 }
@@ -402,7 +437,8 @@ const asiEnd = (toks, j, tpl) => toks[j].nl && toks[j].tpl <= tpl && endsValue(t
 function expressionEnd(toks, m, k) {
   let j = k;
   const tpl = toks[k] ? toks[k].tpl : 0;
-  while (j < toks.length && !STOP.has(toks[j].v) && !(j > k && asiEnd(toks, j, tpl))) j = (OPEN[toks[j].v] && m[j] > 0 ? m[j] : j) + 1;
+  const stops = (i) => STOP.has(toks[i].v) || (i > k && asiEnd(toks, i, tpl));
+  while (j < toks.length && !stops(j)) j = (OPEN[toks[j].v] && m[j] > 0 ? m[j] : j) + 1;
   return j - 1;
 }
 function arrowSpan(c, a, start) {
@@ -456,21 +492,52 @@ function codeLines(code, from, to) {
   for (let l = from; l <= to; l++) if (code.has(l)) n++;
   return n;
 }
+// A callback: a function written as an argument of a call, f(x, () => ...) or a.map(function () ...).
+// The code-health analyzer counts its decisions toward the function it sits in; an IIFE, a named
+// function and a function stored in a name or a property count for themselves.
+const NOT_CALLEE = new Set(['if', 'for', 'while', 'switch', 'catch', 'with', 'return', 'typeof', 'await', 'yield']);
+// The ( of the argument list a function starts in, or -1.
+function argumentsOpen(c, sp) {
+  const before = tok(c, sp.start - 1);
+  if (before === '(') return sp.start - 1;
+  const open = before === ',' ? c.parent[sp.start] : -1;
+  return open >= 0 && tok(c, open) === '(' ? open : -1;
+}
+const isCallee = (t) => t === ')' || t === ']' || (isIdent(t) && !NOT_CALLEE.has(t));
+function isCallback(c, sp) {
+  const open = argumentsOpen(c, sp);
+  return open >= 0 && !isIIFE(c, sp) && isCallee(tok(c, open - 1));
+}
+// The function that owns a decision: the innermost one on the stack, or with folded callbacks the
+// nearest one around it that is not a callback (the outermost if all are).
+function owner(stack, folded) {
+  let k = stack.length - 1;
+  while (k > 0 && folded[stack[k]]) k--;
+  return stack[k];
+}
 /** Per function: name, line (of its head, as ESLint reports it), complexity, and lines as
- *  max-lines-per-function counts them (0 for an IIFE, which that rule skips). */
-export function measureJs(src) {
+ *  max-lines-per-function counts them (0 for an IIFE, which that rule skips). With
+ *  { callbacks: 'outer' } a callback's decisions count toward the nearest function around it that
+ *  is not a callback, as the code-health analyzer counts them, and the callback itself stays at 1;
+ *  without it each function counts only its own, as ESLint does. */
+export function measureJs(src, { callbacks } = {}) {
   const { toks, code } = scan(src);
   const c = analyse(toks), spans = c.spans;
   const out = spans.map((sp) => ({
     name: sp.name, line: toks[sp.head].line, complexity: 1,
     lines: isIIFE(c, sp) ? 0 : codeLines(code, toks[sp.start].line, toks[sp.end].end),
   }));
-  const stack = [];
+  const folded = callbacks === 'outer' ? spans.map((sp) => isCallback(c, sp)) : [];
+  countDecisions(c, out, folded);
+  return out;
+}
+// Adds each decision point to the complexity of the function that owns it.
+function countDecisions(c, out, folded) {
+  const spans = c.spans, stack = [];
   let next = 0;
-  toks.forEach((t, i) => {
+  c.toks.forEach((t, i) => {
     while (stack.length && spans[stack[stack.length - 1]].end < i) stack.pop();
     while (next < spans.length && spans[next].start <= i) stack.push(next++);
-    if (stack.length && isDecision(c, i)) out[stack[stack.length - 1]].complexity++;
+    if (stack.length && isDecision(c, i)) out[owner(stack, folded)].complexity++;
   });
-  return out;
 }
