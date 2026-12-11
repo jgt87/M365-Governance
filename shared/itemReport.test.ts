@@ -43,6 +43,9 @@ describe("item report", () => {
     expect(html).toContain("a.xlsx");
     expect(html).toContain("demo-tenant.example");
     expect(html).toContain("does not update");
+    // Each count says what it counts, next to its level.
+    expect(html).toContain('<span class="risk risk--high">High</span><span class="count__n">1 finding</span>');
+    expect(html).toContain('<span class="risk risk--low">Low</span><span class="count__n">0 findings</span>');
   });
 
   it("says when parts could not be read and when rows were left out", () => {

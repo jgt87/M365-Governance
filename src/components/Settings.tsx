@@ -5,18 +5,15 @@ import { useState } from "react";
 import { applyMode, applyPalette, MODE_WORD, MODES, PALETTE_WORD, PALETTES, storedMode, storedPalette, type Mode, type Palette } from "../lib/appearance";
 import { Drawer } from "../styles/kit/react/Drawer";
 import { Icon } from "../styles/kit/react/Icon";
+import { Segmented } from "../styles/kit/react/Tabs";
 
-/** One choice of several, as the kit's segmented control: a named group of pressed buttons. */
+/** One setting: its title on the left, a sliding switch on the right of the same row, a hint below. */
 function Choice<T extends string>({ label, hint, options, words, value, onPick }: { label: string; hint: string; options: readonly T[]; words: Record<T, string>; value: T; onPick: (v: T) => void }) {
   return (
     <div className="settings__group">
-      <p className="settings__label" id={`settings-${label}`}>{label}</p>
-      <div aria-labelledby={`settings-${label}`} className="kit-segmented" role="group">
-        {options.map((o) => (
-          <button aria-pressed={o === value} key={o} onClick={() => onPick(o)} type="button">
-            {words[o]}
-          </button>
-        ))}
+      <div className="settings__row">
+        <p className="settings__label">{label}</p>
+        <Segmented label={label} onChange={(i) => onPick(options[i]!)} options={options.map((o) => words[o])} value={options.indexOf(value)} />
       </div>
       <p className="kit-muted settings__hint">{hint}</p>
     </div>

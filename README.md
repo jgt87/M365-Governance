@@ -28,6 +28,21 @@ npm run serve         # live: needs .env with the app registration (see Configur
 Development: run `npm run serve` (or `npm run demo`) and `npm run dev` side by side; Vite on
 port 5231 sends `/api` to the server on port 5230.
 
+## Screenshots
+All screenshots show the invented demo tenant (`npm run demo`).
+
+Findings, one row per site, in light mode:
+![Findings view in light mode](docs/screenshots/findings-light.png)
+
+Sites in dark mode:
+![Sites view in dark mode](docs/screenshots/sites-dark.png)
+
+Licenses: products with their Microsoft names:
+![Products view](docs/screenshots/licenses-light.png)
+
+The site report for a site owner, to put in the site's Site Pages library:
+![Site report for one site](docs/screenshots/site-report.png)
+
 ## Features
 - Site inventory: every site from the usage report, with owners, last activity, storage, site label and Teams link.
 - Sharing links: "Anyone", organisation and specific-people links, with expiry dates.

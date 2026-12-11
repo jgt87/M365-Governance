@@ -9,7 +9,7 @@ import { RISK_LEVELS, type Readability, type RiskLevel } from "./model";
 import { FINDING_KEY, FINDINGS_VIEW, ruleFor, VIEW_DEFS } from "./registry";
 import type { Row } from "./rows";
 import { RISK_KEY, type ColumnDef, type ViewDef } from "./viewDefs";
-import { READABILITY_WORD, RISK_WORD } from "./words";
+import { NOUN, READABILITY_WORD, RISK_WORD } from "./words";
 
 /** Rows per view in one file; SharePoint takes HTML pages up to 10 MB. */
 export const REPORT_MAX_ROWS = 2000;
@@ -52,10 +52,11 @@ const label = (key: string): string => VIEW_DEFS[FINDINGS_VIEW]!.columns.find((c
 
 function findingsPart(findings: ItemFinding[]): string {
   if (!findings.length) return `<h2>Findings</h2><p>No findings.</p>`;
-  const counts = RISK_LEVELS.map((l) => `${badge(l)} ${formatNumber(findings.filter((f) => f.level === l).length)}`).join(" ");
+  // One framed group per level, the number with its noun: "High · 1 finding", never a bare number.
+  const counts = RISK_LEVELS.map((l) => `<li class="count">${badge(l)}<span class="count__n">${formatCount(findings.filter((f) => f.level === l).length, NOUN.finding)}</span></li>`).join("");
   const head = [label(RISK_KEY), label(FINDING_KEY), "Why it matters", label("target"), label("count")].map((h) => `<th>${esc(h)}</th>`).join("");
   const body = sortByRisk(findings).map(findingRow).join("");
-  return `<h2>Findings</h2><p class="counts">${counts}</p><table class="findings"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+  return `<h2>Findings</h2><ul aria-label="Findings by risk" class="counts">${counts}</ul><table class="findings"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
 }
 
 /** A cell's class: numbers right-aligned, as in the dashboard. */
@@ -122,6 +123,9 @@ h2{font-size:17px;margin:28px 0 6px;color:var(--kit-accent)}.muted{color:var(--k
 .note{background:var(--kit-accent-soft);border-left:3px solid var(--kit-accent);padding:8px 12px}
 table{border-collapse:collapse;width:100%;margin-top:8px}th,td{border-bottom:1px solid var(--kit-border);padding:6px 8px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
 th{background:var(--kit-surface-2);font-weight:600;white-space:nowrap}.num,.findings :is(td,th):last-child{text-align:right;font-variant-numeric:tabular-nums}
+.counts{display:flex;flex-wrap:wrap;gap:16px;list-style:none;margin:12px 0 20px;padding:0}
+.count{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--kit-border);border-radius:6px;padding:4px 12px 4px 4px;background:var(--kit-surface)}
+.count__n{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
 .risk{border-radius:4px;padding:1px 6px;font-size:12px;font-weight:600;white-space:nowrap}
 .risk--high{background:var(--risk-high-soft);color:var(--risk-high)}.risk--medium{background:var(--risk-medium-soft);color:var(--risk-medium)}.risk--low{background:var(--risk-low-soft);color:var(--risk-low)}
 @media print{.band{background:none;color:var(--kit-text);padding:0}main{padding:0}.note{border-color:var(--kit-text)}}`;

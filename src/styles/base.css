@@ -50,7 +50,8 @@
   color: var(--ink);
   font-weight: 500;
   cursor: pointer;
-  overflow-wrap: anywhere;
+  /* break-word, not anywhere: anywhere let the table squeeze the column below one word ("Engineeri/ng"). */
+  overflow-wrap: break-word;
 }
 @media (hover: hover) { .table-open:hover { text-decoration: underline; text-underline-offset: 0.2em; } }
 .table-open:focus-visible { outline: var(--ring-width) solid var(--ring); outline-offset: var(--ring-offset); border-radius: 2px; }
@@ -103,5 +104,7 @@
 /* Settings: the button at the bottom of the side menu, the choices in its side panel */
 .settings__button { width: 100%; border: 0; background: none; font: inherit; font-size: var(--kit-text-sm); cursor: pointer; }
 .settings__group { margin: 0 0 var(--kit-space-4); }
-.settings__label { margin: 0 0 var(--kit-space-2); font-weight: 600; }
+.settings__row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--kit-space-3); }
+.settings__row .kit-segmented { margin-left: auto; align-self: center; }
+.settings__label { margin: 0; font-weight: 600; }
 .settings__hint { margin: var(--kit-space-2) 0 0; }

@@ -15,7 +15,14 @@ function useIndicator(index: number) {
     };
     measure();
     window.addEventListener("resize", measure);
-    return () => window.removeEventListener("resize", measure);
+    // Also when the group itself changes size: drawn first in a closed dialog or panel, its buttons
+    // measure 0 wide, and the indicator stays empty until the panel opens and this fires.
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    if (group.current) observer?.observe(group.current);
+    return () => {
+      window.removeEventListener("resize", measure);
+      observer?.disconnect();
+    };
   }, [index]);
   return {
     group,

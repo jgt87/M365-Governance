@@ -10,8 +10,14 @@ versions follow [SemVer](https://semver.org/).
 - Licenses: products show their Microsoft name ("Microsoft 365 E3") with the code in its own column, from a copy of Microsoft's product list; `npm run skus` refreshes the copy and lists the products added, removed or renamed. Licenses sit in the navigation under "Microsoft 365", not beside SharePoint.
 - Site report: "Download site report" in a site's panel saves one HTML file with the site's findings, sharing links and labels from the run, for the site owner. It holds no scripts and loads nothing, so it can go in the site's Site Pages library as a page. The tool never uploads it.
 - Settings at the bottom of the side menu: Mode (System, Light, Dark; System follows your computer's setting) and Theme (Blue, the default, or Grey). The browser keeps the choice.
-- The site report is always light, in the blue colours, whatever the reader's setting.
+- The site report is always light, in the blue colours, whatever the reader's setting. Its counts per risk level say what they count ("High · 1 finding"), with more space between them.
+- An app icon (a shield with a check mark on the blue gradient) in the browser tab.
+- README: screenshots of the dashboard in light and dark mode and of the site report.
 - The Sites table has a "Scanned" column: when each site was last scanned in detail. "(earlier run)" marks a site with no activity since, whose results this run kept from an earlier run. Open runs show it too.
+
+### Fixed
+- Site names in the tables no longer break in the middle of a word ("Engineeri / ng wiki").
+- The Settings switches show which choice is on when the panel opens (the sliding background was empty).
 
 ## [0.1.0] - 2026-12-11
 
