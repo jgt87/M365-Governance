@@ -5,6 +5,8 @@ versions follow [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-11
+
 ### Added
 - First start without setup: with no IDs in `settings.env`, the tool signs in with Microsoft's public app and takes the tenant from the sign-in. Parts it cannot read in SharePoint show as "Not readable" with the reason.
 - Settings, App registration: shows which app the sign-in uses, finds the tenant's app registrations (a read) or takes a client ID, and saves it in the settings file on this computer.
