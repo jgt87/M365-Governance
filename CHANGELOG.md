@@ -5,6 +5,8 @@ versions follow [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.7] - 2026-12-11
+
 ### Added
 - The console window now shows each step of a collection, and each request that failed: its status, the address path and the try number. Tokens and page tokens are never shown.
 
