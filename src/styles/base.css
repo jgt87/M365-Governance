@@ -143,7 +143,7 @@
   padding: var(--kit-space-3) var(--kit-space-2); overflow-y: auto;
 }
 .settings-window__foot {
-  margin: 0; padding: var(--kit-space-2) var(--kit-space-5) var(--kit-space-3);
+  margin: 0; padding: var(--kit-space-2) var(--kit-space-3) var(--kit-space-3); text-align: center;
   font-size: var(--kit-text-xs); color: var(--kit-text-muted); font-variant-numeric: tabular-nums;
 }
 .settings-window__tab {

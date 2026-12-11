@@ -5,6 +5,9 @@ versions follow [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- The version in the Settings window is centred below the tabs.
+
 ## [0.3.10] - 2026-12-11
 
 ### Added
