@@ -28,6 +28,16 @@ describe("ReadOnlyClient", () => {
     expect(calls).toHaveLength(1);
   });
 
+  it("does not retry or send a request when no token can be had", async () => {
+    const f = fakeFetch({ "https://s.example/a": [{ status: 200, body: {} }] });
+    const lines: string[] = [];
+    let asked = 0;
+    const token = async () => { asked++; throw new Error("no SharePoint token"); };
+    const c = new ReadOnlyClient({ fetch: f.fetch, token, sleep: async () => {}, random: () => 0.5, log: (l) => lines.push(l) });
+    await expect(c.get("sharepoint", "https://s.example/a")).rejects.toThrow("no SharePoint token");
+    expect([asked, f.calls.length, lines]).toEqual([1, 0, []]);
+  });
+
   it("follows Graph and SharePoint next links", async () => {
     const { c } = client({
       "https://g.example/l": [{ status: 200, body: { value: [1, 2], "@odata.nextLink": "https://g.example/l2" } }],

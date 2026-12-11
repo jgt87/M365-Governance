@@ -5,6 +5,9 @@ versions follow [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- With Microsoft's public app, a site scan no longer tries each SharePoint request 5 times before it shows the part as not readable. The part shows as not readable at once, and the console no longer fills with the same message.
+
 ## [0.3.8] - 2026-12-11
 
 ### Fixed

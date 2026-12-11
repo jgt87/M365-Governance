@@ -144,15 +144,20 @@ export class ReadOnlyClient {
     }
   }
 
-  /** One request through the throttle; a transport error is returned, not thrown. */
+  /**
+   * One request through the throttle; a transport error is returned, not thrown. A token that cannot
+   * be had is thrown before the request and not retried: the public app's refused SharePoint token
+   * was asked five times per request, with backoff, for every site (operator, 2026-12-11).
+   */
   private async send(resource: Resource, url: string, headers: Record<string, string>, attempt: number, opts: { redirect?: RequestRedirect; token?: boolean; tries?: number }): Promise<Response | Error> {
+    const init = await this.init(resource, headers, opts);
     const t = this.deps.throttle;
     await t?.acquire();
     let throttled: number | null = null;
     const place = where(url, opts.token !== false);
     const tries = opts.tries ?? this.maxTries;
     try {
-      const res = await this.deps.fetch(url, await this.init(resource, headers, opts));
+      const res = await this.deps.fetch(url, init);
       if (THROTTLE_STATUS.has(res.status)) throttled = retryDelay(attempt, res.headers.get("retry-after"), this.random);
       if (!res.ok && res.status !== 302) this.failed(`${res.status} on GET ${place}`, attempt, tries);
       return res;
