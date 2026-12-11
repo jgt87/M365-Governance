@@ -5,6 +5,8 @@ versions follow [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.8] - 2026-12-11
+
 ### Fixed
 - When the download of the site list as one file keeps failing (for example with 502), the tool now asks Microsoft for a new download address, up to 3 addresses, before it reads the list page by page.
 
