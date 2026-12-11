@@ -5,6 +5,8 @@ versions follow [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.10] - 2026-12-11
+
 ### Added
 - The Settings window shows the version of the tool at the bottom left.
 
