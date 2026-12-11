@@ -70,8 +70,8 @@ The site report for a site owner, to put in the site's Site Pages library:
 - Settings (bottom of the side menu) opens a window to drag and resize, with a tab per part:
   **Appearance** (Mode System, Light or Dark, where System follows the computer, and Theme Blue,
   the default, or Grey; the browser keeps them and the window's place) and **App registration**
-  (which app the sign-in uses, and connecting your own, D-023). The site report is always light
-  and blue.
+  (which app the sign-in uses, and connecting your own, D-023). The version of the tool shows at
+  the bottom left of the window. The site report is always light and blue.
 - Filters, sorting, a site detail panel and CSV export in every view; tables load one page at a
   time from the server and fill the window.
 - Licenses (module `licenses`, off by default): every subscribed product with licenses bought,
@@ -100,6 +100,7 @@ The site report for a site owner, to put in the site's Site Pages library:
 | `npm run palettes` | Rebuilds the grey palette (`src/styles/palette-grey.css`) from the kit tokens; run it after a kit sync changes them |
 | `npm run skus` | Refreshes the product names (`shared/modules/licenses/skuNames.json`) from Microsoft's product list; prints what was added, removed or renamed and writes only on a change |
 | `npm test` · `npm run lint` · `npm run build` · `npm run smoke` | Checks |
+| `npm run check:a11y` | WCAG A/AA scan of every screen with the demo tenant, in light and dark, at 1440 and 390 px |
 
 Refresh the product names when Microsoft updates its list (the page says when, under
 "Product names and service plan identifiers for licensing"):
