@@ -121,6 +121,17 @@ function Copy-AppFolder([string]$From, [string]$To) {
     $LASTEXITCODE
 }
 
+function Get-DifferentFiles([string]$From, [string]$To) {
+    <# The files of $From (relative paths) whose copy in $To is missing or has other content. #>
+    $base = (Resolve-Path -LiteralPath $From).Path.TrimEnd('\') + '\'
+    $out = @(Get-ChildItem -LiteralPath $From -Recurse -File | ForEach-Object {
+            $rel = $_.FullName.Substring($base.Length)
+            $other = Join-Path $To $rel
+            if (-not (Test-Path -LiteralPath $other) -or (Get-Sha256 $_.FullName) -ne (Get-Sha256 $other)) { $rel }
+        })
+    , $out
+}
+
 function Install-AppFolder([string]$From, [string]$To, [string]$BackupDir) {
     <# The new version in, or the old one back whole: a backup first, restored when the copy fails. #>
     $had = Test-Path -LiteralPath (Join-Path $To 'package.json')
@@ -128,7 +139,14 @@ function Install-AppFolder([string]$From, [string]$To, [string]$BackupDir) {
         $code = Copy-AppFolder $To $BackupDir
         if ($code -ge 8) { throw "the backup of the installed version failed (robocopy code $code); nothing was changed" }
     }
+    # Release zips give every file the same date (1980-01-01). robocopy skips a file of the same size
+    # and date even with /IS /IT, so package.json and index.html stayed old beside the new server
+    # (blank page, 2026-12-11; tests/ps/Release.Tests.ps1). The new files get today's date first,
+    # and every file is compared after the copy.
+    $now = Get-Date
+    Get-ChildItem -LiteralPath $From -Recurse -File | ForEach-Object { $_.LastWriteTime = $now }
     $code = Copy-AppFolder $From $To
+    if ($code -lt 8 -and (Get-DifferentFiles $From $To).Count) { $code = 16 }
     if ($code -ge 8) {
         $back = if ($had) { Copy-AppFolder $BackupDir $To } else { 0 }
         $what = if ($had -and $back -lt 8) { 'the previous version was put back' } elseif ($had) { 'putting the previous version back failed too' } else { 'nothing was installed before' }

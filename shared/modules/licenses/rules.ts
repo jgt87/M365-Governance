@@ -3,7 +3,9 @@
 import { DAY_MS, rulesVersion, sortByRisk, type Finding, type RiskRule } from "../../findings";
 import { unusedOf, type LicenseBundle, type LicenseUser, type Product } from "./model";
 
-export type FindingKind = "suspended" | "expiring" | "manyUnused" | "unused" | "disabledLicensed" | "inactiveLicensed" | "guestLicensed";
+export type FindingKind =
+  | "suspended" | "expiring" | "manyUnused" | "unused" | "disabledLicensed" | "inactiveLicensed" | "guestLicensed"
+  | "licenseAfterLeave" | "enabledAfterLeave" | "leavingSoon";
 
 export const RULES: Record<FindingKind, RiskRule> = {
   suspended: { level: "high", title: "Subscription suspended", why: "Its users lose the services, or soon will; renew it or move them to another product." },
@@ -13,9 +15,15 @@ export const RULES: Record<FindingKind, RiskRule> = {
   disabledLicensed: { level: "medium", title: "Disabled account with a license", why: "Nobody can use this license; remove it or give it to someone else." },
   inactiveLicensed: { level: "medium", title: "License not used", why: "The user has had no activity or sign-in for a long time; the license may not be needed." },
   guestLicensed: { level: "low", title: "Guest with a license", why: "A guest holds a paid license; check that this is intended." },
+  // The end date (D-024, operator "2a"): medium, medium, low.
+  licenseAfterLeave: { level: "medium", title: "License after the end date", why: "The person's end date has passed and the account still holds a license; remove it or give it to someone else." },
+  enabledAfterLeave: { level: "medium", title: "Account enabled after the end date", why: "The person's end date has passed and the account can still sign in; disable it, or correct the date." },
+  leavingSoon: { level: "low", title: "End date soon", why: "The person leaves soon; plan to take back the license." },
 };
 
 export const LIMITS = {
+  /** An end date this many days ahead or fewer makes "End date soon". */
+  leavingDays: 30,
   /** Unused licenses of one product at or above this number make a medium finding. */
   manyUnused: 10,
   /** Days without activity or sign-in that make a license "not used". */
@@ -46,11 +54,30 @@ export function lastSeen(u: LicenseUser): string | null | undefined {
   return known.reduce<string | null>((best, v) => (v !== null && (best === null || v > best) ? v : best), null);
 }
 
+/** "past", "soon" (within LIMITS.leavingDays) or null, from a known end date. */
+export function leaveState(u: LicenseUser, now: number): "past" | "soon" | null {
+  if (!u.leaveKnown || !u.leaveDate) return null;
+  const at = Date.parse(u.leaveDate);
+  if (Number.isNaN(at)) return null;
+  if (at <= now) return "past";
+  return at - now <= LIMITS.leavingDays * DAY_MS ? "soon" : null;
+}
+
+function leaveFindings(u: LicenseUser, now: number, target: string): Finding[] {
+  const state = leaveState(u, now);
+  if (state === "soon") return [finding("leavingSoon", u.id, target, u.products.length)];
+  if (state !== "past") return [];
+  const out = [finding("licenseAfterLeave", u.id, target, u.products.length)];
+  if (u.enabled) out.push(finding("enabledAfterLeave", u.id, target, u.products.length));
+  return out;
+}
+
 function userFindings(u: LicenseUser, now: number): Finding[] {
   if (!u.products.length) return [];
   const target = u.products.join(", ");
-  const out: Finding[] = [];
-  if (!u.enabled) out.push(finding("disabledLicensed", u.id, target, u.products.length));
+  const out: Finding[] = leaveFindings(u, now, target);
+  // A disabled account past its end date already has "License after the end date": same advice.
+  if (!u.enabled && leaveState(u, now) !== "past") out.push(finding("disabledLicensed", u.id, target, u.products.length));
   const seen = lastSeen(u);
   if (u.enabled && seen !== undefined && (seen === null || now - Date.parse(seen) > LIMITS.inactiveDays * DAY_MS)) {
     out.push(finding("inactiveLicensed", u.id, target, u.products.length));

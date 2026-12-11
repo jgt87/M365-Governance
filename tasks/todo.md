@@ -107,6 +107,25 @@ remediation (changing links or permissions).
    Purview policies; each stored in the run file with its own risk rules.
 5. [ ] Machine check script: PowerShell modules present; README: view-only admin role advice.
 
+Change asked by the operator (2026-12-11, not agreed yet; proposed D-025, amends D-012): the
+PowerShell part signs in by itself, with a separate account, inside PowerShell; it never gets the
+dashboard's token. Proposed shape:
+6. [ ] PowerShell session (operator "1", 2026-12-11: a visible PowerShell window that opens
+   Microsoft's sign-in window): the server starts one PowerShell process in its own visible window
+   (argument list, no shell) that stays open for the run. "Connect PowerShell" in the dashboard makes it run the module's own
+   `Connect-` sign-in (for example `Connect-SPOService -Url https://<tenant>-admin.sharepoint.com`),
+   where the operator picks the separate admin account. The session lives in that process only; a
+   check that the modules keep no token file (D-009), or the module is left out.
+7. [ ] Allow-list: `Connect-*` and `Disconnect-*` of the listed modules, and named `Get-*` commands,
+   with fixed parameters; output as JSON, checked with a schema; rule test fails on any other verb.
+8. [ ] Status in the dashboard: PowerShell connected or not, the account, the modules. Without a
+   session the run continues and each PowerShell fact shows "Not readable: PowerShell not
+   connected", never "no finding".
+9. [ ] First reads (where Graph has no read): `Get-SPOTenant` (tenant sharing settings),
+   `Get-SPOSite` per site (restricted access control, unmanaged-device policy, lock state, sharing
+   capability); Exchange Online `Get-Mailbox`/`Get-EXOMailbox` for shared mailboxes that hold a
+   license (Licenses module). Teams and Purview after.
+
 ## One row per site, expandable (agreed 2026-12-10: 1a all three views, 2a CSV per row; D-014)
 Today the Findings and Sharing links views show a row per link or folder, so one site fills many rows.
 1. [x] Findings view: one row per site: highest risk, site, a tag per finding kind with its count
@@ -167,24 +186,26 @@ Phase B — new reads
 Operator, before Phase B: add the new delegated permissions to the app registration and grant
 admin consent; the README lists them.
 
-## Licenses: account end date (operator asked to plan it, 2026-12-11; not agreed to build yet)
+## Licenses: account end date (operator asked to plan it, levels "2a" 2026-12-11; D-024; built)
+Built as planned, except: the end date is a separate GET (a 403 leaves the user list whole), and
+the run fact is a run note (no end date readable, or none set for a licensed user).
 Entra Connect does not sync the AD `accountExpires` by default; Entra ID has `employeeLeaveDateTime`,
 which Connect Sync or Cloud Sync fills only when IT maps an AD attribute to it (Microsoft Learn,
 lifecycle workflow sync attributes, 2026-11-19). Read: `User-LifeCycleInfo.Read.All`, and the
 signed-in account needs Lifecycle Workflows Administrator or Global Reader.
-1. [ ] Collector (server/modules/licenses): add `employeeLeaveDateTime`, `onPremisesSyncEnabled` and
+1. [x] Collector (server/modules/licenses): add `employeeLeaveDateTime`, `onPremisesSyncEnabled` and
    `accountEnabled` to the user `$select`; scope `User-LifeCycleInfo.Read.All` (read). On 403 or a
    missing role, read the users again without it and mark the end date "Not available", as
    signInActivity does without Entra ID P1.
-2. [ ] Model: per user `leaveDate` (null), `leaveKnown` (false when not readable); a run fact "end
+2. [x] Model: per user `leaveDate` (null), `leaveKnown` (false when not readable); a run fact "end
    dates set for N of M users" so an empty column reads as "not synced", never as "no end date".
-3. [ ] Findings (levels to agree): license after the end date (medium); account still enabled after
+3. [x] Findings (levels agreed "2a"): license after the end date (medium); account still enabled after
    the end date (medium); end date within 30 days, license to reclaim (low).
-4. [ ] Licensed users view: column "Leaves on" (date, "Not set", "Not available"); user panel fact
+4. [x] Licensed users view: column "Leaves on" (date, "Not set", "Not available"); user panel fact
    with the source (synced from AD or cloud only). ROWS_VERSION bump.
-5. [ ] Demo: invented end dates for a few users, from the user index (no new random draw, golden
+5. [x] Demo: invented end dates for a few users, from the user index (no new random draw, golden
    hashes stay).
-6. [ ] Tests: collector (fields, 403 fallback), rules (each finding, date edges), rows; readOnly
+6. [x] Tests: collector (fields, 403 fallback), rules (each finding, date edges), rows; readOnly
    test holds. Docs: D-024, README permissions table and feature text, CHANGELOG, STATUS.
 
 ## First start without setup (operator "1c" and "2b", agreed "yes" 2026-12-11; D-023)

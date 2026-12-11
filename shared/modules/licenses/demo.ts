@@ -29,7 +29,15 @@ function demoUser(i: number, r: () => number, now: number): LicenseUser & { prod
   return {
     id: `demo-user-${i}`, name: `${first} ${last}`, upn, enabled: r() > 0.05, guest, products: [productTitle(PRODUCTS[productIndex]!.name)],
     lastActivity: seen.slice(0, 10), activityKnown: true, lastSignIn: seen, signInKnown: true, productIndex,
+    // From the index, not from r(): the draw order stays as it was (D-024).
+    leaveDate: demoLeave(i, now), leaveKnown: true, synced: i % 3 !== 0,
   };
+}
+
+/** A few invented end dates: some past, some within 30 days, some later; most users have none. */
+function demoLeave(i: number, now: number): string | null {
+  const days = ({ 4: -12, 9: 18, 17: -40, 23: 75, 31: 6 } as Record<number, number>)[i];
+  return days === undefined ? null : new Date(now + days * DAY_MS).toISOString();
 }
 
 /** Products and licensed users; each user holds one product, counted into the product's assigned. */

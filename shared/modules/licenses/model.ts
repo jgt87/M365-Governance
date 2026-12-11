@@ -43,6 +43,15 @@ export const licenseUserSchema = z.object({
   lastSignIn: isoDate.nullable(),
   /** False without AuditLog.Read.All or Entra ID P1: sign-in unknown, not "never". */
   signInKnown: z.boolean(),
+  /**
+   * employeeLeaveDateTime: the day the person leaves (D-024); null: not set. Entra Connect fills it
+   * only when IT maps an AD attribute to it. Optional: runs before D-024 do not have it.
+   */
+  leaveDate: isoDate.nullable().optional(),
+  /** False or missing when the end date could not be read (permission or role): unknown, not "not set". */
+  leaveKnown: z.boolean().optional(),
+  /** onPremisesSyncEnabled: true when the account comes from Active Directory. */
+  synced: z.boolean().optional(),
 });
 export type LicenseUser = z.infer<typeof licenseUserSchema>;
 

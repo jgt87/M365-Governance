@@ -75,9 +75,13 @@ The site report for a site owner, to put in the site's Site Pages library:
 - Filters, sorting, a site detail panel and CSV export in every view; tables load one page at a
   time from the server and fill the window.
 - Licenses (module `licenses`, off by default): every subscribed product with licenses bought,
-  assigned and unused, and every licensed user with account state, last use of a service and last
-  sign-in. Findings: unused licenses, expiring or suspended subscriptions, disabled or inactive
-  users with a license, guests with a license. A value the tenant does not give shows "Not available".
+  assigned and unused, and every licensed user with account state, last use of a service, last
+  sign-in, end date ("Leaves on", Entra ID's `employeeLeaveDateTime`) and source (Active Directory
+  or cloud only). Findings: unused licenses, expiring or suspended subscriptions, disabled or
+  inactive users with a license, guests with a license, a license or an enabled account after the
+  end date, an end date within 30 days (D-024). A value the tenant does not give shows "Not
+  available"; an end date that is empty shows "Not set", and a run note says when no licensed user
+  has one (Entra Connect does not sync the Active Directory end date unless IT maps it).
   Products show their Microsoft name ("Microsoft 365 E3") beside the code, from a copy of
   Microsoft's product list in the repo; a product the copy does not know shows its code.
 - Site report: "Download site report" in a site's panel gives one HTML file with that site's
@@ -148,6 +152,7 @@ With the Licenses module on (`M365GOV_MODULES=sharepoint,licenses`), also:
 | Microsoft Graph | User.Read.All | Users and their assigned licenses |
 | Microsoft Graph | Reports.Read.All | Last use per user from the active user report (180 days) |
 | Microsoft Graph | AuditLog.Read.All | Last sign-in; it also needs Entra ID P1, else "Not available" |
+| Microsoft Graph | User-LifeCycleInfo.Read.All | End date; the account also needs Lifecycle Workflows Administrator or Global Reader, else "Not available" |
 
 The account must hold the SharePoint Administrator or Reports Reader role. Delegated access
 shows only what this account can open: other sites appear as "Not readable" (D-005). The tool

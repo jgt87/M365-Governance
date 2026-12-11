@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { fakeFetch } from "../../../tests/helpers/fakeFetch";
 import { ReadOnlyClient } from "../../graph/client";
-import { licenseUser, readActivity, readProducts, readUsers } from ".";
+import { leaveNote, licenseUser, readActivity, readLeaveDates, readProducts, readUsers } from ".";
 
 const G = "https://graph.microsoft.com";
 const SKUS = `${G}/v1.0/subscribedSkus?$select=skuId,skuPartNumber,capabilityStatus,consumedUnits,appliesTo,prepaidUnits`;
-const FIELDS = "id,displayName,userPrincipalName,accountEnabled,userType,assignedLicenses";
+const FIELDS = "id,displayName,userPrincipalName,accountEnabled,userType,assignedLicenses,onPremisesSyncEnabled";
+const LEAVE = `${G}/v1.0/users?$select=id,employeeLeaveDateTime&$top=999`;
 const WITH_SIGNIN = `${G}/v1.0/users?$select=${FIELDS},signInActivity&$top=500`;
 const WITHOUT = `${G}/v1.0/users?$select=${FIELDS}&$top=999`;
 const REPORT = `${G}/beta/reports/getOffice365ActiveUserDetail(period='D180')?$format=application/json`;
@@ -47,5 +48,24 @@ describe("licenses collector", () => {
     expect(listed).toMatchObject({ products: ["Microsoft 365 E3"], lastActivity: "2026-11-20", activityKnown: true, signInKnown: false });
     expect(licenseUser(user, names, new Map(), true)).toMatchObject({ lastActivity: null, activityKnown: false });
     expect(licenseUser(user, names, null, true).activityKnown).toBe(false);
+  });
+
+  it("reads end dates per user id, and gives null on 403 so the column says Not available", async () => {
+    const ok = fakeFetch({ [LEAVE]: [{ status: 200, body: { value: [{ id: "u1", employeeLeaveDateTime: "2026-12-31T00:00:00Z" }, { id: "u2", employeeLeaveDateTime: null }] } }] });
+    const leave = await readLeaveDates(client(ok));
+    expect([...leave!]).toEqual([["u1", "2026-12-31T00:00:00Z"], ["u2", null]]);
+    expect(ok.calls.every((c) => c.method === "GET")).toBe(true);
+    const names = new Map([["s1", "Microsoft 365 E3"]]);
+    expect(licenseUser({ ...user, onPremisesSyncEnabled: true }, names, null, true, leave)).toMatchObject({ leaveDate: "2026-12-31T00:00:00Z", leaveKnown: true, synced: true });
+    const refused = fakeFetch({ [LEAVE]: [{ status: 403, body: { error: { message: "no role" } } }] });
+    expect(await readLeaveDates(client(refused))).toBeNull();
+    expect(licenseUser(user, names, null, true, null)).toMatchObject({ leaveDate: null, leaveKnown: false, synced: false });
+  });
+
+  it("notes end dates that say nothing: not readable, or set for no licensed user", () => {
+    const u = licenseUser(user, new Map(), null, true, new Map());
+    expect(leaveNote(null, [u])).toMatch(/not readable/);
+    expect(leaveNote(new Map(), [u])).toMatch(/does not sync/);
+    expect(leaveNote(new Map([["u1", "2026-12-31"]]), [{ ...u, leaveDate: "2026-12-31" }])).toBeNull();
   });
 });

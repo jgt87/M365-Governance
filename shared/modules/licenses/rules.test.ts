@@ -6,7 +6,7 @@ import { rowsForBundle } from "./rows";
 import { findingsForBundle, lastSeen, LIMITS } from "./rules";
 import { productTitle } from "./skus";
 import { LIC_VIEWS } from "./views";
-import { NOT_AVAILABLE } from "./words";
+import { NOT_AVAILABLE, NOT_SET } from "./words";
 
 const NOW = Date.parse("2026-12-01T09:00:00Z");
 const DAY = 86_400_000;
@@ -35,6 +35,24 @@ describe("license rules", () => {
     const old = new Date(NOW - (LIMITS.inactiveDays + 1) * DAY).toISOString();
     expect(kinds(userBundle(user({ lastActivity: old.slice(0, 10), lastSignIn: old })))).toEqual(["inactiveLicensed"]);
     expect(kinds(userBundle(user({ guest: true })))).toEqual(["guestLicensed"]);
+  });
+
+  it("flags a license and an enabled account after the end date, and an end date soon", () => {
+    const at = (days: number) => new Date(NOW + days * DAY).toISOString();
+    expect(kinds(userBundle(user({ leaveDate: at(-1), leaveKnown: true }))).sort()).toEqual(["enabledAfterLeave", "licenseAfterLeave"]);
+    expect(kinds(userBundle(user({ leaveDate: at(-1), leaveKnown: true, enabled: false })))).toEqual(["licenseAfterLeave"]);
+    expect(findingsForBundle(userBundle(user({ leaveDate: at(LIMITS.leavingDays), leaveKnown: true })), NOW)).toMatchObject([{ kind: "leavingSoon", level: "low" }]);
+    expect(kinds(userBundle(user({ leaveDate: at(LIMITS.leavingDays + 1), leaveKnown: true })))).toEqual([]);
+    // Unknown or not set: no finding. Runs from before D-024 have neither field.
+    expect(kinds(userBundle(user({ leaveDate: at(-1), leaveKnown: false })))).toEqual([]);
+    expect(kinds(userBundle(user({ leaveDate: null, leaveKnown: true })))).toEqual([]);
+  });
+
+  it("shows the end date as a date, Not set or Not available", () => {
+    const cell = (over: Partial<LicenseUser>) => rowsForBundle(userBundle(user(over)), NOW).rows.users[0]!.cells.leaveDate;
+    expect(cell({ leaveDate: "2026-12-31T00:00:00Z", leaveKnown: true })).toBe("2026-12-31T00:00:00Z");
+    expect(cell({ leaveDate: null, leaveKnown: true })).toBe(NOT_SET);
+    expect(cell({})).toBe(NOT_AVAILABLE);
   });
 
   it("never calls a user inactive on unknown data", () => {

@@ -103,6 +103,25 @@ Describe 'Install-AppFolder' {
             # The backup is removed on a best-effort basis (a virus scanner may hold a file): not checked.
         } finally { Remove-Item -LiteralPath $d -Recurse -Force }
     }
+
+    It 'replaces a file of the same size and date: release zips give every file the same date' {
+        # robocopy calls such a file "modified" and skips it, even with /IS /IT: the old package.json
+        # and index.html stayed beside the new server and assets (blank page, 2026-12-11).
+        $d = New-TempDir
+        try {
+            $new = Join-Path $d 'new'; $app = Join-Path $d 'app'; $backup = Join-Path $d 'backup'
+            $null = New-Item -ItemType Directory -Path (Join-Path $new 'dist'), (Join-Path $app 'dist')
+            $zipDate = Get-Date '1980-01-01T00:00:00'
+            foreach ($pair in @(@($new, '0.3.3', 'BxnjKCim'), @($app, '0.3.0', 'Dv6G9kxW'))) {
+                [IO.File]::WriteAllText((Join-Path $pair[0] 'package.json'), "{ `"version`": `"$($pair[1])`" }")
+                [IO.File]::WriteAllText((Join-Path $pair[0] 'dist\index.html'), "<link href=`"/assets/index-$($pair[2]).css`">")
+                Get-ChildItem -LiteralPath $pair[0] -Recurse -File | ForEach-Object { $_.LastWriteTime = $zipDate }
+            }
+            Install-AppFolder $new $app $backup
+            Get-InstalledVersion $app | Should Be '0.3.3'
+            [IO.File]::ReadAllText((Join-Path $app 'dist\index.html')) | Should Match 'BxnjKCim'
+        } finally { Remove-Item -LiteralPath $d -Recurse -Force }
+    }
 }
 
 Describe 'Set-AppShortcut' {

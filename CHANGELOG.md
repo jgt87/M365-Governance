@@ -5,6 +5,12 @@ versions follow [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- Licenses: the Licensed users view shows each user's end date ("Leaves on", from Entra ID) and whether the account comes from Active Directory. New findings: a license after the end date and an account still enabled after it (medium), and an end date within 30 days (low). If the end date cannot be read, the column shows "Not available"; if no licensed user has one, a run note says that the Active Directory end date is not synced to Entra ID by default.
+
+### Fixed
+- After an update the dashboard page stayed empty, and each start said "updated" from the first installed version again. The update left two files of the old version in place (the version file and the page itself), because they had the same size and date as the new ones. The update now replaces every file and checks each one after the copy. If you have this problem, run the install command from the README once, or start the tool twice after this release.
+
 ## [0.3.3] - 2026-12-11
 
 ### Changed

@@ -1,5 +1,6 @@
 // Licenses collector (D-015): subscribed products, the users who hold a license, their last
-// activity (active user report) and last sign-in. One pass in layer 1; layer 2 has nothing left.
+// activity (active user report), last sign-in and end date (D-024). One pass in layer 1; layer 2
+// has nothing left.
 // GET only through the ReadOnlyClient (D-006). Permissions checked on Microsoft Learn 2026-12-11.
 import { z } from "zod";
 import type { CollectError } from "../../../shared/model";
@@ -14,6 +15,9 @@ const GRAPH_SCOPES = [
   "https://graph.microsoft.com/Reports.Read.All",
   // signInActivity; it also needs Entra ID P1. Without either, sign-in shows "Not available".
   "https://graph.microsoft.com/AuditLog.Read.All",
+  // employeeLeaveDateTime (D-024); the account also needs Lifecycle Workflows Administrator or
+  // Global Reader. Without them, the end date shows "Not available".
+  "https://graph.microsoft.com/User-LifeCycleInfo.Read.All",
 ] as const;
 
 const skuSchema = z.object({
@@ -33,8 +37,29 @@ const userSchema = z.object({
   userType: z.string().nullish(),
   assignedLicenses: z.array(z.object({ skuId: z.string() })).nullish(),
   signInActivity: z.object({ lastSuccessfulSignInDateTime: z.string().nullish() }).nullish(),
+  onPremisesSyncEnabled: z.boolean().nullish(),
 });
 type RawUser = z.infer<typeof userSchema>;
+
+const leaveSchema = z.object({ id: z.string(), employeeLeaveDateTime: z.string().nullish() });
+
+/** The end date per user id (D-024); null when it cannot be read (403: permission or role). */
+export async function readLeaveDates(c: ReadOnlyClient): Promise<Map<string, string | null> | null> {
+  try {
+    const raw = await c.getAll<unknown>("graph", `${G}/v1.0/users?$select=id,employeeLeaveDateTime&$top=999`);
+    return new Map(raw.map((r) => leaveSchema.parse(r)).map((u) => [u.id, u.employeeLeaveDateTime ?? null]));
+  } catch (err) {
+    if (err instanceof HttpError && err.status === 403) return null;
+    throw err;
+  }
+}
+
+/** A run note when the end dates say nothing: not readable, or set for no licensed user. */
+export function leaveNote(leave: Map<string, string | null> | null, licensed: LicenseUser[]): string | null {
+  if (!leave) return "End dates not readable: they need the permission User-LifeCycleInfo.Read.All and the Lifecycle Workflows Administrator or Global Reader role. The column shows Not available.";
+  if (licensed.length && !licensed.some((u) => u.leaveDate)) return "No licensed user has an end date (employeeLeaveDateTime). Entra Connect does not sync the Active Directory end date by default; IT can map it.";
+  return null;
+}
 
 export async function readProducts(c: ReadOnlyClient): Promise<Product[]> {
   const raw = await c.getAll<unknown>("graph", `${G}/v1.0/subscribedSkus?$select=skuId,skuPartNumber,capabilityStatus,consumedUnits,appliesTo,prepaidUnits`);
@@ -48,7 +73,7 @@ export async function readProducts(c: ReadOnlyClient): Promise<Product[]> {
   });
 }
 
-const USER_FIELDS = "id,displayName,userPrincipalName,accountEnabled,userType,assignedLicenses";
+const USER_FIELDS = "id,displayName,userPrincipalName,accountEnabled,userType,assignedLicenses,onPremisesSyncEnabled";
 
 /** Every user, with sign-in when the tenant gives it (signInActivity pages hold at most 500). */
 export async function readUsers(c: ReadOnlyClient): Promise<{ users: RawUser[]; signInKnown: boolean }> {
@@ -75,7 +100,7 @@ export async function readActivity(c: ReadOnlyClient): Promise<Map<string, strin
   return out;
 }
 
-export function licenseUser(u: RawUser, names: Map<string, string>, activity: Map<string, string | null> | null, signInKnown: boolean): LicenseUser {
+export function licenseUser(u: RawUser, names: Map<string, string>, activity: Map<string, string | null> | null, signInKnown: boolean, leave: Map<string, string | null> | null = null): LicenseUser {
   const key = u.userPrincipalName.toLowerCase();
   const known = activity?.has(key) ?? false;
   return {
@@ -83,8 +108,13 @@ export function licenseUser(u: RawUser, names: Map<string, string>, activity: Ma
     products: (u.assignedLicenses ?? []).map((l) => names.get(l.skuId) ?? productTitle(l.skuId, l.skuId)),
     lastActivity: known ? activity!.get(key)! : null, activityKnown: known,
     lastSignIn: u.signInActivity?.lastSuccessfulSignInDateTime ?? null, signInKnown,
+    ...leaveFacts(u, leave),
   };
 }
+
+const leaveFacts = (u: RawUser, leave: Map<string, string | null> | null) => ({
+  leaveDate: leave?.get(u.id) ?? null, leaveKnown: leave !== null, synced: u.onPremisesSyncEnabled === true,
+});
 
 const error = (step: string, message: string): CollectError => ({ module: "licenses", itemId: null, step, message });
 
@@ -97,8 +127,14 @@ async function list(m: ModuleRun): Promise<void> {
     errors.push(error("activity report", errorMessage(err)));
     return null;
   });
+  const leave = await readLeaveDates(m.client).catch((err: unknown) => {
+    errors.push(error("end dates", errorMessage(err)));
+    return null;
+  });
   const names = new Map(products.map((p) => [p.id, p.title]));
-  const licensed = users.filter((u) => (u.assignedLicenses ?? []).length > 0).map((u) => licenseUser(u, names, activity, signInKnown));
+  const licensed = users.filter((u) => (u.assignedLicenses ?? []).length > 0).map((u) => licenseUser(u, names, activity, signInKnown, leave));
+  const note = leaveNote(leave, licensed);
+  if (note && !errors.some((e) => e.step === "end dates")) errors.push(error("end dates", note));
   if (activity && licensed.length && licensed.filter((u) => !u.activityKnown).length > licensed.length / 2) {
     errors.push(error("activity report", "The activity report does not list most users. If report settings conceal user names, a Global Administrator can turn this off: Settings > Org settings > Reports."));
   }
