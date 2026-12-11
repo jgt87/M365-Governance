@@ -69,7 +69,10 @@ The site report for a site owner, to put in the site's Site Pages library:
   Each finding shows when it was first seen (Changes view and the site panel).
 - Settings (bottom of the side menu) opens a window to drag and resize, with a tab per part:
   **Appearance** (Mode System, Light or Dark, where System follows the computer, and Theme Blue,
-  the default, or Grey; the browser keeps them and the window's place) and **App registration**
+  the default, or Grey; the browser keeps them and the window's place), **Modules** (a switch per
+  module: a run reads only the modules that are on, and the side menu shows only their views; the
+  tool writes the choice to the settings file, and a module turned on asks for its permissions at
+  the next sign-in; at least one module stays on) and **App registration**
   (which app the sign-in uses, and connecting your own, D-023). The version of the tool shows at
   the bottom left of the window. The site report is always light and blue.
 - Filters, sorting, a site detail panel and CSV export in every view; tables load one page at a
@@ -145,7 +148,7 @@ choose a separate administrator account; you enter your password and MFA there, 
 | Microsoft Graph | InformationProtectionPolicy.Read | Label names and their sensitivity order |
 | SharePoint | AllSites.Read | Role assignments ("Everyone", large groups) |
 
-With the Licenses module on (`M365GOV_MODULES=sharepoint,licenses`), also:
+With the Licenses module on (Settings, Modules, or `M365GOV_MODULES=sharepoint,licenses`), also:
 
 | API | Permission | Used for |
 |---|---|---|
@@ -169,7 +172,7 @@ Limits for large tenants (D-007), all optional:
 | `M365GOV_OTHER_FILES_PER_SITE` | 200 | Files of a type that cannot take a label, listed per site, newest first (0 lists none); the counts per type are always complete |
 | `M365GOV_PARALLEL_SITES` | 8 | Sites scanned at once; requests slow down together when Microsoft asks |
 | `M365GOV_DEMO_SITES` | 20 | Sites in the demo tenant |
-| `M365GOV_MODULES` | `sharepoint` | Modules a run reads, comma-separated (`sharepoint`, `licenses`); sign-in asks only for their permissions |
+| `M365GOV_MODULES` | `sharepoint` | Modules a run reads, comma-separated (`sharepoint`, `licenses`); sign-in asks only for their permissions; Settings, Modules writes this line. The demo starts with every module on |
 
 ## Privacy
 Tenant data stays on this machine, in `data/` (never committed). The tool calls only Microsoft

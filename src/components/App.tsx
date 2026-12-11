@@ -4,7 +4,8 @@ import { CHANGES_VIEW, FINDINGS_VIEW, type ViewId } from "../../shared/registry"
 import { compareText } from "../lib/compareText";
 import { useAppData, type AppData } from "../hooks/useAppData";
 import { api } from "../lib/api";
-import { VIEWS } from "../modules/registry";
+import { viewsOn } from "../lib/navigation";
+import { VIEWS, type NavView } from "../modules/registry";
 import { AppShell } from "../styles/kit/react/AppShell";
 import { Icon } from "../styles/kit/react/Icon";
 import { Loading } from "../styles/kit/react/Loading";
@@ -14,27 +15,27 @@ import { JobLine, RunControls, useAction, type Action } from "./RunControls";
 import { ItemPanel, type ItemRef } from "./ItemPanel";
 import { TableView } from "./TableView";
 
-const viewFromHash = (): ViewId => {
-  const id = decodeURIComponent(window.location.hash.slice(1));
-  return VIEWS.some((v) => v.id === id) ? id : FINDINGS_VIEW;
-};
+const viewFromHash = (): ViewId => decodeURIComponent(window.location.hash.slice(1));
 
-function useHashView(): ViewId {
-  const [view, setView] = useState<ViewId>(viewFromHash);
+/** The view in the address; the findings view when it names no view of the navigation. */
+function useHashView(nav: NavView[]): ViewId {
+  const [hash, setHash] = useState<ViewId>(viewFromHash);
   useEffect(() => {
-    const on = () => setView(viewFromHash());
+    const on = () => setHash(viewFromHash());
     window.addEventListener("hashchange", on);
     return () => window.removeEventListener("hashchange", on);
   }, []);
-  return view;
+  return nav.some((v) => v.id === hash) ? hash : FINDINGS_VIEW;
 }
 
 export function App() {
   const data = useAppData();
-  const view = useHashView();
+  // Until the server state is read, every module's views; then only those of the modules that are on.
+  const nav = data.status.state === "ready" ? viewsOn(VIEWS, data.status.value.modules) : VIEWS;
+  const view = useHashView(nav);
   const action = useAction(data.refreshStatus);
   const run = data.run?.state === "ready" ? data.run.value : null;
-  const links = VIEWS.map((v) => ({ href: `#${v.id}`, label: v.label, current: v.id === view, icon: <Icon name={v.icon} />, section: v.section, sectionIcon: v.sectionIcon ? <Icon name={v.sectionIcon} /> : undefined, subsection: v.subsection }));
+  const links = nav.map((v) => ({ href: `#${v.id}`, label: v.label, current: v.id === view, icon: <Icon name={v.icon} />, section: v.section, sectionIcon: v.sectionIcon ? <Icon name={v.sectionIcon} /> : undefined, subsection: v.subsection }));
   const actions = data.status.state === "ready" ? (
     <RunControls action={action} list={data.list.state === "ready" ? data.list.value : null} onSelect={data.setSelected} selected={data.selected} status={data.status.value} />
   ) : null;

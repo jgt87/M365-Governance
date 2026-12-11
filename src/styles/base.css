@@ -178,6 +178,9 @@
 .settings-apps { list-style: none; margin: var(--kit-space-3) 0 0; padding: 0; border: 1px solid var(--kit-border); border-radius: var(--kit-radius); }
 .settings-apps__row { display: flex; align-items: center; gap: var(--kit-space-3); padding: var(--kit-space-2) var(--kit-space-3); }
 .settings-apps__row + .settings-apps__row { border-top: 1px solid var(--kit-border); }
+.settings-modules { list-style: none; margin: var(--kit-space-3) 0 0; padding: 0; display: grid; gap: var(--kit-space-4); }
+.settings-modules__row { display: grid; gap: var(--kit-space-1); }
+.settings-modules__about { margin: 0; padding-left: calc(2.25rem + var(--kit-space-2)); font-size: var(--kit-text-sm); }
 .settings-apps__text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
 .settings-apps__name { font-weight: 600; overflow-wrap: anywhere; }
 .settings-input { flex: 1; min-width: 14rem; }

@@ -11,6 +11,8 @@ export interface ItemProps<B> {
 export interface ModuleUi<B = unknown> {
   /** The icon of the module's navigation section. */
   icon: IconName;
+  /** What a run reads with the module on, one sentence: shown beside its switch in Settings, Modules. */
+  about: string;
   /** An icon for each of the module's views, by view key. */
   viewIcons: Record<string, IconName>;
   /** The navigation section that holds the module, when not one of its own (title and icon of the

@@ -40,6 +40,7 @@ function SiteDetails({ bundle, scannedAt }: ItemProps<SiteBundle>) {
 
 export const sharepointUi: ModuleUi<SiteBundle> = {
   icon: "globe",
+  about: "Sites, their owners and labels, sharing links, broad access and file labels.",
   viewIcons: { sites: "folder", links: "link", access: "users", labels: "tag" },
   viewSections: { sites: "Inventory", links: "Access and sharing", access: "Access and sharing", labels: "Protection" },
   parse: (b) => siteBundleSchema.parse(b),

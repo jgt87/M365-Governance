@@ -29,6 +29,7 @@ function LicenseDetails({ bundle, scannedAt }: ItemProps<LicenseBundle>) {
 
 export const licensesUi: ModuleUi<LicenseBundle> = {
   icon: "id-card",
+  about: "Products with licenses bought, assigned and unused, and the licensed users with their last use and sign-in.",
   viewIcons: { products: "package", users: "user-round" },
   // Licenses belong to the whole tenant, not to SharePoint: a section that Entra ID or other tenant
   // modules can join later.

@@ -4,8 +4,9 @@ import { mkdtempSync, realpathSync, writeFileSync, mkdirSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { ModuleId } from "../shared/model";
 import type { CollectRequest } from "../shared/registry";
-import { createHandler, parseCollect, parseRowQuery, type JobState } from "./app";
+import { createHandler, parseCollect, parseRowQuery, parseSetModules, type JobState } from "./app";
 import { buildStaticIndex } from "./http/static";
 import { demoRun } from "./store/demoRun";
 import { MemoryRunSource } from "./store/runStore";
@@ -18,6 +19,7 @@ const asked: CollectRequest[] = [];
 const setTo: (string | null)[] = [];
 const APP_ID = "11111111-2222-4333-8444-555555555555";
 const IDLE: JobState = { status: "idle", phase: "", done: 0, total: 0, startedAt: null, runId: null, error: null };
+let modulesOn: ModuleId[] = ["sharepoint"];
 
 beforeAll(async () => {
   const dist = realpathSync(mkdtempSync(path.join(os.tmpdir(), "m365gov-dist-")));
@@ -31,7 +33,7 @@ beforeAll(async () => {
   base = `http://127.0.0.1:${port}`;
   const refuse = async (): Promise<never> => { throw new Error("off"); };
   const handler = createHandler({
-    ports: [port], demo: true, modules: ["sharepoint"], runs: new MemoryRunSource(run), files, user: () => null, job: () => IDLE, resumable: () => false,
+    ports: [port], demo: true, modules: () => modulesOn, setModules: async (m) => (modulesOn = m), runs: new MemoryRunSource(run), files, user: () => null, job: () => IDLE, resumable: () => false,
     signIn: refuse, cancelSignIn: async () => false, signOut: refuse, startCollect: (r) => { asked.push(r); return IDLE; },
     app: () => ({ mode: "public", clientId: null, tenantId: null }),
     findApps: async () => [{ clientId: APP_ID, name: "M365 Governance", fits: true }],
@@ -107,6 +109,15 @@ describe("app routes", () => {
     expect(setTo).toEqual([APP_ID, null]);
     const r = await fetch(`${base}/api/app`, { method: "POST", headers: { Origin: base }, body: JSON.stringify({ clientId: APP_ID }) });
     expect(r.status).toBe(403);
+  });
+
+  it("turns modules on and off: known ids, at least one, in registry order; status follows", async () => {
+    expect(await (await post("/api/modules", { modules: ["licenses", "sharepoint", "licenses"] })).json()).toEqual({ modules: ["sharepoint", "licenses"] });
+    expect(await (await fetch(`${base}/api/status`)).json()).toMatchObject({ modules: ["sharepoint", "licenses"] });
+    for (const bad of [[], ["teams"], "sharepoint", null]) expect((await post("/api/modules", { modules: bad })).status, String(bad)).toBe(400);
+    expect(parseSetModules({ modules: ["licenses"] })).toEqual(["licenses"]);
+    expect((await post("/api/modules", { modules: ["sharepoint"] })).status).toBe(200);
+    expect(modulesOn).toEqual(["sharepoint"]);
   });
 
   it("refuses a module that is off or unknown", () => {

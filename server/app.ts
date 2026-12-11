@@ -34,8 +34,10 @@ export interface StaticLookup {
 export interface AppDeps {
   ports: number[];
   demo: boolean;
-  /** The modules that are on (M365GOV_MODULES). */
-  modules: ModuleId[];
+  /** The modules that are on (M365GOV_MODULES; Settings, Modules can change them). */
+  modules: () => ModuleId[];
+  /** Turns modules on and off: writes them to the settings file; demo mode keeps them in memory. */
+  setModules: (modules: ModuleId[]) => Promise<ModuleId[]>;
   runs: RunSource;
   files: StaticLookup;
   user: () => string | null;
@@ -61,6 +63,15 @@ function parseSetApp(body: unknown): string | null {
   const p = setAppSchema.safeParse(body);
   if (!p.success) throw new HttpStatusError(400, "The client ID is not in the form 00000000-0000-0000-0000-000000000000.");
   return p.data.clientId;
+}
+
+const setModulesSchema = z.object({ modules: z.array(z.enum(MODULE_IDS)).min(1).max(20) });
+
+/** The modules to turn on: known ids, at least one, each once, in registry order. */
+export function parseSetModules(body: unknown): ModuleId[] {
+  const p = setModulesSchema.safeParse(body);
+  if (!p.success) throw new HttpStatusError(400, "Turn on at least one module.");
+  return MODULE_IDS.filter((m) => p.data.modules.includes(m));
 }
 
 const SECURITY_HEADERS = {
@@ -155,9 +166,10 @@ const RUN = "([0-9TZ-]{15,32})";
 const MODULE = `(${MODULE_IDS.join("|")})`;
 
 const ROUTES: { method: string; re: RegExp; run: (c: Ctx) => Promise<void> | void }[] = [
-  { method: "GET", re: /^\/api\/status$/, run: ({ deps, res }) => send(res, 200, { demo: deps.demo, modules: deps.modules, user: deps.user(), job: deps.job(), resumable: deps.resumable(), app: deps.app() }) },
+  { method: "GET", re: /^\/api\/status$/, run: ({ deps, res }) => send(res, 200, { demo: deps.demo, modules: deps.modules(), user: deps.user(), job: deps.job(), resumable: deps.resumable(), app: deps.app() }) },
   { method: "POST", re: /^\/api\/app\/registrations$/, run: async ({ deps, res }) => send(res, 200, { items: await deps.findApps() }) },
   { method: "POST", re: /^\/api\/app$/, run: async ({ deps, req, res }) => send(res, 200, await deps.setApp(parseSetApp(await readJson(req)))) },
+  { method: "POST", re: /^\/api\/modules$/, run: async ({ deps, req, res }) => send(res, 200, { modules: await deps.setModules(parseSetModules(await readJson(req))) }) },
   { method: "GET", re: /^\/api\/runs$/, run: ({ deps, res }) => send(res, 200, deps.runs.list()) },
   { method: "GET", re: new RegExp(`^/api/runs/${RUN}$`), run: ({ deps, res, m }) => send(res, 200, open(deps, m[1]!).detail()) },
   { method: "GET", re: new RegExp(`^/api/runs/${RUN}/rows$`), run: ({ deps, res, m, url }) => send(res, 200, open(deps, m[1]!).rows(parseRowQuery(url.searchParams))) },
@@ -168,7 +180,7 @@ const ROUTES: { method: string; re: RegExp; run: (c: Ctx) => Promise<void> | voi
   { method: "POST", re: /^\/api\/signin$/, run: async ({ deps, res }) => send(res, 200, { user: await deps.signIn() }) },
   { method: "POST", re: /^\/api\/signin\/cancel$/, run: async ({ deps, res }) => send(res, 200, { cancelled: await deps.cancelSignIn() }) },
   { method: "POST", re: /^\/api\/signout$/, run: async ({ deps, res }) => { await deps.signOut(); send(res, 200, { user: null }); } },
-  { method: "POST", re: /^\/api\/collect$/, run: async ({ deps, req, res }) => send(res, 202, deps.startCollect(parseCollect(await readJson(req), deps.modules))) },
+  { method: "POST", re: /^\/api\/collect$/, run: async ({ deps, req, res }) => send(res, 202, deps.startCollect(parseCollect(await readJson(req), deps.modules()))) },
 ];
 
 function itemDetail(deps: AppDeps, res: ServerResponse, runId: string, module: ModuleId, itemId: string): void {
@@ -195,7 +207,7 @@ export function parseCollect(body: unknown, enabled: readonly ModuleId[]): Colle
   if (!p.success) throw new HttpStatusError(400, p.error.issues[0]?.message ?? "Invalid request.");
   const named = [...(p.data.modules ?? []), ...Object.keys(p.data.selected ?? {})] as ModuleId[];
   const off = named.filter((m) => !enabled.includes(m));
-  if (off.length) throw new HttpStatusError(400, `This module is off: ${off.join(", ")}. Turn it on with M365GOV_MODULES.`);
+  if (off.length) throw new HttpStatusError(400, `This module is off: ${off.join(", ")}. Turn it on in Settings, Modules.`);
   return p.data;
 }
 

@@ -47,7 +47,8 @@ function views() {
     if (def.group) out.push({ name: `${id}: group opened`, path: at, ready: READY, steps: [{ clickSelector: ".group-table__chevron" }, { wait: 300 }] });
   }
   out.push({ name: "settings: appearance", path: "/", ready: READY, steps: [{ clickSelector: ".settings__button" }, { wait: 300 }] });
-  out.push({ name: "settings: app registration", path: "/", ready: READY, steps: [{ clickSelector: ".settings__button" }, { clickSelector: ".settings-window__tab:nth-child(2)" }, { wait: 300 }] });
+  out.push({ name: "settings: modules", path: "/", ready: READY, steps: [{ clickSelector: ".settings__button" }, { clickSelector: ".settings-window__tab:nth-child(2)" }, { wait: 300 }] });
+  out.push({ name: "settings: app registration", path: "/", ready: READY, steps: [{ clickSelector: ".settings__button" }, { clickSelector: ".settings-window__tab:nth-child(3)" }, { wait: 300 }] });
   out.push({ name: "scan sites", path: "/", ready: READY, steps: [{ click: "Scan sites" }, { wait: 400 }] });
   return out;
 }

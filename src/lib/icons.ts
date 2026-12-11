@@ -34,5 +34,6 @@ export const ICON_NAMES = [
   "history",
   "palette",
   "key-round",
+  "blocks",
 ] as const;
 export type IconName = (typeof ICON_NAMES)[number];

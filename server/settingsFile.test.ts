@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs"
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { withIds, writeIds } from "./settingsFile";
+import { withIds, withModules, writeIds } from "./settingsFile";
 
 const ID = "11111111-2222-3333-4444-555555555555";
 const TENANT = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
@@ -21,6 +21,14 @@ describe("settings file (D-023)", () => {
   it("refuses a value that is not an ID, so no other setting can be written", () => {
     expect(() => withIds("", { clientId: `${ID}\nM365GOV_DEMO=1`, tenantId: null })).toThrow(/form/);
     expect(() => withIds("", { clientId: null, tenantId: "x" })).toThrow(/form/);
+  });
+
+  it("sets the modules line in place of the installer's commented example, then in place of itself", () => {
+    const text = "M365GOV_CLIENT_ID=\r\n# M365GOV_MODULES=sharepoint\r\n";
+    const once = withModules(text, ["sharepoint", "licenses"]);
+    expect(once).toBe("M365GOV_CLIENT_ID=\r\nM365GOV_MODULES=sharepoint,licenses\r\n");
+    expect(withModules(once, ["sharepoint"])).toBe("M365GOV_CLIENT_ID=\r\nM365GOV_MODULES=sharepoint\r\n");
+    expect(withModules("", ["licenses"])).toBe("M365GOV_MODULES=licenses\n");
   });
 
   it("keeps the file before the change as .bak", async () => {

@@ -5,8 +5,12 @@ versions follow [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- Settings has a Modules tab with a switch per module (SharePoint, Licenses). The tool saves the choice in the settings file. A module that you turn on asks for its read permissions at the next sign-in.
+
 ### Changed
 - The version in the Settings window is centred below the tabs.
+- The side menu shows only the views of the modules that are on. A module that is off no longer shows empty tables that say "Nothing found".
 
 ## [0.3.10] - 2026-12-11
 

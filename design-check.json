@@ -23,10 +23,19 @@
       "contextMenu": []
     },
     {
-      "name": "settings-app-registration",
+      "name": "settings-modules",
       "path": "/",
       "ready": "#root > *",
       "steps": [{ "clickSelector": ".settings__button" }, { "clickSelector": ".settings-window__tab:nth-child(2)" }],
+      "drag": [],
+      "zoom": null,
+      "contextMenu": []
+    },
+    {
+      "name": "settings-app-registration",
+      "path": "/",
+      "ready": "#root > *",
+      "steps": [{ "clickSelector": ".settings__button" }, { "clickSelector": ".settings-window__tab:nth-child(3)" }],
       "drag": [],
       "zoom": null,
       "contextMenu": []

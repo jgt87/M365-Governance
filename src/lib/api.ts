@@ -96,4 +96,6 @@ export const api = {
   findApps: () => call(registrationsSchema, "/api/app/registrations", post()),
   /** Signs in with this app registration from now on; null: Microsoft's public app. */
   setApp: (clientId: string | null) => call(appSchema, "/api/app", post({ clientId })),
+  /** Turns on these modules and off the others; the server writes them to the settings file. */
+  setModules: (modules: ModuleId[]) => call(z.object({ modules: z.array(z.enum(MODULE_IDS)) }), "/api/modules", post({ modules })),
 };

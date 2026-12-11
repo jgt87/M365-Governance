@@ -1,5 +1,5 @@
 // Wires the parts for a live or demo server: sign-in, job state, runs.
-import type { ModuleId } from "../shared/model";
+import { MODULE_IDS, type ModuleId } from "../shared/model";
 import type { CollectRequest } from "../shared/registry";
 import { HttpStatusError, type AppDeps, type JobState, type StaticLookup } from "./app";
 import { APPS_URL, registrationsFrom, type AppRegistration, type AppState, type GraphApplication } from "./auth/appRegistrations";
@@ -9,7 +9,7 @@ import type { Config } from "./config";
 import { ReadOnlyClient } from "./graph/client";
 import { Throttle } from "./graph/throttle";
 import { scopesFor } from "./modules/registry";
-import { writeIds } from "./settingsFile";
+import { writeIds, writeModules } from "./settingsFile";
 import { protectFolder } from "./store/dataProtection";
 import { demoRuns } from "./store/demoRun";
 import { MemoryRunSource, RunStore } from "./store/runStore";
@@ -24,8 +24,11 @@ function demoDeps(cfg: Config, ports: number[], files: StaticLookup): AppDeps {
   const off = async (): Promise<never> => {
     throw new HttpStatusError(409, DEMO_OFF);
   };
+  // design: the demo tenant holds every module, so all start on; a change stays in memory and
+  // never reaches the settings file.
+  let modules: ModuleId[] = [...MODULE_IDS];
   return {
-    ports, demo: true, modules: cfg.modules, runs: new MemoryRunSource(...demoRuns(cfg.demoSites)), files, user: () => null, job: () => IDLE,
+    ports, demo: true, modules: () => modules, setModules: async (m) => (modules = m), runs: new MemoryRunSource(...demoRuns(cfg.demoSites)), files, user: () => null, job: () => IDLE,
     resumable: () => false, signIn: off, cancelSignIn: off, signOut: off,
     startCollect: () => { throw new HttpStatusError(409, DEMO_OFF); },
     app: () => ({ mode: cfg.clientId ? "own" : "public", clientId: cfg.clientId, tenantId: cfg.tenantId }), findApps: off, setApp: off,
@@ -42,7 +45,8 @@ export async function createDeps(cfg: Config, ports: number[], files: StaticLook
   // Before any run file is opened: encrypt the data folder, or stop (D-010).
   await protectFolder(cfg.dataDir);
   const store = new RunStore(`${cfg.dataDir}/runs`);
-  const makeSignIn = (ids: AppIds) => SignIn.create(ids, cfg.dataDir, scopesFor(cfg.modules), log);
+  let modules = cfg.modules;
+  const makeSignIn = (ids: AppIds) => SignIn.create(ids, cfg.dataDir, scopesFor(modules), log);
   let signin = await makeSignIn({ clientId: cfg.clientId, tenantId: cfg.tenantId });
   if (signin.mode === "public") log("no app registration set: signing in with Microsoft's public app (Settings, App registration)");
   let job: JobState = IDLE;
@@ -59,8 +63,8 @@ export async function createDeps(cfg: Config, ports: number[], files: StaticLook
       return { kind: "selected", modules: r.modules ?? named, selected: r.selected };
     }
     const open = unfinished();
-    if (open && open.meta().modules.every((m) => cfg.modules.includes(m))) return { kind: "continue", run: open };
-    return { kind: "all", modules: r.modules ?? cfg.modules };
+    if (open && open.meta().modules.every((m) => modules.includes(m))) return { kind: "continue", run: open };
+    return { kind: "all", modules: r.modules ?? modules };
   };
 
   const startCollect = (r: CollectRequest): JobState => {
@@ -109,8 +113,25 @@ export async function createDeps(cfg: Config, ports: number[], files: StaticLook
     return appState();
   };
 
+  /**
+   * Writes the modules to the settings file. A module turned on needs its read permissions, so the
+   * sign-in starts again with the new scopes and the operator signs in again; turning one off does not.
+   */
+  const setModules = async (next: ModuleId[]): Promise<ModuleId[]> => {
+    if (job.status === "running") throw new HttpStatusError(409, "Wait until the collection run ends.");
+    await writeModules(cfg.settingsFile, next);
+    const added = next.some((m) => !modules.includes(m));
+    modules = next;
+    if (added) {
+      await signin.signOut();
+      signin = await makeSignIn(signin.ids);
+    }
+    log(`modules on: ${modules.join(", ")}; written to the settings file${added ? "; sign in again" : ""}`);
+    return modules;
+  };
+
   return {
-    ports, demo: false, modules: cfg.modules, runs: store, files, user: () => signin.user, job: () => job,
+    ports, demo: false, modules: () => modules, setModules, runs: store, files, user: () => signin.user, job: () => job,
     resumable: () => job.status !== "running" && unfinished() !== null,
     signIn: () => signin.interactive(), cancelSignIn: () => signin.cancel(), signOut: () => signin.signOut(), startCollect,
     app: appState, findApps, setApp,
