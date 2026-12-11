@@ -228,16 +228,30 @@ export function ciCommit(commits) {
   return null;
 }
 
+/** The commits whose CI run may speak for HEAD, in order: HEAD itself, then the CI commit. A
+ *  Markdown-only HEAD pushed together with code commits does get a run (the push as a whole changed
+ *  code), while the code commit under it gets none; HEAD's own run speaks first (a release, 12 Dec 2026). */
+export function ciCandidates(commits) {
+  const head = commits[0]?.sha;
+  const ci = ciCommit(commits);
+  return [...new Set([head, ci].filter(Boolean))];
+}
+
 function ciProblems(root) {
   // A Markdown-only HEAD has no CI run (the workflow skips it, as the ci-triggers rule asks), so the
   // run of the newest commit that changed anything else speaks for it. Without this the release
   // refused such a HEAD, and a project dropped the skip to get its release out (a test audit, 24 Nov 2026).
   const log = run('git', ['log', '-20', '--format=%x00%H', '--name-only'], { cwd: root });
   const commits = log.split('\0').filter(Boolean).map((b) => { const [sha, ...files] = b.split('\n').map((l) => l.trim()).filter(Boolean); return { sha, files }; });
-  const sha = ciCommit(commits) ?? commits[0]?.sha;
   const head = commits[0]?.sha;
-  let runs;
-  try { runs = JSON.parse(run('gh', ['run', 'list', '--commit', sha, '--json', 'status,conclusion,workflowName'], { cwd: root })); } catch { return ['gh run list failed: is gh signed in?']; }
+  const candidates = ciCandidates(commits);
+  let sha = candidates.at(-1);
+  let runs = [];
+  for (const c of candidates) {
+    try { runs = JSON.parse(run('gh', ['run', 'list', '--commit', c, '--json', 'status,conclusion,workflowName'], { cwd: root })); } catch { return ['gh run list failed: is gh signed in?']; }
+    sha = c;
+    if (runs.length) break;
+  }
   const which = sha === head ? 'HEAD' : `${sha.slice(0, 7)} (the commits after it change Markdown only)`;
   if (!runs.length) return [`no CI run for ${which}: push and let CI finish first`];
   return runs.filter((r) => r.status !== 'completed' || r.conclusion !== 'success').map((r) => `CI ${r.workflowName} on ${which}: ${r.status}/${r.conclusion || '-'}`);
