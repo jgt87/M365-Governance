@@ -5,6 +5,8 @@ versions follow [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-11
+
 ### Added
 - Findings when a site's sensitivity label does not match the most sensitive label on its files: "Site label below its files' labels" (medium; also when the site has no label) and "Site label above its files' labels" (low). Labels are compared by their sensitivity value in Microsoft Purview.
 - File labels view: a "Cannot take a label" column with the documents of other types per site (text files, archives, pictures and others).
