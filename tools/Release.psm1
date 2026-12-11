@@ -123,11 +123,13 @@ function Copy-AppFolder([string]$From, [string]$To) {
 
 function Get-DifferentFiles([string]$From, [string]$To) {
     <# The files of $From (relative paths) whose copy in $To is missing or has other content. #>
-    $base = (Resolve-Path -LiteralPath $From).Path.TrimEnd('\') + '\'
-    $out = @(Get-ChildItem -LiteralPath $From -Recurse -File | ForEach-Object {
-            $rel = $_.FullName.Substring($base.Length)
+    # EnumerateFiles keeps $From as given: Resolve-Path and FullName can differ from it in an 8.3
+    # short path (CI temp folders), which cut the relative names at the wrong place.
+    $base = $From.TrimEnd('\') + '\'
+    $out = @([IO.Directory]::EnumerateFiles($base, '*', [IO.SearchOption]::AllDirectories) | ForEach-Object {
+            $rel = $_.Substring($base.Length)
             $other = Join-Path $To $rel
-            if (-not (Test-Path -LiteralPath $other) -or (Get-Sha256 $_.FullName) -ne (Get-Sha256 $other)) { $rel }
+            if (-not (Test-Path -LiteralPath $other) -or (Get-Sha256 $_) -ne (Get-Sha256 $other)) { $rel }
         })
     , $out
 }

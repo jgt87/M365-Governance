@@ -192,14 +192,28 @@ function parseArgs(argv) {
   return o;
 }
 
+/** The working tree's changed paths outside the tool files, as a problem line; null when clean. */
+function uncleanProblem(root, o) {
+  const unclean = uncleanPaths(run('git', ['status', '--porcelain'], { cwd: root }), o.toolFiles);
+  if (!unclean.length) return null;
+  return `the working tree is not clean: ${unclean.slice(0, 5).join(', ')}${unclean.length > 5 ? ', …' : ''}`;
+}
+
+/** HEAD against its upstream, as a problem line; null when pushed. */
+function pushProblem(root) {
+  try { return run('git', ['rev-list', '@{u}..HEAD'], { cwd: root }) ? 'HEAD is not pushed' : null; } catch { return 'the branch has no upstream'; }
+}
+
+/** Is release/ ignored (the package is written there)? */
+function releaseIgnored(root) {
+  try { run('git', ['check-ignore', '-q', 'release/SHA256SUMS'], { cwd: root }); return true; } catch { return false; }
+}
+
 /** Clean, pushed, CI green for HEAD, tag free. Returns the problems (empty = ready). */
 function preflight(root, version, o) {
-  const p = [];
-  const unclean = uncleanPaths(run('git', ['status', '--porcelain'], { cwd: root }), o.toolFiles);
-  if (unclean.length) p.push(`the working tree is not clean: ${unclean.slice(0, 5).join(', ')}${unclean.length > 5 ? ', …' : ''}`);
-  try { if (run('git', ['rev-list', '@{u}..HEAD'], { cwd: root })) p.push('HEAD is not pushed'); } catch { p.push('the branch has no upstream'); }
+  const p = [uncleanProblem(root, o), pushProblem(root)].filter(Boolean);
   if (run('git', ['tag', '-l', `v${version}`], { cwd: root })) p.push(`tag v${version} exists`);
-  try { run('git', ['check-ignore', '-q', 'release/SHA256SUMS'], { cwd: root }); } catch { p.push('release/ is not in .gitignore (the package is written there)'); }
+  if (!releaseIgnored(root)) p.push('release/ is not in .gitignore (the package is written there)');
   if (o.ciGate && existsSync(join(root, '.github', 'workflows'))) p.push(...ciProblems(root));
   return p;
 }
@@ -267,12 +281,18 @@ function gates(root, pkg, extra) {
 
 /** The version and name: package.json when the project has one, else the CHANGELOG's last release and --name. */
 function projectInfo(root, o, changelog) {
-  const file = join(root, 'package.json');
-  const pkg = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null;
+  const pkg = readPackage(root);
   const current = pkg ? pkg.version : lastReleased(changelog);
-  const name = String(o.name || pkg?.name || basename(root)).replace(/^@[^/]+\//, '').toLowerCase().replace(/[^a-z0-9.-]+/g, '-');
-  return { pkg, current, name, title: o.title || pkg?.productName || o.name || name };
+  const name = fileName(o.name || pkg?.name || basename(root));
+  return { pkg, current, name, title: titleOf(o, pkg, name) };
 }
+const titleOf = (o, pkg, name) => o.title || pkg?.productName || o.name || name;
+function readPackage(root) {
+  const file = join(root, 'package.json');
+  return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null;
+}
+// A package name as it goes into the zip's file name: no npm scope, lower case, "-" for the rest.
+const fileName = (s) => String(s).replace(/^@[^/]+\//, '').toLowerCase().replace(/[^a-z0-9.-]+/g, '-');
 
 const filesUnder = (dir) => readdirSync(dir).flatMap((f) => { const p = join(dir, f); return statSync(p).isDirectory() ? filesUnder(p) : [p]; });
 

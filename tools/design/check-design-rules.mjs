@@ -110,17 +110,17 @@ const BROWSERS = [
   '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/microsoft-edge',
 ].filter(Boolean);
 
+// The options that take the next argument (with how it is read) and the switches.
+const VALUE_ARGS = { '--config': ['config', String], '--port': ['port', Number], '--browser': ['browser', String], '--shots': ['shots', String] };
+const SWITCHES = { '--self-test': 'selfTest', '--strict': 'strict', '--probe': 'probe' };
+const asRead = (read, v) => (read === Number ? Number(v) : v);
+
 function parseArgs(argv) {
   const o = { config: '', port: 9559, browser: '', selfTest: false, strict: false, probe: false, shots: '' };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === '--config') o.config = argv[++i];
-    else if (a === '--port') o.port = Number(argv[++i]);
-    else if (a === '--browser') o.browser = argv[++i];
-    else if (a === '--self-test') o.selfTest = true;
-    else if (a === '--strict') o.strict = true;
-    else if (a === '--probe') o.probe = true;
-    else if (a === '--shots') o.shots = argv[++i];
+    if (Object.hasOwn(VALUE_ARGS, a)) { const [key, read] = VALUE_ARGS[a]; o[key] = asRead(read, argv[++i]); }
+    else if (Object.hasOwn(SWITCHES, a)) o[SWITCHES[a]] = true;
     else { console.error(`Unknown argument: ${a}`); process.exit(2); }
   }
   return o;
@@ -168,12 +168,14 @@ const touchScan = (sel, exempt, min) => `(() => { ${visible}
 const sizeScan = (sel) => `(() => { ${visible}
   return JSON.stringify([...document.querySelectorAll(${JSON.stringify(sel)})].map((e) => { if (!seen(e) || e.closest('svg') || e.matches('input, select, textarea')) return null;
     const r = e.getBoundingClientRect(); return [(e.textContent.trim() || e.getAttribute('aria-label') || e.tagName).replace(/\\s+/g, ' ').slice(0, 24), r.width, r.height]; })); })()`;
+// Within 1px of the mouse size in both width and height: not grown.
+const sameSize = (m, t) => t[1] <= m[1] + 1 && t[2] <= m[2] + 1;
 /** The controls a touch load draws larger than a mouse load at the same size ("Go 32->44px"). */
 export function grown(mouse, touch) {
   if (mouse.length !== touch.length) return [];
   return touch.flatMap((t, i) => {
     const m = mouse[i];
-    if (!t || !m || (t[1] <= m[1] + 1 && t[2] <= m[2] + 1)) return [];
+    if (!t || !m || sameSize(m, t)) return [];
     return [`${t[0]} ${Math.round(m[1])}x${Math.round(m[2])}->${Math.round(t[1])}x${Math.round(t[2])}px`];
   });
 }
@@ -946,18 +948,31 @@ export function visitedLine(views) {
 
 const indented = (lines) => lines.map((l) => '  ' + l).join('\n');
 
-async function main() {
-  const o = parseArgs(process.argv.slice(2));
-  if (o.selfTest) return selfTest(o);
+/** The config with the command line's --probe and --shots applied (the shots folder is made). */
+function runConfig(o) {
   const cfg = loadConfig(o);
   if (o.probe) cfg.probe = true;
   if (o.shots) { cfg.shots = resolve(o.shots); mkdirSync(cfg.shots, { recursive: true }); }
-  const result = await withBrowser(o, cfg, (page) => run(page, cfg));
+  return cfg;
+}
+
+/** Prints the waived rules, the lines for a person to judge and the views visited; true when it fails
+ *  (a broken rule, or with --strict a line to judge). */
+function report(o, cfg, result) {
   const waived = applyWaivers(cfg, result);
   if (waived.length) console.log('Waived, with the reason given:\n' + indented(waived));
-  if (result.judge.length) console.log(`For a person to judge (${result.judge.length}; not failures${o.strict ? ', but --strict' : ''}):\n` + indented(result.judge));
+  const strictNote = o.strict ? ', but --strict' : '';
+  if (result.judge.length) console.log(`For a person to judge (${result.judge.length}; not failures${strictNote}):\n` + indented(result.judge));
   console.log(`Views visited: ${visitedLine(cfg.views)}. Anything else is not checked.`);
-  if (result.problems.length || (o.strict && result.judge.length)) { console.log('Design rules broken:\n' + result.problems.join('\n')); process.exit(1); }
+  return result.problems.length > 0 || (o.strict && result.judge.length > 0);
+}
+
+async function main() {
+  const o = parseArgs(process.argv.slice(2));
+  if (o.selfTest) return selfTest(o);
+  const cfg = runConfig(o);
+  const result = await withBrowser(o, cfg, (page) => run(page, cfg));
+  if (report(o, cfg, result)) { console.log('Design rules broken:\n' + result.problems.join('\n')); process.exit(1); }
   console.log(`OK: ${result.checks} rendered design checks over ${cfg.views.length} view(s), none broken.`);
   process.exit(0); // the browser's debug socket would keep the process alive after a pass
 }

@@ -492,9 +492,11 @@ function codeLines(code, from, to) {
   for (let l = from; l <= to; l++) if (code.has(l)) n++;
   return n;
 }
-// A callback: a function written as an argument of a call, f(x, () => ...) or a.map(function () ...).
-// The code-health analyzer counts its decisions toward the function it sits in; an IIFE, a named
-// function and a function stored in a name or a property count for themselves.
+// A callback: an arrow function written as an argument of a call, f(x, () => ...). The code-health
+// analyzer counts its decisions toward the function it sits in; an IIFE, a named function, a
+// function stored in a name or a property, and a function expression even as an argument,
+// a.map(function () ...), count for themselves (its stored numbers for a classic-script chart file
+// equal the own count for all 11 functions it lists, 11 Dec 2026).
 const NOT_CALLEE = new Set(['if', 'for', 'while', 'switch', 'catch', 'with', 'return', 'typeof', 'await', 'yield']);
 // The ( of the argument list a function starts in, or -1.
 function argumentsOpen(c, sp) {
@@ -505,6 +507,7 @@ function argumentsOpen(c, sp) {
 }
 const isCallee = (t) => t === ')' || t === ']' || (isIdent(t) && !NOT_CALLEE.has(t));
 function isCallback(c, sp) {
+  if (tok(c, sp.head) !== '=>') return false;
   const open = argumentsOpen(c, sp);
   return open >= 0 && !isIIFE(c, sp) && isCallee(tok(c, open - 1));
 }
@@ -527,17 +530,27 @@ export function measureJs(src, { callbacks } = {}) {
     name: sp.name, line: toks[sp.head].line, complexity: 1,
     lines: isIIFE(c, sp) ? 0 : codeLines(code, toks[sp.start].line, toks[sp.end].end),
   }));
-  const folded = callbacks === 'outer' ? spans.map((sp) => isCallback(c, sp)) : [];
-  countDecisions(c, out, folded);
+  const analyzer = callbacks === 'outer';
+  const folded = analyzer ? spans.map((sp) => isCallback(c, sp)) : [];
+  countDecisions(c, out, folded, analyzer ? isAnalyzerDecision : isDecision);
   return out;
 }
 // Adds each decision point to the complexity of the function that owns it.
-function countDecisions(c, out, folded) {
+function countDecisions(c, out, folded, decides) {
   const spans = c.spans, stack = [];
   let next = 0;
   c.toks.forEach((t, i) => {
     while (stack.length && spans[stack[stack.length - 1]].end < i) stack.pop();
     while (next < spans.length && spans[next].start <= i) stack.push(next++);
-    if (stack.length && isDecision(c, i)) out[owner(stack, folded)].complexity++;
+    if (stack.length && decides(c, i)) out[owner(stack, folded)].complexity++;
   });
+}
+// The code-health analyzer's decisions, measured on probe functions (11 Dec 2026): as ESLint's,
+// except that a switch counts once (not each case) and ??, ?., the logical assignments and default
+// values do not count.
+const NOT_ANALYZER = new Set(['??', '?.', '&&=', '||=', '??=', '=', 'case']);
+function isAnalyzerDecision(c, i) {
+  const t = c.toks[i].v;
+  if (t === 'switch') return !c.typed[i] && tok(c, i - 1) !== '.' && tok(c, i + 1) === '(';
+  return !NOT_ANALYZER.has(t) && isDecision(c, i);
 }
