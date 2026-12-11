@@ -43,7 +43,6 @@ export function RunControls({ status, list, selected, onSelect, action }: Props)
     <div className="run-controls">
       <RunSelect list={list} onSelect={onSelect} selected={selected} />
       {status.demo ? null : <Account action={action} status={status} />}
-      <JobLine error={action.error} job={status.job} />
     </div>
   );
 }
@@ -104,9 +103,14 @@ function Account({ status, action }: { status: ServerStatus; action: Action }) {
   );
 }
 
-function JobLine({ job, error }: { job: ServerStatus["job"]; error: string | null }) {
-  if (error) return <p className="kit-error-text run-controls__msg" role="alert">{error}</p>;
-  if (job.status === "running") return <Loading text={`${job.phase}${job.total ? ` ${job.done} of ${job.total}` : ""}`} />;
-  if (job.status === "failed") return <p className="kit-error-text run-controls__msg" role="alert">Run failed: {job.error}</p>;
+/**
+ * The collection's progress, or the last error, on its own line above the page content.
+ * design: it sat in the header band, where a second line made the bar taller, moved the title and
+ * the controls, and its grey and red text was unreadable on the band (operator, 2026-12-11).
+ */
+export function JobLine({ job, error }: { job: ServerStatus["job"]; error: string | null }) {
+  if (error) return <p className="kit-error-text job-line" role="alert">{error}</p>;
+  if (job.status === "running") return <p className="job-line"><Loading text={`${job.phase}${job.total ? ` ${job.done} of ${job.total}` : ""}`} /></p>;
+  if (job.status === "failed") return <p className="kit-error-text job-line" role="alert">Run failed: {job.error}</p>;
   return null;
 }

@@ -91,7 +91,11 @@
 /* Header controls */
 .run-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--kit-space-2); min-width: 0; }
 .run-controls__user { max-width: 16rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.run-controls__msg { margin: 0; flex-basis: 100%; }
+/* design: the run controls sit on the header band; the account name in muted grey was unreadable
+   on it (operator, 2026-12-11), so it takes the band's text colour. */
+.kit-header--band .run-controls__user { color: var(--kit-on-gradient); }
+/* The collection's progress or last error, above the page content (JobLine), not in the band. */
+.job-line { margin: 0 0 var(--kit-space-3); font-size: var(--kit-text-sm); }
 
 /* Findings in the site drawer */
 .finding-list { display: grid; gap: var(--kit-space-3); padding: 0; margin: 0; list-style: none; }

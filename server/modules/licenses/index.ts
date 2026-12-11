@@ -75,17 +75,30 @@ export async function readProducts(c: ReadOnlyClient): Promise<Product[]> {
 
 const USER_FIELDS = "id,displayName,userPrincipalName,accountEnabled,userType,assignedLicenses,onPremisesSyncEnabled";
 
-/** Every user, with sign-in when the tenant gives it (signInActivity pages hold at most 500). */
-export async function readUsers(c: ReadOnlyClient): Promise<{ users: RawUser[]; signInKnown: boolean }> {
-  try {
-    const raw = await c.getAll<unknown>("graph", `${G}/v1.0/users?$select=${USER_FIELDS},signInActivity&$top=500`);
-    return { users: raw.map((r) => userSchema.parse(r)), signInKnown: true };
-  } catch (err) {
-    // No AuditLog.Read.All or no Entra ID P1: read the users without sign-in.
-    if (!(err instanceof HttpError) || err.status !== 403) throw err;
-    const raw = await c.getAll<unknown>("graph", `${G}/v1.0/users?$select=${USER_FIELDS}&$top=999`);
-    return { users: raw.map((r) => userSchema.parse(r)), signInKnown: false };
+/** Page sizes for the user list with sign-in: signInActivity pages hold at most 500. */
+const SIGN_IN_PAGES = [500, 100];
+
+/**
+ * Every user, with sign-in when the tenant gives it. A 5xx on a later page ("The continuation
+ * cannot be processed currently", operator, 2026-12-11) survives the client's retries of that same
+ * page: the list starts again with smaller pages, and if that fails too, the users are read without
+ * sign-in and `note` says why, so the run goes on. A 403 (no AuditLog.Read.All or no Entra ID P1)
+ * reads them without sign-in at once.
+ */
+export async function readUsers(c: ReadOnlyClient): Promise<{ users: RawUser[]; signInKnown: boolean; note: string | null }> {
+  let note: string | null = null;
+  for (const top of SIGN_IN_PAGES) {
+    try {
+      const raw = await c.getAll<unknown>("graph", `${G}/v1.0/users?$select=${USER_FIELDS},signInActivity&$top=${top}`);
+      return { users: raw.map((r) => userSchema.parse(r)), signInKnown: true, note: null };
+    } catch (err) {
+      if (!(err instanceof HttpError) || !(err.status === 403 || err.status >= 500)) throw err;
+      if (err.status === 403) break;
+      note = `Last sign-in not read: Microsoft Graph answered ${err.message} while listing the users.`;
+    }
   }
+  const raw = await c.getAll<unknown>("graph", `${G}/v1.0/users?$select=${USER_FIELDS}&$top=999`);
+  return { users: raw.map((r) => userSchema.parse(r)), signInKnown: false, note };
 }
 
 /** Latest activity per sign-in name (lower case) from the active user report, over 180 days. */
@@ -121,8 +134,8 @@ const error = (step: string, message: string): CollectError => ({ module: "licen
 async function list(m: ModuleRun): Promise<void> {
   m.onProgress({ phase: "Reading licenses", done: 0, total: 0 });
   const products = await readProducts(m.client);
-  const { users, signInKnown } = await readUsers(m.client);
-  const errors: CollectError[] = [];
+  const { users, signInKnown, note: usersNote } = await readUsers(m.client);
+  const errors: CollectError[] = usersNote ? [error("user list", usersNote)] : [];
   const activity = await readActivity(m.client).catch((err: unknown) => {
     errors.push(error("activity report", errorMessage(err)));
     return null;

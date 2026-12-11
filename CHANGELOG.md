@@ -7,6 +7,9 @@ versions follow [SemVer](https://semver.org/).
 
 ### Fixed
 - Sign in no longer stays on "Signing in…" when you close or leave the Microsoft sign-in page. A "Cancel sign-in" button ends the wait, and the sign-in ends by itself after 5 minutes.
+- The signed-in account name in the top bar is now readable (white on the bar).
+- The collection's progress and errors now show on a line above the page, not in the top bar: the bar no longer grows, and the title and the buttons stay in place.
+- A collection no longer stops with "500: The continuation cannot be processed currently" while Licenses reads the users. The list starts again with smaller pages; if Microsoft still refuses, the users are read without their last sign-in and a run note says why.
 
 ## [0.3.4] - 2026-12-11
 

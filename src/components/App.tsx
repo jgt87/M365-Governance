@@ -10,7 +10,7 @@ import { Icon } from "../styles/kit/react/Icon";
 import { Loading } from "../styles/kit/react/Loading";
 import { Settings } from "./Settings";
 import { CoverageNotice } from "./CoverageNotice";
-import { RunControls, useAction, type Action } from "./RunControls";
+import { JobLine, RunControls, useAction, type Action } from "./RunControls";
 import { ItemPanel, type ItemRef } from "./ItemPanel";
 import { TableView } from "./TableView";
 
@@ -40,6 +40,7 @@ export function App() {
   ) : null;
   return (
     <AppShell actions={actions} links={links} navFooter={<Settings onChanged={() => void data.refreshStatus()} status={data.status.state === "ready" ? data.status.value : null} />} title="M365 Governance">
+      {data.status.state === "ready" ? <JobLine error={action.error} job={data.status.value.job} /> : null}
       <Body data={data} />
       {run ? <RunView action={action} data={data} run={run} view={view} /> : null}
     </AppShell>

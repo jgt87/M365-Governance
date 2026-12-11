@@ -28,6 +28,17 @@ describe("licenses collector", () => {
     expect(r.users.map((u) => u.id)).toEqual(["u1"]);
   });
 
+  it("starts the list again with smaller pages after a 5xx, then reads without sign-in and says why", async () => {
+    const SMALL = `${G}/v1.0/users?$select=${FIELDS},signInActivity&$top=100`;
+    const busy = { status: 500, body: { error: { message: "The continuation cannot be processed currently" } } };
+    const ok = fakeFetch({ [WITH_SIGNIN]: [busy], [SMALL]: [{ status: 200, body: { value: [user] } }] });
+    expect(await readUsers(client(ok))).toMatchObject({ signInKnown: true, note: null });
+    const down = fakeFetch({ [WITH_SIGNIN]: [busy], [SMALL]: [busy], [WITHOUT]: [{ status: 200, body: { value: [user] } }] });
+    const r = await readUsers(client(down));
+    expect([r.signInKnown, r.users.length]).toEqual([false, 1]);
+    expect(r.note).toMatch(/continuation cannot be processed/);
+  });
+
   it("does not hide other errors as missing sign-in", async () => {
     const f = fakeFetch({ [WITH_SIGNIN]: [{ status: 401, body: {} }] });
     await expect(readUsers(client(f))).rejects.toThrow();
