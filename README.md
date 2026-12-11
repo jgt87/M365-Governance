@@ -18,7 +18,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubus
   "M365 Governance" on the desktop and in the Start menu. Each start puts the Start menu shortcut
   back when it is missing. The download is checked against the release's `SHA256SUMS`.
 - Settings and run data go to `%LOCALAPPDATA%\M365 Governance` (`settings.env`, `data\`), which
-  updates never touch. Fill in the two IDs in `settings.env` (see Configuration).
+  updates never touch. No setup is needed for the first start: without IDs the tool signs in
+  with Microsoft's public app (see Configuration, Sign-in app).
 - Each start takes the latest release first. `update.cmd` updates now; `update.cmd -To v0.1.3`
   goes back to a release. Turn automatic updates off with `"autoUpdate": false` in `update.json`.
 - Demo without sign-in: `"Start M365 Governance.cmd" --demo` in the app folder.
@@ -28,7 +29,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubus
 npm install
 npm run build
 npm run demo          # invented tenant, no sign-in: http://127.0.0.1:5230
-npm run serve         # live: needs .env with the app registration (see Configuration)
+npm run serve         # live: signs in with Microsoft's public app, or the IDs in .env (see Configuration)
 ```
 Development: run `npm run serve` (or `npm run demo`) and `npm run dev` side by side; Vite on
 port 5231 sends `/api` to the server on port 5230.
@@ -66,8 +67,11 @@ The site report for a site owner, to put in the site's Site Pages library:
 - Changes: what is new, closed or not checked since the earlier finished run of the tenant. A
   finding is "closed" only when this run read its site in full; otherwise it is "not checked".
   Each finding shows when it was first seen (Changes view and the site panel).
-- Settings (bottom of the side menu): Mode System, Light or Dark (System follows the computer) and
-  Theme Blue (the default) or Grey; the browser keeps them. The site report is always light and blue.
+- Settings (bottom of the side menu) opens a window to drag and resize, with a tab per part:
+  **Appearance** (Mode System, Light or Dark, where System follows the computer, and Theme Blue,
+  the default, or Grey; the browser keeps them and the window's place) and **App registration**
+  (which app the sign-in uses, and connecting your own, D-023). The site report is always light
+  and blue.
 - Filters, sorting, a site detail panel and CSV export in every view; tables load one page at a
   time from the server and fill the window.
 - Licenses (module `licenses`, off by default): every subscribed product with licenses bought,
@@ -106,11 +110,25 @@ Before an install on a managed machine, run `validation/Check-TargetMachine.ps1`
 `docs/runbooks/target-machine-check.md`.
 
 ## Configuration
-Copy `.env.example` to `.env`. Every key has a working default; optional keys switch features
-off instead of crashing. The tool needs one Entra ID app registration (public client, platform
-"Mobile and desktop applications" with the redirect URI `http://localhost`) with delegated,
-read-only permissions and admin consent. **Sign in** opens the Microsoft sign-in page in your
-browser; you enter your password and MFA there, never in the tool.
+Copy `.env.example` to `.env` (an installed tool reads `settings.env` in its settings folder).
+Every key has a working default; optional keys switch features off instead of crashing. **Sign
+in** opens the Microsoft sign-in page in your browser; you enter your password and MFA there,
+never in the tool.
+
+### Sign-in app (D-023)
+- **No IDs set** (`M365GOV_CLIENT_ID` empty): the tool signs in with Microsoft's public app,
+  "Microsoft Graph Command Line Tools", and takes the tenant from the sign-in. Nothing to set up;
+  an administrator may have to approve the permissions once on Microsoft's page. Microsoft's
+  public app may not get a SharePoint token: the parts that read SharePoint directly (file labels,
+  files that cannot take a label, broad access, sharing link groups) then show as "Not readable"
+  with that reason, never as "no findings".
+- **Own app registration**: one Entra ID app registration (public client, platform "Mobile and
+  desktop applications" with the redirect URI `http://localhost`) with the delegated, read-only
+  permissions below and admin consent. Connect it in the dashboard: **Settings**, **App
+  registration**, then **Find app registrations** (a read that asks once for
+  `Application.Read.All`) or enter its client ID. The tool writes the ID to the settings file on
+  this computer (the old file stays as `.bak`), never to the tenant, and you sign in again.
+- A stopped run continues only for the tenant it belongs to.
 
 | API | Permission | Used for |
 |---|---|---|

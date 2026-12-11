@@ -12,6 +12,24 @@
       "drag": [],
       "zoom": null,
       "contextMenu": []
+    },
+    {
+      "name": "settings-appearance",
+      "path": "/",
+      "ready": "#root > *",
+      "steps": [{ "clickSelector": ".settings__button" }],
+      "drag": [],
+      "zoom": null,
+      "contextMenu": []
+    },
+    {
+      "name": "settings-app-registration",
+      "path": "/",
+      "ready": "#root > *",
+      "steps": [{ "clickSelector": ".settings__button" }, { "clickSelector": ".settings-window__tab:nth-child(2)" }],
+      "drag": [],
+      "zoom": null,
+      "contextMenu": []
     }
   ]
 }

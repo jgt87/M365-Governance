@@ -5,8 +5,18 @@ versions follow [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- First start without setup: with no IDs in `settings.env`, the tool signs in with Microsoft's public app and takes the tenant from the sign-in. Parts it cannot read in SharePoint show as "Not readable" with the reason.
+- Settings, App registration: shows which app the sign-in uses, finds the tenant's app registrations (a read) or takes a client ID, and saves it in the settings file on this computer.
+
 ### Changed
+- Settings is now a window: drag it by its title bar, resize it from its corner (or with the arrow keys), choose a tab on the left, close it with X or Esc. The browser keeps its place and size.
+- An empty ID in `settings.env` now means "not set" instead of stopping the tool with "Invalid setting"; the message for a wrong value names the settings file.
+- A stopped run continues only for the tenant it belongs to.
 - The target machine check (`validation/Check-TargetMachine.ps1`) also downloads the two installer files as the install command does, and logs what came back: status, type, size, and the title of a block page. An empty download makes the install command fail with "Cannot bind argument to parameter 'Command'".
+
+### Fixed
+- The install command no longer ends with the red error "Cannot bind argument to parameter 'Command' because it is an empty string" on machines where PowerShell runs the downloaded start file line by line. The install itself had already finished; the start file now has no empty last line.
 
 ## [0.3.1] - 2026-12-11
 

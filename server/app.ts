@@ -9,6 +9,7 @@ import { reportFileName } from "../shared/itemReport";
 import { MODULE_IDS, RISK_LEVELS, type ModuleId } from "../shared/model";
 import { collectRequestSchema, isColumn, isGroupSort, VIEW_DEFS, VIEW_IDS, type CollectRequest } from "../shared/registry";
 import { RISK_KEY } from "../shared/viewDefs";
+import type { AppRegistration, AppState } from "./auth/appRegistrations";
 import { APP_HEADER, refuseReason } from "./http/guard";
 import type { StaticFile } from "./http/static";
 import { reportFor } from "./report";
@@ -44,6 +45,20 @@ export interface AppDeps {
   signIn: () => Promise<string>;
   signOut: () => Promise<void>;
   startCollect: (request: CollectRequest) => JobState;
+  /** The app the sign-in uses (D-023). */
+  app: () => AppState;
+  /** The tenant's app registrations (a read; asks for Application.Read.All once). */
+  findApps: () => Promise<AppRegistration[]>;
+  /** Writes the client ID to the settings file (null: Microsoft's public app) and signs in again. */
+  setApp: (clientId: string | null) => Promise<AppState>;
+}
+
+const setAppSchema = z.object({ clientId: z.string().uuid().nullable() });
+
+function parseSetApp(body: unknown): string | null {
+  const p = setAppSchema.safeParse(body);
+  if (!p.success) throw new HttpStatusError(400, "The client ID is not in the form 00000000-0000-0000-0000-000000000000.");
+  return p.data.clientId;
 }
 
 const SECURITY_HEADERS = {
@@ -138,7 +153,9 @@ const RUN = "([0-9TZ-]{15,32})";
 const MODULE = `(${MODULE_IDS.join("|")})`;
 
 const ROUTES: { method: string; re: RegExp; run: (c: Ctx) => Promise<void> | void }[] = [
-  { method: "GET", re: /^\/api\/status$/, run: ({ deps, res }) => send(res, 200, { demo: deps.demo, modules: deps.modules, user: deps.user(), job: deps.job(), resumable: deps.resumable() }) },
+  { method: "GET", re: /^\/api\/status$/, run: ({ deps, res }) => send(res, 200, { demo: deps.demo, modules: deps.modules, user: deps.user(), job: deps.job(), resumable: deps.resumable(), app: deps.app() }) },
+  { method: "POST", re: /^\/api\/app\/registrations$/, run: async ({ deps, res }) => send(res, 200, { items: await deps.findApps() }) },
+  { method: "POST", re: /^\/api\/app$/, run: async ({ deps, req, res }) => send(res, 200, await deps.setApp(parseSetApp(await readJson(req)))) },
   { method: "GET", re: /^\/api\/runs$/, run: ({ deps, res }) => send(res, 200, deps.runs.list()) },
   { method: "GET", re: new RegExp(`^/api/runs/${RUN}$`), run: ({ deps, res, m }) => send(res, 200, open(deps, m[1]!).detail()) },
   { method: "GET", re: new RegExp(`^/api/runs/${RUN}/rows$`), run: ({ deps, res, m, url }) => send(res, 200, open(deps, m[1]!).rows(parseRowQuery(url.searchParams))) },

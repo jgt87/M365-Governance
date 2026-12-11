@@ -143,8 +143,8 @@ function Write-SettingsTemplate([string]$HomeDir) {
     if (Test-Path -LiteralPath $file) { return $false }
     $null = New-Item -ItemType Directory -Force -Path $HomeDir
     $text = @(
-        '# M365 Governance settings. Fill in both IDs of your app registration (README, Setup).',
-        '# Without them, start with the demo tenant: "Start M365 Governance.cmd" --demo',
+        '# M365 Governance settings. The IDs are optional: left empty, the tool signs in with',
+        '# Microsoft''s public app. Settings, App registration, in the dashboard fills them in (README).',
         'M365GOV_CLIENT_ID=',
         'M365GOV_TENANT_ID=',
         '# Optional, with their defaults: README, Limits.',

@@ -1,0 +1,34 @@
+import { mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { withIds, writeIds } from "./settingsFile";
+
+const ID = "11111111-2222-3333-4444-555555555555";
+const TENANT = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
+
+describe("settings file (D-023)", () => {
+  it("sets both ID lines and keeps the other lines and the line ending", () => {
+    const text = "# M365 Governance settings\r\nM365GOV_CLIENT_ID=\r\nM365GOV_TENANT_ID=\r\n# M365GOV_MODULES=sharepoint\r\n";
+    expect(withIds(text, { clientId: ID, tenantId: TENANT })).toBe(`# M365 Governance settings\r\nM365GOV_CLIENT_ID=${ID}\r\nM365GOV_TENANT_ID=${TENANT}\r\n# M365GOV_MODULES=sharepoint\r\n`);
+  });
+
+  it("adds missing lines, and writes an empty value for the public app", () => {
+    expect(withIds("M365GOV_PORT=5230\n", { clientId: null, tenantId: TENANT })).toBe(`M365GOV_PORT=5230\nM365GOV_CLIENT_ID=\nM365GOV_TENANT_ID=${TENANT}\n`);
+    expect(withIds("", { clientId: ID, tenantId: null })).toBe(`M365GOV_CLIENT_ID=${ID}\nM365GOV_TENANT_ID=\n`);
+  });
+
+  it("refuses a value that is not an ID, so no other setting can be written", () => {
+    expect(() => withIds("", { clientId: `${ID}\nM365GOV_DEMO=1`, tenantId: null })).toThrow(/form/);
+    expect(() => withIds("", { clientId: null, tenantId: "x" })).toThrow(/form/);
+  });
+
+  it("keeps the file before the change as .bak", async () => {
+    const dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "m365gov-settings-")));
+    const file = path.join(dir, "settings.env");
+    writeFileSync(file, "M365GOV_CLIENT_ID=\n");
+    await writeIds(file, { clientId: ID, tenantId: null });
+    expect(readFileSync(file, "utf8")).toContain(`M365GOV_CLIENT_ID=${ID}`);
+    expect(readFileSync(`${file}.bak`, "utf8")).toBe("M365GOV_CLIENT_ID=\n");
+  });
+});

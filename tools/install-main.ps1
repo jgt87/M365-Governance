@@ -50,7 +50,7 @@ Update-AppShortcuts $dir -Install
 Write-Host ''
 Write-Host "M365 Governance $($release.tag_name) is installed." -ForegroundColor Green
 Write-Host "  Node.js:   $($node.Version)$(if ($node.Exe -ne 'node') { ' (for this tool, in the settings folder)' })"
-Write-Host "  Settings:  $(Join-Path $homeDir 'settings.env')$(if ($newSettings) { ' (new: fill in the two IDs, see the README)' })"
+Write-Host "  Settings:  $(Join-Path $homeDir 'settings.env')$(if ($newSettings) { ' (new; the IDs are optional, see the README)' })"
 Write-Host '  Start it:  M365 Governance shortcut on the desktop or in the Start menu'
 Write-Host '  Demo:      "Start M365 Governance.cmd" --demo, in the app folder'
 Write-Host '  Updates:   automatic at each start, or update.cmd in the app folder'

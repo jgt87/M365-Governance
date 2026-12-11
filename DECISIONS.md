@@ -28,6 +28,7 @@ Format and checks: CommonShared docs/09 §8, `templates/scripts/decisions.mjs`.
 - Intent: read tenant data without a stored application secret or certificate.
 - Decision: an administrator signs in interactively for each run (MSAL, delegated, read-only scopes). Coverage is limited to what that account can read.
 - Revisit when: unattended runs or full per-site coverage are needed.
+- Amended by: D-023 (the app the sign-in uses: Microsoft's public app when no app registration is set).
 
 ## D-003 Version 1 scope — active
 - Date: 2026-12-10
@@ -170,3 +171,10 @@ Format and checks: CommonShared docs/09 §8, `templates/scripts/decisions.mjs`.
 - Intent: the site owner sees which documents can never carry a label, per file type, and can open each type to find them.
 - Decision: the all-documents query of D-021 also counts per extension (refiner `FileExtension(filter=600/0/*)`). A third search query, run only when the site has such files, reads the newest of them (`sortlist=LastModifiedTime:descending`, pages of 500) up to `M365GOV_OTHER_FILES_PER_SITE` (default 200, 0 lists none); the counts stay complete. Per file the run keeps its name, address and last change, not who changed it. Modules give such groups through `ModuleDef.sections`; the item panel shows them as kit accordions and the item report as `<details>`, which need no script; folder links are https only.
 - Revisit when: the operator wants the files in a view of their own (sortable, CSV), more details per file, or a different limit.
+
+## D-023 First start without setup: Microsoft's public app; own app registration from Settings — active
+- Date: 2026-12-11
+- By: operator ("1c": no own app registration needed, connect one from the app's settings later; "2b": the install fix ships with it)
+- Intent: the tool starts and signs in with nothing typed: no IDs to look up before the first run.
+- Decision: with no `M365GOV_CLIENT_ID`, MSAL uses Microsoft's public app "Microsoft Graph Command Line Tools" (`14d82eec-204b-4c2f-b7e8-296a70dab67e`) with the `organizations` authority, and the run's tenant is the signed-in account's. An empty ID in the settings file means "not set". The public app may not get a SharePoint token: after the first refusal the sign-in stops asking, and each SharePoint step of a site fails with the reason "connect an own app registration", so the site shows as partly read, never as "no findings". Settings, App registration lists the tenant's app registrations (GET `/applications`, `Application.Read.All`, asked at that click only) or takes a pasted client ID; the server writes both IDs to the settings file on this computer (the old file kept as `.bak`), never to the tenant, and signs in again. A stopped run continues only for the signed-in tenant.
+- Revisit when: a live sign-in shows what the public app can read in SharePoint, or the tenant blocks the public app.

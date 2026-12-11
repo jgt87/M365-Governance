@@ -1,62 +1,26 @@
-// Settings: a button at the bottom of the side menu that opens a side panel with the appearance
-// choices. design: a side panel (Drawer), not a popover: the kit Popover opens downward only, and
-// this button sits at the bottom of the window.
+// Settings: a button at the bottom of the side menu that opens the Settings window, with a tab per
+// part: Appearance (this browser) and App registration (the sign-in, D-023). The window and its
+// tabs live in settings/.
 import { useState } from "react";
-import { applyMode, applyPalette, MODE_WORD, MODES, PALETTE_WORD, PALETTES, storedMode, storedPalette, type Mode, type Palette } from "../lib/appearance";
-import { Drawer } from "../styles/kit/react/Drawer";
+import type { ServerStatus } from "../lib/api";
 import { Icon } from "../styles/kit/react/Icon";
-import { Segmented } from "../styles/kit/react/Tabs";
+import { Appearance } from "./settings/Appearance";
+import { AppRegistration } from "./settings/AppRegistration";
+import { SettingsWindow, type WindowTab } from "./settings/SettingsWindow";
 
-/** One setting: its title on the left, a sliding switch on the right of the same row, a hint below. */
-function Choice<T extends string>({ label, hint, options, words, value, onPick }: { label: string; hint: string; options: readonly T[]; words: Record<T, string>; value: T; onPick: (v: T) => void }) {
-  return (
-    <div className="settings__group">
-      <div className="settings__row">
-        <p className="settings__label">{label}</p>
-        <Segmented label={label} onChange={(i) => onPick(options[i]!)} options={options.map((o) => words[o])} value={options.indexOf(value)} />
-      </div>
-      <p className="kit-muted settings__hint">{hint}</p>
-    </div>
-  );
-}
-
-function Appearance() {
-  const [mode, setMode] = useState<Mode>(storedMode);
-  const [palette, setPalette] = useState<Palette>(storedPalette);
-  return (
-    <>
-      <Choice
-        hint="System follows the light or dark setting of this computer."
-        label="Mode"
-        onPick={(m) => { applyMode(m); setMode(m); }}
-        options={MODES}
-        value={mode}
-        words={MODE_WORD}
-      />
-      <Choice
-        hint="The colours of the dashboard. Risk colours stay the same."
-        label="Theme"
-        onPick={(p) => { applyPalette(p); setPalette(p); }}
-        options={PALETTES}
-        value={palette}
-        words={PALETTE_WORD}
-      />
-      <p className="kit-muted settings__hint">This browser keeps these settings.</p>
-    </>
-  );
-}
-
-export function Settings() {
+export function Settings({ status, onChanged }: { status: ServerStatus | null; onChanged: () => void }) {
   const [open, setOpen] = useState(false);
+  const tabs: WindowTab[] = [
+    { id: "appearance", label: "Appearance", icon: "palette", body: <Appearance /> },
+    { id: "app", label: "App registration", icon: "key-round", body: <AppRegistration onChanged={onChanged} status={status} /> },
+  ];
   return (
     <>
-      <button aria-expanded={open} className="kit-nav__item settings__button" onClick={() => setOpen(true)} type="button">
+      <button aria-expanded={open} aria-haspopup="dialog" className="kit-nav__item settings__button" onClick={() => setOpen(true)} type="button">
         <Icon name="settings" />
         Settings
       </button>
-      <Drawer onClose={() => setOpen(false)} open={open} title="Settings">
-        {open ? <Appearance /> : null}
-      </Drawer>
+      <SettingsWindow onClose={() => setOpen(false)} open={open} tabs={tabs} title="Settings" />
     </>
   );
 }

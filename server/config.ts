@@ -6,11 +6,15 @@ import type { RunLimits } from "./modules/collector";
 
 const flag = z.enum(["0", "1"]).default("0").transform((v) => v === "1");
 
+/** An ID that may be left empty (`M365GOV_CLIENT_ID=` in settings.env): empty means not set. */
+const optionalId = z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? undefined : typeof v === "string" ? v.trim() : v), z.string().uuid().optional());
+
 const envSchema = z.object({
   M365GOV_PORT: z.coerce.number().int().min(1024).max(65535).default(5230),
   M365GOV_DEMO: flag,
-  M365GOV_CLIENT_ID: z.string().uuid().optional(),
-  M365GOV_TENANT_ID: z.string().uuid().optional(),
+  // Without a client ID the tool signs in with Microsoft's public app (D-023).
+  M365GOV_CLIENT_ID: optionalId,
+  M365GOV_TENANT_ID: optionalId,
   M365GOV_DATA_DIR: z.string().min(1).default("data"),
   // Large tenants (D-007): sites scanned in detail per run, shared items per site whose links
   // are read, sites scanned at once.
@@ -34,8 +38,12 @@ export interface Config {
   demoSites: number;
   /** The modules that are on. */
   modules: ModuleId[];
+  /** The own app registration; null signs in with Microsoft's public app (D-023). */
   clientId: string | null;
+  /** The tenant to sign in to; null takes it from the sign-in. */
   tenantId: string | null;
+  /** The file the IDs are kept in: settings.env in the home folder when installed, else .env. */
+  settingsFile: string;
   dataDir: string;
   distDir: string;
   limits: RunLimits;
@@ -43,16 +51,20 @@ export interface Config {
 
 export class ConfigError extends Error {}
 
+/** settings.env in M365GOV_HOME (set by the start file of an installed tool), else .env in the app folder. */
+export function settingsFileFor(env: NodeJS.ProcessEnv, root: string): string {
+  const home = env.M365GOV_HOME?.trim();
+  return home ? path.join(home, "settings.env") : path.join(root, ".env");
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv, root: string): Config {
+  const settingsFile = settingsFileFor(env, root);
   const parsed = envSchema.safeParse(env);
   if (!parsed.success) {
     const keys = parsed.error.issues.map((i) => i.path.join(".")).join(", ");
-    throw new ConfigError(`Invalid setting: ${keys}. Copy .env.example to .env and check the values.`);
+    throw new ConfigError(`Invalid setting: ${keys}. Check the value in ${settingsFile}; README, Configuration, lists the values.`);
   }
   const e = parsed.data;
-  if (!e.M365GOV_DEMO && (!e.M365GOV_CLIENT_ID || !e.M365GOV_TENANT_ID)) {
-    throw new ConfigError("M365GOV_CLIENT_ID and M365GOV_TENANT_ID are required. Copy .env.example to .env, or start with M365GOV_DEMO=1.");
-  }
   return {
     port: e.M365GOV_PORT,
     demo: e.M365GOV_DEMO,
@@ -64,6 +76,7 @@ export function loadConfig(env: NodeJS.ProcessEnv, root: string): Config {
     },
     clientId: e.M365GOV_CLIENT_ID ?? null,
     tenantId: e.M365GOV_TENANT_ID ?? null,
+    settingsFile,
     dataDir: path.resolve(root, e.M365GOV_DATA_DIR),
     distDir: path.resolve(root, "dist"),
   };

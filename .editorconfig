@@ -10,6 +10,10 @@ trim_trailing_whitespace = true
 [*.{cmd,bat,sln}]
 end_of_line = crlf
 
+[install.ps1]
+# "irm | iex" may run it line by line: a final line break reaches iex as an empty line (install.ps1).
+insert_final_newline = false
+
 [*.md]
 # Two trailing spaces are a Markdown line break.
 trim_trailing_whitespace = false

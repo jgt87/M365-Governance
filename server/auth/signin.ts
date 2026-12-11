@@ -38,26 +38,66 @@ export async function removeOldCache(dataDir: string): Promise<string[]> {
   return removed;
 }
 
+/**
+ * Microsoft's public app, "Microsoft Graph Command Line Tools", used when no own app registration
+ * is set (D-023). Microsoft Learn, "Verify first-party Microsoft applications in sign-in reports".
+ */
+export const PUBLIC_CLIENT_ID = "14d82eec-204b-4c2f-b7e8-296a70dab67e";
+
+/** The Graph scope that lists the tenant's app registrations; asked only when the operator looks for one. */
+export const APP_LIST_SCOPE = "Application.Read.All";
+
+/** Which app the sign-in uses: the own app registration, or Microsoft's public app. */
+export type AppMode = "own" | "public";
+
+export interface AppIds {
+  clientId: string | null;
+  tenantId: string | null;
+}
+
+export const appMode = (ids: AppIds): AppMode => (ids.clientId ? "own" : "public");
+
+/** The MSAL settings for the IDs: the public app and any work account when no IDs are set. */
+export function msalAuth(ids: AppIds): { clientId: string; authority: string } {
+  return { clientId: ids.clientId ?? PUBLIC_CLIENT_ID, authority: `https://login.microsoftonline.com/${ids.tenantId ?? "organizations"}` };
+}
+
+/** Why SharePoint cannot be read with the public app: shown per site as "not readable". */
+export const PUBLIC_APP_SHAREPOINT =
+  "Microsoft's public app cannot read SharePoint directly. Connect an own app registration in Settings to read this part.";
+
 export class SignIn {
   private account: AccountInfo | null = null;
   private spHost: string | null = null;
+  /** Set after the first SharePoint token the public app did not get, so no run asks again per site. */
+  private spRefused = false;
 
   private constructor(
     private readonly app: PublicClientApplication,
     private readonly graphScopes: string[],
+    readonly ids: AppIds,
   ) {}
 
   /** `graphScopes`: the Graph scopes of the modules that are on. */
-  static async create(clientId: string, tenantId: string, dataDir: string, graphScopes: string[], log: (text: string) => void): Promise<SignIn> {
+  static async create(ids: AppIds, dataDir: string, graphScopes: string[], log: (text: string) => void): Promise<SignIn> {
     const removed = await removeOldCache(dataDir);
     if (removed.length) log(`removed an old sign-in cache from the data folder (${removed.join(", ")}); tokens are now kept in memory only`);
     // No cache plugin: MSAL keeps its token cache in this process's memory only.
-    const app = new PublicClientApplication({ auth: { clientId, authority: `https://login.microsoftonline.com/${tenantId}` } });
-    return new SignIn(app, graphScopes);
+    const app = new PublicClientApplication({ auth: msalAuth(ids) });
+    return new SignIn(app, graphScopes, ids);
+  }
+
+  get mode(): AppMode {
+    return appMode(this.ids);
   }
 
   get user(): string | null {
     return this.account?.username ?? null;
+  }
+
+  /** The tenant of the runs: the one set, else the signed-in account's. */
+  get tenantId(): string | null {
+    return this.ids.tenantId ?? this.account?.tenantId ?? null;
   }
 
   setSharePointHost(host: string): void {
@@ -85,8 +125,36 @@ export class SignIn {
   token = async (resource: Resource): Promise<string> => {
     if (!this.account) throw new Error("Sign in first.");
     if (resource === "sharepoint" && !this.spHost) throw new Error("SharePoint host is not known yet.");
+    if (resource === "sharepoint" && this.spRefused) throw new Error(PUBLIC_APP_SHAREPOINT);
     const scopes = resource === "graph" ? this.graphScopes : [sharePointScope(this.spHost!)];
-    const result = await this.app.acquireTokenSilent({ account: this.account, scopes });
-    return result.accessToken;
+    try {
+      const result = await this.app.acquireTokenSilent({ account: this.account, scopes });
+      return result.accessToken;
+    } catch (err) {
+      if (resource !== "sharepoint" || this.mode !== "public") throw err;
+      this.spRefused = true;
+      throw new Error(PUBLIC_APP_SHAREPOINT);
+    }
   };
+
+  /**
+   * A Graph token with other read scopes (the app registration list): from memory, else the
+   * sign-in page asks for them once. Only `.Read` scopes (D-006).
+   */
+  async tokenWith(scopes: string[]): Promise<string> {
+    if (!this.account) throw new Error("Sign in first.");
+    if (scopes.some((s) => !/\.Read(\.All)?$/.test(s))) throw new Error("Only read permissions are asked for.");
+    try {
+      return (await this.app.acquireTokenSilent({ account: this.account, scopes })).accessToken;
+    } catch {
+      const result = await this.app.acquireTokenInteractive({
+        scopes,
+        loginHint: this.account.username,
+        openBrowser,
+        successTemplate: PAGE("Permission given. You can close this tab and go back to M365 Governance."),
+        errorTemplate: PAGE("The permission was not given. Go back to M365 Governance."),
+      });
+      return result.accessToken;
+    }
+  }
 }

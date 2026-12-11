@@ -111,7 +111,64 @@
 .item-section td { overflow-wrap: break-word; }
 .item-section td:first-child { min-width: 8em; }
 
-/* Settings: the button at the bottom of the side menu, the choices in its side panel */
+/* Settings window (components/settings/SettingsWindow.tsx): a native dialog placed by fixed
+   coordinates from script; title bar to drag, tab rail on the left, one scroll area, corner grip. */
+.settings-window {
+  position: fixed; inset: auto; margin: 0; padding: 0; box-sizing: border-box; max-width: none; max-height: none;
+  border: 1px solid var(--kit-border); border-radius: var(--kit-radius-lg); overflow: hidden;
+  background: var(--kit-surface); color: var(--kit-text); box-shadow: var(--kit-shadow); overscroll-behavior: contain;
+}
+.settings-window[open] { display: flex; flex-direction: column; animation: settings-window-in 180ms cubic-bezier(.22, 1, .36, 1); }
+.settings-window::backdrop { background: var(--kit-backdrop); }
+@keyframes settings-window-in { from { opacity: 0; transform: scale(0.95); } }
+.settings-window--narrow { inset: var(--kit-space-3); width: auto; height: auto; }
+.settings-window__bar {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--kit-space-3); flex-shrink: 0;
+  padding: var(--kit-space-2) var(--kit-space-2) var(--kit-space-2) var(--kit-space-5);
+  border-bottom: 1px solid var(--kit-border); user-select: none; touch-action: none; cursor: move;
+}
+.settings-window--narrow .settings-window__bar { cursor: auto; touch-action: auto; }
+.settings-window__title { margin: 0; font-size: 1.125rem; font-weight: 600; }
+.settings-window__main { display: flex; flex: 1; min-height: 0; }
+.settings-window__rail {
+  display: flex; flex-direction: column; gap: var(--kit-space-1); flex-shrink: 0; width: 12rem; box-sizing: border-box;
+  padding: var(--kit-space-3) var(--kit-space-2); border-right: 1px solid var(--kit-border); background: var(--kit-surface-2); overflow-y: auto;
+}
+.settings-window__tab {
+  display: inline-flex; align-items: center; gap: var(--kit-space-2); min-height: 2rem; padding: 0 var(--kit-space-3);
+  border: 1px solid transparent; border-radius: var(--kit-radius); background: none; color: var(--kit-text-muted);
+  font: inherit; font-size: var(--kit-text-sm); text-align: left; cursor: pointer;
+}
+/* design: a border, not a box-shadow, marks the selected tab: the focus rules clear box-shadow. */
+.settings-window__tab[aria-selected="true"] { background: var(--kit-surface); color: var(--kit-text); font-weight: 600; border-color: var(--kit-border); }
+@media (hover: hover) { .settings-window__tab:hover:not([aria-selected="true"]) { color: var(--kit-text); background: color-mix(in srgb, var(--kit-text) 6%, transparent); } }
+.settings-window__body { flex: 1; min-width: 0; overflow-y: auto; scrollbar-gutter: stable; padding: var(--kit-space-5); }
+/* design: two diagonal lines drawn by a hard-stop gradient are the resize mark, not decoration. */
+.settings-window__grip {
+  position: absolute; right: 0; bottom: 0; width: 1rem; height: 1rem; cursor: nwse-resize; touch-action: none;
+  background: linear-gradient(135deg, transparent 50%, var(--kit-border-strong, var(--kit-border)) 50%, var(--kit-border-strong, var(--kit-border)) 58%, transparent 58%, transparent 72%, var(--kit-border-strong, var(--kit-border)) 72%, var(--kit-border-strong, var(--kit-border)) 80%, transparent 80%);
+}
+@media (max-width: 40rem) {
+  .settings-window__main { flex-direction: column; }
+  .settings-window__rail { flex-direction: row; width: auto; border-right: 0; border-bottom: 1px solid var(--kit-border); overflow-x: auto; }
+}
+.settings-section { margin: 0 0 var(--kit-space-6); }
+.settings-section:last-child { margin-bottom: 0; }
+.settings-section__title { margin: 0 0 var(--kit-space-1); font-size: var(--kit-text-md, 1rem); font-weight: 600; }
+.settings-section__note { margin: 0 0 var(--kit-space-3); }
+.settings-section__text { margin: 0 0 var(--kit-space-2); }
+.settings-facts { display: grid; grid-template-columns: max-content 1fr; gap: var(--kit-space-1) var(--kit-space-4); margin: var(--kit-space-3) 0 0; }
+.settings-facts dt { color: var(--kit-text-muted); }
+.settings-facts dd { margin: 0; min-width: 0; }
+.settings-facts__id { font-family: var(--kit-font-mono, ui-monospace, monospace); overflow-wrap: anywhere; }
+.settings-apps { list-style: none; margin: var(--kit-space-3) 0 0; padding: 0; border: 1px solid var(--kit-border); border-radius: var(--kit-radius); }
+.settings-apps__row { display: flex; align-items: center; gap: var(--kit-space-3); padding: var(--kit-space-2) var(--kit-space-3); }
+.settings-apps__row + .settings-apps__row { border-top: 1px solid var(--kit-border); }
+.settings-apps__text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.settings-apps__name { font-weight: 600; overflow-wrap: anywhere; }
+.settings-input { flex: 1; min-width: 14rem; }
+
+/* Settings: the button at the bottom of the side menu, the choices on the Appearance tab */
 .settings__button { width: 100%; border: 0; background: none; font: inherit; font-size: var(--kit-text-sm); cursor: pointer; }
 .settings__group { margin: 0 0 var(--kit-space-4); }
 .settings__row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--kit-space-3); }

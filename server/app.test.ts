@@ -15,6 +15,8 @@ let base: string;
 const run = demoRun();
 const runId = run.meta().id;
 const asked: CollectRequest[] = [];
+const setTo: (string | null)[] = [];
+const APP_ID = "11111111-2222-4333-8444-555555555555";
 const IDLE: JobState = { status: "idle", phase: "", done: 0, total: 0, startedAt: null, runId: null, error: null };
 
 beforeAll(async () => {
@@ -31,6 +33,9 @@ beforeAll(async () => {
   const handler = createHandler({
     ports: [port], demo: true, modules: ["sharepoint"], runs: new MemoryRunSource(run), files, user: () => null, job: () => IDLE, resumable: () => false,
     signIn: refuse, signOut: refuse, startCollect: (r) => { asked.push(r); return IDLE; },
+    app: () => ({ mode: "public", clientId: null, tenantId: null }),
+    findApps: async () => [{ clientId: APP_ID, name: "M365 Governance", fits: true }],
+    setApp: async (clientId) => { setTo.push(clientId); return { mode: clientId ? "own" : "public", clientId, tenantId: null }; },
   });
 });
 
@@ -91,6 +96,17 @@ describe("app routes", () => {
       expect((await post("/api/collect", { selected: { sharepoint: bad } })).status, String(bad)).toBe(400);
     }
     expect((await post("/api/collect", {})).status).toBe(202);
+  });
+
+  it("shows the app the sign-in uses, lists app registrations and sets one by a valid client ID only", async () => {
+    expect(await (await fetch(`${base}/api/status`)).json()).toMatchObject({ app: { mode: "public", clientId: null } });
+    expect(await (await post("/api/app/registrations", {})).json()).toEqual({ items: [{ clientId: APP_ID, name: "M365 Governance", fits: true }] });
+    expect(await (await post("/api/app", { clientId: APP_ID })).json()).toMatchObject({ mode: "own", clientId: APP_ID });
+    expect((await post("/api/app", { clientId: null })).status).toBe(200);
+    for (const bad of ["", "not-an-id", `${APP_ID}\nM365GOV_DEMO=1`, 42]) expect((await post("/api/app", { clientId: bad })).status, String(bad)).toBe(400);
+    expect(setTo).toEqual([APP_ID, null]);
+    const r = await fetch(`${base}/api/app`, { method: "POST", headers: { Origin: base }, body: JSON.stringify({ clientId: APP_ID }) });
+    expect(r.status).toBe(403);
   });
 
   it("refuses a module that is off or unknown", () => {

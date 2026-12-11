@@ -5,7 +5,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { MODULE_IDS } from "../shared/model";
-import { sharePointScope } from "../server/auth/signin";
+import { APP_LIST_SCOPE, sharePointScope } from "../server/auth/signin";
 import { ReadOnlyClient } from "../server/graph/client";
 import { COLLECTORS, scopesFor } from "../server/modules/registry";
 
@@ -45,7 +45,7 @@ describe("read-only toward the tenant (D-006)", () => {
 
   it("asks only for read permissions, in every module", () => {
     for (const m of MODULE_IDS) expect(COLLECTORS[m].graphScopes.length, m).toBeGreaterThan(0);
-    for (const s of [...scopesFor(MODULE_IDS), sharePointScope("contoso.sharepoint.com")]) expect(s, s).toMatch(/\.Read(\.All)?$/);
+    for (const s of [...scopesFor(MODULE_IDS), sharePointScope("contoso.sharepoint.com"), APP_LIST_SCOPE]) expect(s, s).toMatch(/\.Read(\.All)?$/);
   });
 
   it("asks only for the scopes of the modules that are on", () => {

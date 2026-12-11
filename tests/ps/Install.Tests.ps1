@@ -9,6 +9,11 @@ Describe 'install bootstrap' {
         @($lines | Where-Object { $_ -notmatch '^\s*#' }).Count | Should Be 1
         @($lines | Where-Object { $_ -match '^\s*$' }).Count | Should Be 0
     }
+    It 'gives iex no empty line when run line by line: no line break at the end' {
+        $text = [IO.File]::ReadAllText((Join-Path $root 'install.ps1'))
+        $text.EndsWith("`n") | Should Be $false
+        @($text -split "`r?`n" | Where-Object { $_ -eq '' }).Count | Should Be 0
+    }
     It 'downloads the installer from this repo over https' {
         $code = @(Get-Content -LiteralPath (Join-Path $root 'install.ps1') | Where-Object { $_ -notmatch '^\s*#' })[0]
         $code | Should Match 'https://raw\.githubusercontent\.com/jgt87/M365-Governance/main/tools/install-main\.ps1'

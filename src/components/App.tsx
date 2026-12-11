@@ -39,7 +39,7 @@ export function App() {
     <RunControls action={action} list={data.list.state === "ready" ? data.list.value : null} onSelect={data.setSelected} selected={data.selected} status={data.status.value} />
   ) : null;
   return (
-    <AppShell actions={actions} links={links} navFooter={<Settings />} title="M365 Governance">
+    <AppShell actions={actions} links={links} navFooter={<Settings onChanged={() => void data.refreshStatus()} status={data.status.state === "ready" ? data.status.value : null} />} title="M365 Governance">
       <Body data={data} />
       {run ? <RunView action={action} data={data} run={run} view={view} /> : null}
     </AppShell>

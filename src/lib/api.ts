@@ -14,7 +14,14 @@ const jobSchema = z.object({
 });
 export type Job = z.infer<typeof jobSchema>;
 
-const statusSchema = z.object({ demo: z.boolean(), modules: z.array(z.enum(MODULE_IDS)), user: z.string().nullable(), job: jobSchema, resumable: z.boolean() });
+/** The app the sign-in uses (D-023): the own app registration, or Microsoft's public app. */
+const appSchema = z.object({ mode: z.enum(["own", "public"]), clientId: z.string().nullable(), tenantId: z.string().nullable() });
+export type AppState = z.infer<typeof appSchema>;
+
+const registrationsSchema = z.object({ items: z.array(z.object({ clientId: z.string(), name: z.string(), fits: z.boolean() })) });
+export type AppRegistration = z.infer<typeof registrationsSchema>["items"][number];
+
+const statusSchema = z.object({ demo: z.boolean(), modules: z.array(z.enum(MODULE_IDS)), user: z.string().nullable(), job: jobSchema, resumable: z.boolean(), app: appSchema });
 export type ServerStatus = z.infer<typeof statusSchema>;
 
 const listSchema = z.object({ items: z.array(runSummarySchema), unreadable: z.array(z.string()) });
@@ -84,4 +91,8 @@ export const api = {
   signOut: () => call(z.object({ user: z.null() }), "/api/signout", post()),
   /** Every item of the modules that are on (or continue a stopped run), or only the named items. */
   collect: (selected?: CollectRequest["selected"]) => call(jobSchema, "/api/collect", post(selected ? { selected } : {})),
+  /** The tenant's app registrations; the sign-in page may ask once for the permission to list them. */
+  findApps: () => call(registrationsSchema, "/api/app/registrations", post()),
+  /** Signs in with this app registration from now on; null: Microsoft's public app. */
+  setApp: (clientId: string | null) => call(appSchema, "/api/app", post({ clientId })),
 };

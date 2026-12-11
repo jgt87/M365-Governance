@@ -166,3 +166,45 @@ Phase B — new reads
 
 Operator, before Phase B: add the new delegated permissions to the app registration and grant
 admin consent; the README lists them.
+
+## Licenses: account end date (operator asked to plan it, 2026-12-11; not agreed to build yet)
+Entra Connect does not sync the AD `accountExpires` by default; Entra ID has `employeeLeaveDateTime`,
+which Connect Sync or Cloud Sync fills only when IT maps an AD attribute to it (Microsoft Learn,
+lifecycle workflow sync attributes, 2026-11-19). Read: `User-LifeCycleInfo.Read.All`, and the
+signed-in account needs Lifecycle Workflows Administrator or Global Reader.
+1. [ ] Collector (server/modules/licenses): add `employeeLeaveDateTime`, `onPremisesSyncEnabled` and
+   `accountEnabled` to the user `$select`; scope `User-LifeCycleInfo.Read.All` (read). On 403 or a
+   missing role, read the users again without it and mark the end date "Not available", as
+   signInActivity does without Entra ID P1.
+2. [ ] Model: per user `leaveDate` (null), `leaveKnown` (false when not readable); a run fact "end
+   dates set for N of M users" so an empty column reads as "not synced", never as "no end date".
+3. [ ] Findings (levels to agree): license after the end date (medium); account still enabled after
+   the end date (medium); end date within 30 days, license to reclaim (low).
+4. [ ] Licensed users view: column "Leaves on" (date, "Not set", "Not available"); user panel fact
+   with the source (synced from AD or cloud only). ROWS_VERSION bump.
+5. [ ] Demo: invented end dates for a few users, from the user index (no new random draw, golden
+   hashes stay).
+6. [ ] Tests: collector (fields, 403 fallback), rules (each finding, date edges), rows; readOnly
+   test holds. Docs: D-024, README permissions table and feature text, CHANGELOG, STATUS.
+
+## First start without setup (operator "1c" and "2b", agreed "yes" 2026-12-11; D-023)
+Settings became a window (operator, 2026-12-11): tabs on the left, drag, resize, inner scroll,
+section titles, X to close.
+Without IDs in `settings.env`, the tool signs in with Microsoft's public app (Microsoft Graph
+Command Line Tools) and takes the tenant from the sign-in. The Settings panel connects an own app
+registration later. Proposed D-023 (amends D-002).
+1. [x] Config: no IDs is no longer an error; the server starts in "public app" mode with the
+   `organizations` authority. Fix the start message: it names `settings.env`, not `.env.example`.
+2. [x] Sign-in: the tenant ID comes from the signed-in account; a stopped run continues only for
+   the tenant it belongs to (no mixed runs).
+3. [x] SharePoint REST (labels, files that cannot take a label, broad access, sharing link groups)
+   needs a SharePoint token. If the public app cannot get one, those steps fail with the reason
+   "connect an own app registration" and the site shows as partly read, never "no findings".
+4. [x] Settings panel "App registration": shows the mode; "Find app registrations" lists the
+   tenant's app registrations with a public client redirect (GET `/applications`, scope
+   `Application.Read.All`, asked only at that click); "Use this one" or a pasted client ID writes
+   `settings.env` (local file, never the tenant) and restarts the sign-in. "Use Microsoft's public
+   app" goes back.
+5. [x] Install bootstrap without a final line break (done in the tree, commit with this change).
+6. [x] Tests: config, sign-in mode, settings route (guard, ID format), readOnly test still holds.
+   Docs: D-023, README (first start, permissions), CHANGELOG, STATUS.
