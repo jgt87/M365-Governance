@@ -5,6 +5,8 @@ versions follow [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.13] - 2026-12-12
+
 ### Added
 - OneDrive module (off by default): every OneDrive with its owner's account, last activity, files and storage, and findings for a disabled or missing owner, no activity for 180 days, storage nearly full and a guest owner. Values the report does not give show "Not available"; names the report setting conceals are never matched. It needs Reports.Read.All, ReportSettings.Read.All and User.Read.All.
 - Teams policies module (off by default): the tenant's Teams settings for guest and external access, meetings and messaging against a recommended baseline, with a finding for each setting that differs. It reads with PowerShell: connect "Microsoft Teams" in Settings, PowerShell. Teams Reader or Global Reader is enough.
