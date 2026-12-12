@@ -123,7 +123,7 @@ describe("app routes", () => {
   it("turns modules on and off: known ids, at least one, in registry order; status follows", async () => {
     expect(await (await post("/api/modules", { modules: ["licenses", "sharepoint", "licenses"] })).json()).toEqual({ modules: ["sharepoint", "licenses"] });
     expect(await (await fetch(`${base}/api/status`)).json()).toMatchObject({ modules: ["sharepoint", "licenses"] });
-    for (const bad of [[], ["teams"], "sharepoint", null]) expect((await post("/api/modules", { modules: bad })).status, String(bad)).toBe(400);
+    for (const bad of [[], ["exchange"], "sharepoint", null]) expect((await post("/api/modules", { modules: bad })).status, String(bad)).toBe(400);
     expect(parseSetModules({ modules: ["licenses"] })).toEqual(["licenses"]);
     expect((await post("/api/modules", { modules: ["sharepoint"] })).status).toBe(200);
     expect(modulesOn).toEqual(["sharepoint"]);
@@ -159,16 +159,16 @@ describe("app routes", () => {
   it("shows the PowerShell status and connects or disconnects a listed module only, on a guarded POST", async () => {
     const status = (await (await fetch(`${base}/api/powershell/status`)).json()) as { state: string; connected: { module: string }[] };
     expect(status.state).toBe("connected");
-    expect(status.connected.map((c) => c.module)).toEqual(["sharepoint", "exchange"]);
+    expect(status.connected.map((c) => c.module)).toEqual(["sharepoint", "exchange", "teams"]);
     expect((await post("/api/powershell/connect", { module: "exchange" })).status).toBe(200);
     expect((await post("/api/powershell/disconnect", { module: "sharepoint" })).status).toBe(200);
     for (const route of ["connect", "disconnect"]) {
       expect((await fetch(`${base}/api/powershell/${route}`, { method: "POST", body: JSON.stringify({ module: "exchange" }) })).status).toBe(403);
-      expect((await post(`/api/powershell/${route}`, { module: "teams" })).status).toBe(400);
+      expect((await post(`/api/powershell/${route}`, { module: "purview" })).status).toBe(400);
       expect((await post(`/api/powershell/${route}`, { module: "Set-SPOTenant" })).status).toBe(400);
       expect((await post(`/api/powershell/${route}`, {})).status).toBe(400);
     }
-    expect(() => parsePsModule({ module: "exchange; Remove-Mailbox" })).toThrow(/sharepoint, exchange/);
+    expect(() => parsePsModule({ module: "exchange; Remove-Mailbox" })).toThrow(/sharepoint, exchange, teams/);
   });
 
   it("refuses POST without the app header or from another origin", async () => {

@@ -35,6 +35,12 @@ $AllowJson = @'
       "connect": { "name": "Connect-ExchangeOnline", "fixed": { "ShowBanner": false } },
       "disconnect": { "name": "Disconnect-ExchangeOnline", "fixed": { "Confirm": false } },
       "account": { "name": "Get-ConnectionInformation", "property": "UserPrincipalName" }
+    },
+    "teams": {
+      "import": "MicrosoftTeams",
+      "connect": { "name": "Connect-MicrosoftTeams", "fixed": { "LogLevel": "None" } },
+      "disconnect": { "name": "Disconnect-MicrosoftTeams" },
+      "account": null
     }
   },
   "commands": {
@@ -65,6 +71,38 @@ $AllowJson = @'
         "ResultSize": { "type": "string", "values": ["Unlimited"] }
       },
       "select": ["UserPrincipalName", "RecipientTypeDetails", "ExternalDirectoryObjectId"]
+    },
+    "Get-CsTeamsClientConfiguration": {
+      "name": "Get-CsTeamsClientConfiguration",
+      "module": "teams",
+      "fixed": { "Identity": "Global" },
+      "select": [
+        "AllowGuestUser", "AllowEmailIntoChannel", "RestrictedSenderList",
+        "AllowDropBox", "AllowBox", "AllowGoogleDrive", "AllowShareFile", "AllowEgnyte"
+      ]
+    },
+    "Get-CsTenantFederationConfiguration": {
+      "name": "Get-CsTenantFederationConfiguration",
+      "module": "teams",
+      "select": [
+        "AllowFederatedUsers", "AllowedDomains", "BlockedDomains", "AllowTeamsConsumer", "AllowTeamsConsumerInbound",
+        "ExternalAccessWithTrialTenants"
+      ]
+    },
+    "Get-CsTeamsMeetingPolicy": {
+      "name": "Get-CsTeamsMeetingPolicy",
+      "module": "teams",
+      "fixed": { "Identity": "Global" },
+      "select": [
+        "AllowAnonymousUsersToJoinMeeting", "AllowAnonymousUsersToStartMeeting", "AutoAdmittedUsers", "AllowPSTNUsersToBypassLobby",
+        "AllowExternalParticipantGiveRequestControl", "AllowCloudRecording", "NewMeetingRecordingExpirationDays"
+      ]
+    },
+    "Get-CsTeamsMessagingPolicy": {
+      "name": "Get-CsTeamsMessagingPolicy",
+      "module": "teams",
+      "fixed": { "Identity": "Global" },
+      "select": ["AllowSecurityEndUserReporting"]
     }
   }
 }
@@ -127,11 +165,19 @@ function Get-ModuleEntry($Name) {
     return $m
 }
 
-# A value JSON can carry: enums and dates as text.
+# A value JSON can carry: enums and dates as text, numbers, booleans and text as they are, a list as
+# a list of texts, and any other object as its text (such as the AllowedDomains object of the Teams
+# federation settings), so no object is written out with all its inner properties.
 function ConvertTo-Plain($Value) {
+    if ($null -eq $Value) { return $null }
     if ($Value -is [enum]) { return $Value.ToString() }
     if ($Value -is [datetime]) { return $Value.ToString('o') }
-    return $Value
+    if ($Value -is [string] -or $Value -is [ValueType]) { return $Value }
+    if ($Value -is [System.Collections.IEnumerable]) {
+        $items = @(foreach ($item in $Value) { [string]$item })
+        return , $items
+    }
+    return $Value.ToString()
 }
 
 function ConvertTo-Rows($Items, $Select) {

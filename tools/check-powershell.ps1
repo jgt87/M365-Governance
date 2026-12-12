@@ -13,10 +13,13 @@ $ErrorActionPreference = 'Stop'
 # - SharePoint: the newest release on that day; no release notes say which older build is enough.
 # - Exchange: 3.7.2 has Web Account Manager sign-in and -DisableWAM; 3.10 and later need
 #   PowerShell 7.6 in pwsh, any version runs in Windows PowerShell 5.1.
+# - Teams (checked 2026-12-12): 7.9.0 is the first release whose sign-in uses Web Account Manager
+#   (and -DisableWAM); it runs in Windows PowerShell 5.1 with .NET Framework 4.7.2 or later.
 function Get-NeededModule {
     @(
         [pscustomobject]@{ Key = 'sharepoint'; Name = 'Microsoft.Online.SharePoint.PowerShell'; Min = [version]'16.0.27814.12015' },
-        [pscustomobject]@{ Key = 'exchange'; Name = 'ExchangeOnlineManagement'; Min = [version]'3.7.2' }
+        [pscustomobject]@{ Key = 'exchange'; Name = 'ExchangeOnlineManagement'; Min = [version]'3.7.2' },
+        [pscustomobject]@{ Key = 'teams'; Name = 'MicrosoftTeams'; Min = [version]'7.9.0' }
     )
 }
 

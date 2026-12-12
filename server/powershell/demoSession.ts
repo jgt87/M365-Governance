@@ -1,7 +1,8 @@
-// The PowerShell session in demo mode: both modules connected with an invented account, and reads
+// The PowerShell session in demo mode: every module connected with an invented account, and reads
 // that return invented data shaped like the real commands' output. Nothing starts PowerShell.
 // Requests pass the same allow-list as the real session.
 import { demoTenant } from "../../shared/modules/sharepoint/demo";
+import { AUTO_ADMIT, STORAGE_KEYS, TRIAL_BLOCKED } from "../../shared/modules/teams/names";
 import { PS_ENUM } from "../modules/tenant/psTenant";
 import { checkArgs, commandEntry } from "./allowList";
 import type { PsControl } from "./session";
@@ -55,10 +56,25 @@ function sites(args: Record<string, PsArg>): object[] {
   return [site ?? { ...all[0]!, Url: id }];
 }
 
+/** The Teams reads as the host writes them: AllowedDomains and BlockedDomains as text (psHost.ps1 ConvertTo-Plain). */
+const TEAMS_CLIENT = { AllowGuestUser: true, AllowEmailIntoChannel: true, RestrictedSenderList: "", ...Object.fromEntries(STORAGE_KEYS.map((k, i) => [k, i === 0])) };
+const TEAMS_FEDERATION = {
+  AllowFederatedUsers: true, AllowedDomains: "AllowAllKnownDomains", BlockedDomains: ["Domain=blocked.example"],
+  AllowTeamsConsumer: true, AllowTeamsConsumerInbound: false, ExternalAccessWithTrialTenants: TRIAL_BLOCKED,
+};
+const TEAMS_MEETING = {
+  AllowAnonymousUsersToJoinMeeting: true, AllowAnonymousUsersToStartMeeting: false, AutoAdmittedUsers: AUTO_ADMIT[3],
+  AllowPSTNUsersToBypassLobby: false, AllowExternalParticipantGiveRequestControl: false, AllowCloudRecording: true, NewMeetingRecordingExpirationDays: 120,
+};
+
 const READS: Record<PsCommand, (args: Record<string, PsArg>) => object[]> = {
   "Get-SPOTenant": () => [TENANT],
   "Get-SPOSite": sites,
   "Get-EXOMailbox": () => MAILBOXES,
+  "Get-CsTeamsClientConfiguration": () => [TEAMS_CLIENT],
+  "Get-CsTenantFederationConfiguration": () => [TEAMS_FEDERATION],
+  "Get-CsTeamsMeetingPolicy": () => [TEAMS_MEETING],
+  "Get-CsTeamsMessagingPolicy": () => [{ AllowSecurityEndUserReporting: true }],
 };
 
 const STATUS: PsStatus = { state: "connected", connected: PS_MODULES.map((module) => ({ module, account: ACCOUNT })), why: null };

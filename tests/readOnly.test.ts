@@ -61,12 +61,15 @@ describe("read-only toward the tenant (D-006)", () => {
   });
 
   it("asks only for read permissions, in every module", () => {
-    for (const m of MODULE_IDS) expect(COLLECTORS[m].graphScopes.length, m).toBeGreaterThan(0);
+    // Teams policies read only through PowerShell Get- commands (D-012, D-026): Graph gives none of them.
+    const psOnly: readonly string[] = ["teams"];
+    for (const m of MODULE_IDS) expect(COLLECTORS[m].graphScopes.length > 0, m).toBe(!psOnly.includes(m));
     for (const s of [...scopesFor(MODULE_IDS), sharePointScope("contoso.sharepoint.com"), APP_LIST_SCOPE]) expect(s, s).toMatch(/\.Read(\.All)?$/);
   });
 
   it("asks only for the scopes of the modules that are on", () => {
-    expect(scopesFor([])).toEqual([]);
+    // With no Graph module on, the sign-in asks only for the account's own profile (a read scope).
+    expect(scopesFor([])).toEqual(["https://graph.microsoft.com/User.Read"]);
     expect(scopesFor(["sharepoint", "sharepoint"])).toEqual([...new Set(COLLECTORS.sharepoint.graphScopes)].sort());
   });
 

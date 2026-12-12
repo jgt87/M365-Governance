@@ -13,7 +13,7 @@ describe("runProbes", () => {
       "https://g.example/b": [{ status: 403, body: { error: { message: "Access denied" } } }],
     });
     const client = new ReadOnlyClient({ fetch: f.fetch, token: async () => "t", sleep: async () => {} });
-    const all = { sharepoint: collector([{ name: "A", url: "https://g.example/a" }, { name: "B", url: "https://g.example/b" }]), licenses: collector(undefined), guests: collector(undefined), groups: collector(undefined), tenant: collector(undefined) };
+    const all = { sharepoint: collector([{ name: "A", url: "https://g.example/a" }, { name: "B", url: "https://g.example/b" }]), licenses: collector(undefined), guests: collector(undefined), groups: collector(undefined), onedrive: collector(undefined), teams: collector(undefined), tenant: collector(undefined) };
     const r = await runProbes(client, ["sharepoint", "licenses"], all);
     expect(r).toEqual([
       { module: "sharepoint", name: "A", status: 200, count: 2, more: true, error: null },

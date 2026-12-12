@@ -5,12 +5,13 @@ import type { PsModuleId, PsSessionStatus } from "../../lib/api";
 export const POLL_MS = 2000;
 
 /** The PowerShell modules, as the operator knows them. */
-export const PS_MODULE_TITLE: Record<PsModuleId, string> = { sharepoint: "SharePoint Online", exchange: "Exchange Online" };
+export const PS_MODULE_TITLE: Record<PsModuleId, string> = { sharepoint: "SharePoint Online", exchange: "Exchange Online", teams: "Microsoft Teams" };
 
 /** What each module reads, for the operator to choose which to connect. */
 export const PS_MODULE_READS: Record<PsModuleId, string> = {
   sharepoint: "Tenant settings that Microsoft Graph does not give, and each site's sharing, access and lock settings.",
   exchange: "Which licensed accounts are shared mailboxes.",
+  teams: "Teams policies: guest and external access, meeting lobby and recording, and messaging settings. Teams Reader or Global Reader is enough.",
 };
 
 const STATE_TEXT: Record<PsSessionStatus["state"], string> = {

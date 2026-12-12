@@ -2,6 +2,7 @@
 import { EventEmitter } from "node:events";
 import { PassThrough } from "node:stream";
 import { describe, expect, it } from "vitest";
+import { ALLOW_LIST } from "./allowList";
 import { demoPsSession } from "./demoSession";
 import { asciiJson, parseReply, type PsChild } from "./hostProcess";
 import { HOST_ARGS, PsSession, type PsSessionOptions } from "./session";
@@ -219,7 +220,7 @@ describe("PowerShell session (D-026)", () => {
   });
 
   it("leaves out a module that keeps a token file (D-009)", async () => {
-    const { session } = setup(script, { tokenFileCheck: { sharepoint: async () => "C:/token.bin", exchange: null } });
+    const { session } = setup(script, { tokenFileCheck: { sharepoint: async () => "C:/token.bin", exchange: null, teams: null } });
     await session.connect("sharepoint");
     await until(() => session.status().state === "failed");
     expect(session.status().why).toMatch(/token on disk/);
@@ -237,12 +238,17 @@ describe("reply lines", () => {
 });
 
 describe("demo PowerShell session", () => {
-  it("is connected for both modules and returns data shaped like the cmdlets", async () => {
+  it("is connected for every module and returns data shaped like the cmdlets", async () => {
     const s = demoPsSession();
     expect(s.status().connected).toEqual([
       { module: "sharepoint", account: "admin@demo-tenant.example" },
       { module: "exchange", account: "admin@demo-tenant.example" },
+      { module: "teams", account: "admin@demo-tenant.example" },
     ]);
+    for (const command of ["Get-CsTeamsClientConfiguration", "Get-CsTenantFederationConfiguration", "Get-CsTeamsMeetingPolicy", "Get-CsTeamsMessagingPolicy"] as const) {
+      const [row] = (await s.get(command)) as Record<string, unknown>[];
+      expect(Object.keys(row!).sort(), command).toEqual([...ALLOW_LIST.commands[command].select].sort());
+    }
     const [tenant] = (await s.get("Get-SPOTenant")) as Record<string, unknown>[];
     expect(Object.keys(tenant!)).toContain("RequireAnonymousLinksExpireInDays");
     const sites = (await s.get("Get-SPOSite", { Limit: "All" })) as Record<string, unknown>[];

@@ -6,10 +6,12 @@ import type { ModuleUi } from "./moduleUi";
 import { groupsUi } from "./groups/GroupDetails";
 import { guestsUi } from "./guests/GuestDetails";
 import { licensesUi } from "./licenses/LicenseDetails";
+import { onedriveUi } from "./onedrive/OneDriveDetails";
 import { sharepointUi } from "./sharepoint/SiteDetails";
+import { teamsUi } from "./teams/TeamsDetails";
 import { tenantUi } from "./tenant/TenantDetails";
 
-export const MODULE_UI = { sharepoint: sharepointUi, licenses: licensesUi, guests: guestsUi, groups: groupsUi, tenant: tenantUi } satisfies Record<ModuleId, unknown>;
+export const MODULE_UI = { sharepoint: sharepointUi, licenses: licensesUi, guests: guestsUi, groups: groupsUi, onedrive: onedriveUi, teams: teamsUi, tenant: tenantUi } satisfies Record<ModuleId, unknown>;
 
 /** A module's dashboard part with its item type unknown: the common code passes items through. */
 export const moduleUi = (id: ModuleId): ModuleUi<unknown> => MODULE_UI[id] as unknown as ModuleUi<unknown>;

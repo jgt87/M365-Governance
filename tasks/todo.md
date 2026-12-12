@@ -90,7 +90,8 @@ the SharePoint code.
 6. [x] Golden tests before the move (rows, findings, demo hashes) give the same output after.
 7. [x] Navigation grouped by module: a section per module, subsections per module (kit AppShell sections).
 8. [ ] Next modules, in this order unless the operator says otherwise: OneDrive, Teams, Exchange,
-   Entra ID, Power Platform.
+   Entra ID, Power Platform. [~] Operator "1a" (2026-12-12): OneDrive (usage report, owner state)
+   and Teams policies (PowerShell MicrosoftTeams, baseline) built 2026-12-12, not tried on a tenant.
 
 ## Not in v1
 OneDrive, Teams chat files, external users report, scheduled runs, multi-tenant, any

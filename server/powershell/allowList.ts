@@ -2,6 +2,7 @@
 // Connect- and Disconnect- command; per read its Get- command, the parameters it takes and the
 // properties it returns. Nothing else runs. The host script (psHost.ps1) holds its own copy of this
 // table as JSON and checks every request again; a test keeps the two equal.
+import { STORAGE_KEYS } from "../../shared/modules/teams/names";
 import { PS_COMMANDS, PS_MODULES, PsError, type PsArg, type PsCommand, type PsModule } from "./types";
 
 /** A parameter the server may pass: its type, and the values or the pattern a value must match. */
@@ -41,19 +42,24 @@ export interface PsAllowList {
 
 /**
  * The PowerShell program per module; modules with the same program share one process. design:
- * Windows PowerShell 5.1 for both: the SharePoint module runs natively only there, and
- * ExchangeOnlineManagement runs in 5.1 in every version (in PowerShell 7 the newest needs 7.6).
+ * Windows PowerShell 5.1 for all: the SharePoint module runs natively only there,
+ * ExchangeOnlineManagement runs in 5.1 in every version (in PowerShell 7 the newest needs 7.6), and
+ * MicrosoftTeams supports 5.1 (with .NET Framework 4.7.2) as well as PowerShell 7.2 and later.
  * Change it here only.
  */
+const WINDOWS_POWERSHELL = "powershell.exe";
 export const PS_HOSTS: Record<PsModule, string> = {
-  sharepoint: "powershell.exe",
-  exchange: "powershell.exe",
+  sharepoint: WINDOWS_POWERSHELL,
+  exchange: WINDOWS_POWERSHELL,
+  teams: WINDOWS_POWERSHELL,
 };
 
 /** The SharePoint admin address; the tenant part comes from the tenant's SharePoint host. */
 const ADMIN_URL = "^https://[a-z0-9-]+-admin\\.sharepoint\\.com$";
 // .example: the demo tenant (a reserved domain that never resolves).
 const SITE_URL = "^https://[A-Za-z0-9-]+\\.sharepoint\\.(com|example)(/\\S*)?$";
+/** The Identity of the tenant-wide Teams configuration and of the org-wide default policies. */
+const GLOBAL = "Global";
 
 export const ALLOW_LIST: PsAllowList = {
   modules: {
@@ -68,6 +74,14 @@ export const ALLOW_LIST: PsAllowList = {
       connect: { name: "Connect-ExchangeOnline", fixed: { ShowBanner: false } },
       disconnect: { name: "Disconnect-ExchangeOnline", fixed: { Confirm: false } },
       account: { name: "Get-ConnectionInformation", property: "UserPrincipalName" },
+    },
+    // LogLevel None: the module writes no sign-in log file of its own. No Get- command names the
+    // account that signed in.
+    teams: {
+      import: "MicrosoftTeams",
+      connect: { name: "Connect-MicrosoftTeams", fixed: { LogLevel: "None" } },
+      disconnect: { name: "Disconnect-MicrosoftTeams" },
+      account: null,
     },
   },
   commands: {
@@ -98,6 +112,35 @@ export const ALLOW_LIST: PsAllowList = {
         ResultSize: { type: "string", values: ["Unlimited"] },
       },
       select: ["UserPrincipalName", "RecipientTypeDetails", "ExternalDirectoryObjectId"],
+    },
+    // The Teams reads (shared/modules/teams): the tenant-wide configurations and the Global
+    // (org-wide default) policies. Get-CsTenantFederationConfiguration takes no Identity without
+    // a Tenant, and returns the one configuration of the tenant.
+    "Get-CsTeamsClientConfiguration": {
+      name: "Get-CsTeamsClientConfiguration",
+      module: "teams",
+      fixed: { Identity: GLOBAL },
+      select: ["AllowGuestUser", "AllowEmailIntoChannel", "RestrictedSenderList", ...STORAGE_KEYS],
+    },
+    "Get-CsTenantFederationConfiguration": {
+      name: "Get-CsTenantFederationConfiguration",
+      module: "teams",
+      select: ["AllowFederatedUsers", "AllowedDomains", "BlockedDomains", "AllowTeamsConsumer", "AllowTeamsConsumerInbound", "ExternalAccessWithTrialTenants"],
+    },
+    "Get-CsTeamsMeetingPolicy": {
+      name: "Get-CsTeamsMeetingPolicy",
+      module: "teams",
+      fixed: { Identity: GLOBAL },
+      select: [
+        "AllowAnonymousUsersToJoinMeeting", "AllowAnonymousUsersToStartMeeting", "AutoAdmittedUsers", "AllowPSTNUsersToBypassLobby",
+        "AllowExternalParticipantGiveRequestControl", "AllowCloudRecording", "NewMeetingRecordingExpirationDays",
+      ],
+    },
+    "Get-CsTeamsMessagingPolicy": {
+      name: "Get-CsTeamsMessagingPolicy",
+      module: "teams",
+      fixed: { Identity: GLOBAL },
+      select: ["AllowSecurityEndUserReporting"],
     },
   },
 };

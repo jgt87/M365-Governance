@@ -5,11 +5,14 @@ import { MODULE_IDS, type ModuleId } from "../../shared/model";
 
 /** The PowerShell modules a session can connect, each with its own Connect- command. */
 // The SharePoint entry is the server module id (shared/model.ts MODULE_IDS); the type holds it there.
-export type PsModule = Extract<ModuleId, "sharepoint"> | "exchange";
-export const PS_MODULES: readonly [PsModule, ...PsModule[]] = [MODULE_IDS[0], "exchange"];
+export type PsModule = Extract<ModuleId, "sharepoint"> | "exchange" | "teams";
+export const PS_MODULES: readonly [PsModule, ...PsModule[]] = [MODULE_IDS[0], "exchange", "teams"];
 
 /** The read commands a module may ask for: named Get- commands only (D-012, D-026). */
-export const PS_COMMANDS = ["Get-SPOTenant", "Get-SPOSite", "Get-EXOMailbox"] as const;
+export const PS_COMMANDS = [
+  "Get-SPOTenant", "Get-SPOSite", "Get-EXOMailbox",
+  "Get-CsTeamsClientConfiguration", "Get-CsTenantFederationConfiguration", "Get-CsTeamsMeetingPolicy", "Get-CsTeamsMessagingPolicy",
+] as const;
 export type PsCommand = (typeof PS_COMMANDS)[number];
 
 /** A parameter value: plain data only, passed as data and never as script text. */

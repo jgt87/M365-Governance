@@ -9,5 +9,7 @@ export const MODULE_FIXES: Record<ModuleId, ModuleFixes<never> | null> = {
   licenses: null,
   guests: null,
   groups: null,
+  onedrive: null,
+  teams: null,
   tenant: null,
 };

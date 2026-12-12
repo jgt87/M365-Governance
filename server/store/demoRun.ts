@@ -5,6 +5,8 @@ import { DEMO_START } from "../../shared/demoData";
 import { MODULE_IDS } from "../../shared/model";
 import { demoGroups } from "../../shared/modules/groups/demo";
 import { demoGuests } from "../../shared/modules/guests/demo";
+import { demoOneDrives } from "../../shared/modules/onedrive/demo";
+import { demoTeamsPolicies } from "../../shared/modules/teams/demo";
 import { demoTenantSettings } from "../../shared/modules/tenant/demo";
 import { demoLicenses } from "../../shared/modules/licenses/demo";
 import { DEMO_DOMAIN, demoTenant } from "../../shared/modules/sharepoint/demo";
@@ -25,6 +27,8 @@ function demoDb(id: string, tenantId: string, start: number, sites: SiteBundle[]
   run.putItems("licenses", demoLicenses(11, start), finishedAt);
   run.putItems("guests", demoGuests(23, start), finishedAt);
   run.putItems("groups", demoGroups(31, start), finishedAt);
+  run.putItems("onedrive", demoOneDrives(41, start), finishedAt);
+  run.putItems("teams", demoTeamsPolicies(41), finishedAt);
   run.putItems("tenant", demoTenantSettings(31), finishedAt);
   return run;
 }

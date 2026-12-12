@@ -11,4 +11,7 @@ export type TokenFileCheck = () => Promise<string | null>;
 export const TOKEN_FILE_CHECK: Record<PsModule, TokenFileCheck | null> = {
   sharepoint: null,
   exchange: null,
+  // MicrosoftTeams 7.9.0 and later signs in through the Windows broker (WAM); Microsoft Learn does
+  // not say whether the module keeps a token cache file (checked 2026-12-12).
+  teams: null,
 };

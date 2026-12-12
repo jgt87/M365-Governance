@@ -65,7 +65,16 @@ describe("PowerShell allow-list (D-026)", () => {
     expect(() => adminUrlFor("a;b.sharepoint.com")).toThrow();
   });
 
-  it("starts Windows PowerShell for both modules, so one process holds the session", () => {
+  it("passes the Teams reads only fixed parameters: the Global configuration and policies", () => {
+    const teams = Object.values(ALLOW_LIST.commands).filter((c) => c.module === "teams");
+    expect(teams.map((c) => c.name)).toEqual(["Get-CsTeamsClientConfiguration", "Get-CsTenantFederationConfiguration", "Get-CsTeamsMeetingPolicy", "Get-CsTeamsMessagingPolicy"]);
+    expect(teams.every((c) => c.params === undefined)).toBe(true);
+    expect(teams.map((c) => c.fixed?.Identity ?? null)).toEqual(["Global", null, "Global", "Global"]);
+    expect(() => checkArgs(commandEntry("Get-CsTeamsMeetingPolicy"), { Identity: "SalesPolicy" })).toThrow(/does not take/);
+    expect(ALLOW_LIST.modules.teams).toMatchObject({ import: "MicrosoftTeams", connect: { name: "Connect-MicrosoftTeams" }, disconnect: { name: "Disconnect-MicrosoftTeams" } });
+  });
+
+  it("starts Windows PowerShell for every module, so one process holds the session", () => {
     expect(new Set(Object.values(PS_HOSTS))).toEqual(new Set(["powershell.exe"]));
     expect(HOST_ARGS.at(-1)).toBe("-File");
     expect(HOST_ARGS).not.toContain("-Command");

@@ -128,8 +128,18 @@ The site report for a site owner, to put in the site's Site Pages library:
   owner, one owner, public with guests, public, no activity for 180 days. Guests count as direct
   members only.
 - Tenant settings (module `tenant`, off by default): the SharePoint and OneDrive tenant settings
-  against a recommended baseline, a finding for each setting that differs. Settings Microsoft
-  Graph does not give show "Not available (needs PowerShell)".
+  against a recommended baseline, a finding for each setting that differs. Settings only
+  PowerShell gives show "Not readable: PowerShell not connected" until PowerShell is connected.
+- OneDrive (module `onedrive`, off by default): every OneDrive in the usage report (180 days) with
+  its owner, the owner's account (enabled, guest), last activity, files and storage. Findings: owner
+  account disabled while the OneDrive holds data, owner not in the directory, no activity for 180
+  days, storage above 90 % of the allocation, guest owner. When the report setting conceals names,
+  owners show "Concealed by the report setting" and are not matched.
+- Teams policies (module `teams`, off by default): the tenant's Teams settings (guest and external
+  access, chat with unmanaged accounts, trial-only tenants, meeting lobby and anonymous join,
+  recording expiry, security reporting) against a recommended baseline, a finding for each setting
+  that differs. All are read with PowerShell (MicrosoftTeams); without a connection they show
+  "Not readable: PowerShell not connected".
 - Site report: "Download site report" in a site's panel gives one HTML file with that site's
   findings, links and labels from the run, for the site owner. It has no scripts and loads
   nothing, so SharePoint can show it as a page: upload it to the site's Site Pages library
@@ -225,13 +235,25 @@ With the Tenant settings module on, also:
 |---|---|---|
 | Microsoft Graph | SharePointTenantSettings.Read.All | The SharePoint and OneDrive tenant settings; the account also needs Global Reader or SharePoint Administrator, else every setting shows "Not readable" |
 
+With the OneDrive module on, also:
+
+| API | Permission | Used for |
+|---|---|---|
+| Microsoft Graph | Reports.Read.All | The OneDrive usage report (beta; one CSV file, JSON pages if that fails); the account also needs a reports role (Reports Reader or Global Reader) |
+| Microsoft Graph | ReportSettings.Read.All | Whether the report setting conceals owner names |
+| Microsoft Graph | User.Read.All | The owner's account: enabled or disabled, member or guest; without it "Not available" |
+
+The Teams policies module needs no Graph permission: it reads with PowerShell only. When it is the
+only module on, the sign-in asks only for User.Read (the account's own profile).
+
 PowerShell reads (optional): check the machine with
 `powershell -NoProfile -File tools/check-powershell.ps1`. It lists Windows PowerShell 5.1,
-PowerShell 7, the language mode and the modules Microsoft.Online.SharePoint.PowerShell and
-ExchangeOnlineManagement with their minimum versions, prints the `Install-Module` command for each
+PowerShell 7, the language mode and the modules Microsoft.Online.SharePoint.PowerShell,
+ExchangeOnlineManagement and MicrosoftTeams with their minimum versions, prints the `Install-Module` command for each
 missing module and exits 1; it installs nothing and does not connect. Sign in to PowerShell with a
 separate account. For Exchange Online give it Global Reader or the View-Only Organization
-Management role group; both can only read. SharePoint PowerShell needs the SharePoint
+Management role group; both can only read. For Microsoft Teams give it Teams Reader or Global
+Reader. SharePoint PowerShell needs the SharePoint
 Administrator role, which can also change settings: use that account only for the PowerShell
 session and turn the role on only for the time of a run. The tool sends only named `Get-`
 commands; `tests/readOnly.test.ts` fails on any other.

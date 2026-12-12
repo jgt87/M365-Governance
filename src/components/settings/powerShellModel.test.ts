@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { PsSessionStatus } from "../../lib/api";
-import { actionBlocked, connectionOf, isWaiting, moduleText, stateText } from "./powerShellModel";
+import { PS_MODULE_IDS, type PsSessionStatus } from "../../lib/api";
+import { actionBlocked, connectionOf, isWaiting, moduleText, PS_MODULE_READS, PS_MODULE_TITLE, stateText } from "./powerShellModel";
 
 const status = (over: Partial<PsSessionStatus> = {}): PsSessionStatus => ({ state: "off", connected: [], why: null, ...over });
 
@@ -21,6 +21,12 @@ describe("powerShellModel", () => {
     expect(moduleText(s, "exchange")).toBe("Connected.");
     expect(moduleText(status(), "exchange")).toBe("Not connected.");
     expect(connectionOf(null, "sharepoint")).toBeNull();
+  });
+
+  it("names and describes every PowerShell module, Teams included", () => {
+    expect(Object.keys(PS_MODULE_TITLE)).toEqual([...PS_MODULE_IDS]);
+    expect(Object.keys(PS_MODULE_READS)).toEqual([...PS_MODULE_IDS]);
+    expect(PS_MODULE_TITLE.teams).toBe("Microsoft Teams");
   });
 
   it("blocks the buttons in demo mode, during a run and while a sign-in waits", () => {

@@ -26,8 +26,8 @@ const statusSchema = z.object({ demo: z.boolean(), modules: z.array(z.enum(MODUL
 export type ServerStatus = z.infer<typeof statusSchema>;
 
 /** The PowerShell modules and session states, as server/powershell/types.ts names them (D-026). */
-export type PsModuleId = "sharepoint" | "exchange";
-export const PS_MODULE_IDS: readonly [PsModuleId, ...PsModuleId[]] = ["sharepoint", "exchange"];
+export type PsModuleId = "sharepoint" | "exchange" | "teams";
+export const PS_MODULE_IDS: readonly [PsModuleId, ...PsModuleId[]] = ["sharepoint", "exchange", "teams"];
 const psStatusSchema = z.object({
   state: z.enum(["off", "starting", "connecting", "connected", "failed"]),
   connected: z.array(z.object({ module: z.enum(PS_MODULE_IDS), account: z.string().nullable() })),

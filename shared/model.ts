@@ -9,7 +9,7 @@ export type RiskLevel = (typeof RISK_LEVELS)[number];
 
 /** The modules that exist, in navigation order. A module is added here and in each registry
  *  (shared/registry.ts, server/modules/registry.ts, src/modules/registry.ts; tasks/todo.md). */
-export const MODULE_IDS = ["sharepoint", "licenses", "guests", "groups", "tenant"] as const;
+export const MODULE_IDS = ["sharepoint", "licenses", "guests", "groups", "onedrive", "teams", "tenant"] as const;
 export type ModuleId = (typeof MODULE_IDS)[number];
 
 /** Whether the signed-in account could read an item's details (D-002, D-005); "pending": the

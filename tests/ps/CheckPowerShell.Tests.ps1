@@ -7,10 +7,12 @@ $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 Describe 'Get-NeededModule' {
     It 'lists the modules of PS_MODULES, each with a minimum version' {
         $needs = @(Get-NeededModule)
-        ($needs | ForEach-Object { $_.Key }) -join ',' | Should Be 'sharepoint,exchange'
+        ($needs | ForEach-Object { $_.Key }) -join ',' | Should Be 'sharepoint,exchange,teams'
         $needs[0].Name | Should Be 'Microsoft.Online.SharePoint.PowerShell'
         $needs[1].Name | Should Be 'ExchangeOnlineManagement'
         $needs[1].Min | Should Be ([version]'3.7.2')
+        $needs[2].Name | Should Be 'MicrosoftTeams'
+        $needs[2].Min | Should Be ([version]'7.9.0')
     }
 }
 
@@ -56,7 +58,8 @@ Describe 'Invoke-PowerShellCheck when all is present' {
         $said = New-Object System.Collections.ArrayList
         $code = Invoke-PowerShellCheck { param($m) $null = $said.Add($m) }
         $code | Should Be 0
-        $said.Count | Should Be 5
+        $said.Count | Should Be 6
+        $said[5] | Should Be 'OK       MicrosoftTeams 99.0 (needs 7.9.0 or newer)'
         $said[0] | Should Be 'OK       Windows PowerShell (powershell.exe) 5.1.26100.1'
         $said[1] | Should Be 'INFO     PowerShell 7 (pwsh): not installed; not needed.'
         $said[2] | Should Be 'OK       Language mode: FullLanguage'
@@ -71,6 +74,7 @@ Describe 'Invoke-PowerShellCheck with a module missing' {
         Mock Get-LanguageModeName { 'FullLanguage' }
         Mock Get-ModuleListAvailable{ } -ParameterFilter { $Name -eq 'Microsoft.Online.SharePoint.PowerShell' }
         Mock Get-ModuleListAvailable{ [pscustomobject]@{ Version = [version]'3.11.1' } } -ParameterFilter { $Name -eq 'ExchangeOnlineManagement' }
+        Mock Get-ModuleListAvailable{ [pscustomobject]@{ Version = [version]'8.1.0' } } -ParameterFilter { $Name -eq 'MicrosoftTeams' }
         $said = New-Object System.Collections.ArrayList
         Invoke-PowerShellCheck { param($m) $null = $said.Add($m) } | Should Be 1
         $said[1] | Should Be 'INFO     PowerShell 7 (pwsh) 7.6.10: not used by the session.'
