@@ -5,6 +5,8 @@ versions follow [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.14] - 2026-12-12
+
 ### Added
 - Settings, Tenant: enter the tenant name (the name before .onmicrosoft.com) and the tenant ID, and save them in the settings file on this computer. A value with a space before or after is refused. The sign-in and Microsoft Teams PowerShell go to that tenant ID; SharePoint PowerShell connects to the tenant name's admin address without a dashboard sign-in first. Saving a different tenant ID signs out, ends the PowerShell sessions and shows only that tenant's results; the results of the other tenant stay on this computer and come back when you switch back.
 - `validation/Probe-PowerShell.ps1`: runs the app's own PowerShell host the way the app does, connects each module you name, runs the same Get- reads and writes a masked log: every line PowerShell writes (also the error output the app hides), how long the sign-in takes, sign-in files written to disk and the form of each value. Use it when "Connect" in Settings, PowerShell does not sign in.
