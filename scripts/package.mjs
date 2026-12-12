@@ -24,6 +24,8 @@ export const FILES = [
   ['tools/Release.psm1', 'tools/Release.psm1'],
   ['tools/NodeRuntime.psm1', 'tools/NodeRuntime.psm1'],
   ['server/powershell/psHost.ps1', 'tools/psHost.ps1'],
+  // The machine check the README names: which PowerShell modules are installed.
+  ['tools/check-powershell.ps1', 'tools/check-powershell.ps1'],
   // The shortcut icon, made from public/favicon.svg by `npm run app-icon`.
   ['tools/app/M365 Governance.ico', 'M365 Governance.ico'],
   ['THIRD_PARTY_NOTICES.md', 'THIRD_PARTY_NOTICES.md'],

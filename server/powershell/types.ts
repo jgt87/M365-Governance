@@ -29,6 +29,22 @@ export interface PsStatus {
   why: string | null;
 }
 
+/** What the Settings tab shows beside PsStatus. */
+export interface PsControlStatus extends PsStatus {
+  /** Per module: installed on this machine (null: not checked yet, or the check failed), the
+   * command that installs it, and its own reason for the last failure. */
+  modules: PsModuleStatus[];
+  /** True while the server checks which modules are installed. */
+  checking: boolean;
+}
+
+export interface PsModuleStatus {
+  module: PsModule;
+  installed: boolean | null;
+  install: string;
+  why: string | null;
+}
+
 /** What a module reads through. Every call resolves to parsed JSON, or rejects with a PsError. */
 export interface PsReader {
   status(): PsStatus;

@@ -11,6 +11,12 @@ versions follow [SemVer](https://semver.org/).
 
 ### Changed
 - The Settings window is resized by a bar along its bottom edge, which changes the height only (drag, or Up and Down on the bar); the corner grip is gone.
+- The sub-sections in the side bar (Inventory, Access and sharing, Protection) sit on a thin line under their section's icon, and each one folds with its own button; a folded sub-section shows how many views it holds, the open view marks the line, and a folded sub-section opens when the open view moves into it.
+
+### Fixed
+- Settings, PowerShell shows for each module whether it is installed on this computer before you connect. A missing module says "Not installed" with the Install-Module command to run in Windows PowerShell, and its Connect button is off. A failed Connect shows its reason on that module's row.
+- The install package now holds `tools\check-powershell.ps1`, which the README names.
+- The table header and row colours now reach the right edge of the table; an empty strip for a scroll bar cut them short.
 
 ## [0.3.13] - 2026-12-12
 

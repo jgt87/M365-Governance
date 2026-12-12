@@ -37,6 +37,9 @@ const psStatusSchema = z.object({
   state: z.enum(["off", "starting", "connecting", "connected", "failed"]),
   connected: z.array(z.object({ module: z.enum(PS_MODULE_IDS), account: z.string().nullable() })),
   why: z.string().nullable(),
+  /** Per module: installed on the machine (null: not known yet), its install command, its own failure. */
+  modules: z.array(z.object({ module: z.enum(PS_MODULE_IDS), installed: z.boolean().nullable(), install: z.string().max(200), why: z.string().nullable() })),
+  checking: z.boolean(),
 });
 export type PsSessionStatus = z.infer<typeof psStatusSchema>;
 
@@ -127,6 +130,8 @@ export const api = {
   setModules: (modules: ModuleId[]) => call(z.object({ modules: z.array(z.enum(MODULE_IDS)) }), "/api/modules", post({ modules })),
   /** The PowerShell session: its state, the modules connected with their accounts, and why not (D-026). */
   powershellStatus: () => call(psStatusSchema, "/api/powershell/status"),
+  /** Starts the check of which PowerShell modules this machine has; the status says when it is done. */
+  checkPowerShell: () => call(psStatusSchema, "/api/powershell/check", post()),
   /** Runs the module's Connect- command in the PowerShell window; the operator signs in there. The
    *  answer's body is not used: the caller reads the status again. */
   connectPowerShell: (module: PsModuleId) => call(z.unknown(), "/api/powershell/connect", post({ module })).then(() => undefined),

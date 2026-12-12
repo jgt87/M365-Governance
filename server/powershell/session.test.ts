@@ -77,7 +77,7 @@ describe("PowerShell session (D-026)", () => {
   it("goes off, starting, connecting, connected and off again", async () => {
     let hold = true;
     const { session, children, spawned } = setup((r) => (hold && r.op === "connect" ? undefined : script(r)));
-    expect(session.status()).toEqual({ state: "off", connected: [], why: null });
+    expect(session.status()).toMatchObject({ state: "off", connected: [], why: null, checking: false });
     expect((await session.connect("exchange")).state).toBe("starting");
     await until(() => children.length === 1);
     expect(spawned[0]).toEqual({ exe: "powershell.exe", args: HOST_ARGS });
@@ -219,6 +219,58 @@ describe("PowerShell session (D-026)", () => {
     expect(session.status().why).toMatch(/ConstrainedLanguage/);
   });
 
+  it("checks which modules are installed, without waiting, and gives the install command of a missing one", async () => {
+    let hold = true;
+    const list = [
+      { module: "sharepoint", name: ALLOW_LIST.modules.sharepoint.import, version: null },
+      { module: "exchange", name: ALLOW_LIST.modules.exchange.import, version: "3.7.2" },
+      { module: "teams", name: ALLOW_LIST.modules.teams.import, version: "7.9.0" },
+    ];
+    const { session, children } = setup((r) => (r.op === "modules" ? (hold ? undefined : { id: r.id, ok: true, data: list }) : script(r)));
+    const first = await session.check();
+    expect(first.checking).toBe(true);
+    expect(first.modules.map((m) => m.installed)).toEqual([null, null, null]);
+    await until(() => children[0]?.lines.length === 1);
+    expect(JSON.parse(children[0]!.lines[0]!)).toEqual({ id: 1, op: "modules" });
+    await session.check();
+    expect(children[0]!.lines).toHaveLength(1);
+    hold = false;
+    children[0]!.say({ id: 1, ok: true, data: list });
+    await until(() => !session.status().checking);
+    const s = session.status();
+    expect(s.state).toBe("off");
+    expect(s.modules).toEqual([
+      { module: "sharepoint", installed: false, install: "Install-Module -Name Microsoft.Online.SharePoint.PowerShell -Scope CurrentUser", why: null },
+      { module: "exchange", installed: true, install: "Install-Module -Name ExchangeOnlineManagement -Scope CurrentUser", why: null },
+      { module: "teams", installed: true, install: "Install-Module -Name MicrosoftTeams -Scope CurrentUser", why: null },
+    ]);
+    expect(children).toHaveLength(1);
+  });
+
+  it("leaves the install state unknown when the check fails or answers in another form", async () => {
+    const { session } = setup((r) => (r.op === "modules" ? { id: r.id, ok: true, data: "text" } : script(r)));
+    await session.check();
+    await until(() => !session.status().checking);
+    expect(session.status().modules.map((m) => m.installed)).toEqual([null, null, null]);
+    const second = setup((r) => (r.op === "modules" ? { id: r.id, ok: false, error: "Get-Module failed" } : script(r)));
+    await second.session.check();
+    await until(() => !second.session.status().checking);
+    expect(second.session.status().modules.map((m) => m.installed)).toEqual([null, null, null]);
+  });
+
+  it("marks a module not installed when its Connect fails for a missing module, and keeps the reason on its own row", async () => {
+    const missing = "The specified module 'Microsoft.Online.SharePoint.PowerShell' was not loaded because no valid module file was found in any module directory.";
+    const { session } = setup((r) => (r.op === "connect" && r.module === "sharepoint" ? { id: r.id, ok: false, error: missing } : script(r)));
+    await session.connect("sharepoint");
+    await until(() => session.status().state === "failed");
+    const [sp, exo] = session.status().modules;
+    expect(sp).toMatchObject({ module: "sharepoint", installed: false, why: missing });
+    expect(exo).toMatchObject({ module: "exchange", installed: null, why: null });
+    await session.connect("exchange");
+    await until(() => session.status().connected.length === 1);
+    expect(session.status().modules[1]).toMatchObject({ installed: true, why: null });
+  });
+
   it("leaves out a module that keeps a token file (D-009)", async () => {
     const { session } = setup(script, { tokenFileCheck: { sharepoint: async () => "C:/token.bin", exchange: null, teams: null } });
     await session.connect("sharepoint");
@@ -245,6 +297,7 @@ describe("demo PowerShell session", () => {
       { module: "exchange", account: "admin@demo-tenant.example" },
       { module: "teams", account: "admin@demo-tenant.example" },
     ]);
+    expect((await s.check()).modules.every((m) => m.installed && m.install.startsWith("Install-Module -Name "))).toBe(true);
     for (const command of ["Get-CsTeamsClientConfiguration", "Get-CsTenantFederationConfiguration", "Get-CsTeamsMeetingPolicy", "Get-CsTeamsMessagingPolicy"] as const) {
       const [row] = (await s.get(command)) as Record<string, unknown>[];
       expect(Object.keys(row!).sort(), command).toEqual([...ALLOW_LIST.commands[command].select].sort());

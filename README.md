@@ -247,8 +247,10 @@ With the OneDrive module on, also:
 The Teams policies module needs no Graph permission: it reads with PowerShell only. When it is the
 only module on, the sign-in asks only for User.Read (the account's own profile).
 
-PowerShell reads (optional): check the machine with
-`powershell -NoProfile -File tools/check-powershell.ps1`. It lists Windows PowerShell 5.1,
+PowerShell reads (optional): Settings, PowerShell shows for each module whether it is installed on
+this computer, with the `Install-Module` command for a missing one. For a full check, run
+`powershell -NoProfile -File tools\check-powershell.ps1` in the app folder
+(`%LOCALAPPDATA%\Programs\M365 Governance`; in a source checkout, the repository folder). It lists Windows PowerShell 5.1,
 PowerShell 7, the language mode and the modules Microsoft.Online.SharePoint.PowerShell,
 ExchangeOnlineManagement and MicrosoftTeams with their minimum versions, prints the `Install-Module` command for each
 missing module and exits 1; it installs nothing and does not connect. Sign in to PowerShell with a

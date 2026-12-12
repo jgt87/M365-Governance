@@ -2,7 +2,8 @@
 # list and no shell, and talks to it over standard input and output: one JSON request a line in,
 # one JSON reply a line out. It runs only the commands in its own copy of the allow-list below and
 # checks every request against it again. Argument values are data: they reach a command as splatted
-# parameter values, never as script text. Only Connect-, Disconnect- and Get- commands run (D-006).
+# parameter values, never as script text. Only Connect-, Disconnect- and Get- commands run (D-006);
+# the op "modules" only lists which allow-list modules are installed (Get-Module -ListAvailable).
 # The sign-in happens in the module's own Connect- window; this script never sees a password or token.
 Set-StrictMode -Version 3.0
 $ErrorActionPreference = 'Stop'
@@ -220,9 +221,26 @@ function Get-Allowed($Name, $Given) {
     return , $rows
 }
 
+# Per module of the allow-list: its import name and the newest installed version as text, or $null
+# when it is not installed. Read-only and local: it lists module folders, imports and connects nothing.
+function Get-ModuleList {
+    $list = @()
+    foreach ($p in $Allow.modules.PSObject.Properties) {
+        $found = @(Get-Module -ListAvailable -Name $p.Value.import -ErrorAction SilentlyContinue | Sort-Object -Property Version -Descending)
+        $version = $null
+        if ($found.Count -gt 0) { $version = [string]$found[0].Version }
+        $list += [pscustomobject]@{ module = $p.Name; name = $p.Value.import; version = $version }
+    }
+    return , $list
+}
+
 function Get-Data($Request) {
     $op = [string](Get-Entry $Request 'op')
     $given = Get-Entry $Request 'args'
+    if ($op -eq 'modules') {
+        $list = Get-ModuleList
+        return , $list
+    }
     if ($op -eq 'connect') { return Connect-Module (Get-Entry $Request 'module') $given }
     if ($op -eq 'disconnect') { return Disconnect-Module (Get-Entry $Request 'module') }
     if ($op -eq 'get') {

@@ -204,6 +204,9 @@ export function commandEntry(command: string): PsCommandEntry {
   return ALLOW_LIST.commands[command as PsCommand];
 }
 
+/** The command that installs the module for the current user, in Windows PowerShell 5.1. */
+export const installCommand = (module: PsModule): string => `Install-Module -Name ${ALLOW_LIST.modules[module].import} -Scope CurrentUser`;
+
 /** The SharePoint admin address for a SharePoint host such as contoso.sharepoint.com. */
 export function adminUrlFor(host: string): string {
   const m = /^([a-z0-9-]+)\.sharepoint\.com$/i.exec(host);

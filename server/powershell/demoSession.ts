@@ -4,9 +4,9 @@
 import { demoTenant } from "../../shared/modules/sharepoint/demo";
 import { AUTO_ADMIT, STORAGE_KEYS, TRIAL_BLOCKED } from "../../shared/modules/teams/names";
 import { PS_ENUM } from "../modules/tenant/psTenant";
-import { checkArgs, commandEntry } from "./allowList";
+import { checkArgs, commandEntry, installCommand } from "./allowList";
 import type { PsControl } from "./session";
-import { PS_MODULES, type PsArg, type PsCommand, type PsStatus } from "./types";
+import { PS_MODULES, type PsArg, type PsCommand, type PsControlStatus } from "./types";
 
 const ACCOUNT = "admin@demo-tenant.example";
 
@@ -77,7 +77,13 @@ const READS: Record<PsCommand, (args: Record<string, PsArg>) => object[]> = {
   "Get-CsTeamsMessagingPolicy": () => [{ AllowSecurityEndUserReporting: true }],
 };
 
-const STATUS: PsStatus = { state: "connected", connected: PS_MODULES.map((module) => ({ module, account: ACCOUNT })), why: null };
+const STATUS: PsControlStatus = {
+  state: "connected",
+  connected: PS_MODULES.map((module) => ({ module, account: ACCOUNT })),
+  why: null,
+  modules: PS_MODULES.map((module) => ({ module, installed: true, install: installCommand(module), why: null })),
+  checking: false,
+};
 
 export function demoPsSession(): PsControl {
   return {
@@ -86,6 +92,7 @@ export function demoPsSession(): PsControl {
     get: async (command, args = {}) => READS[command](checkArgs(commandEntry(command), args)),
     connect: async () => STATUS,
     disconnect: async () => STATUS,
+    check: async () => STATUS,
     stop: () => undefined,
   };
 }

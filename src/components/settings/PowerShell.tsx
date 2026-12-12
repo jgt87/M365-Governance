@@ -6,7 +6,7 @@
 // once per start; the run area stays for runs.
 import { useCallback, useEffect, useState } from "react";
 import { api, errorText as message, PS_MODULE_IDS, type PsModuleId, type PsSessionStatus, type ServerStatus } from "../../lib/api";
-import { actionBlocked, connectionOf, isWaiting, moduleText, POLL_MS, PS_MODULE_READS, PS_MODULE_TITLE, stateText } from "./powerShellModel";
+import { actionBlocked, connectionOf, installCommandOf, moduleBlocked, moduleText, pollsAgain, POLL_MS, PS_MODULE_READS, PS_MODULE_TITLE, stateText } from "./powerShellModel";
 import { Section } from "./Section";
 
 /** The session's status, read once and again every POLL_MS while it waits; Connect and Disconnect. */
@@ -14,17 +14,20 @@ function usePowerShell(live: boolean) {
   const [status, setStatus] = useState<PsSessionStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<PsModuleId | null>(null);
-  const load = useCallback(async () => {
+  const read = useCallback(async (ask: () => Promise<PsSessionStatus>) => {
     try {
-      setStatus(await api.powershellStatus());
+      setStatus(await ask());
     } catch (err) {
       setError(message(err));
     }
   }, []);
+  const load = useCallback(() => read(api.powershellStatus), [read]);
+  // Each time the tab opens, the server checks again which modules are installed (an install
+  // made meanwhile shows), and the tab reads the status until the check is done.
   useEffect(() => {
-    if (live) void load();
-  }, [live, load]);
-  const waiting = isWaiting(status);
+    if (live) void read(api.checkPowerShell);
+  }, [live, read]);
+  const waiting = pollsAgain(status);
   useEffect(() => {
     if (!waiting) return;
     const timer = window.setInterval(() => void load(), POLL_MS);
@@ -57,11 +60,13 @@ function ModuleButton({ label, blocked, busy, onClick }: { label: string; blocke
 
 function ModuleRow({ module, status, blocked, busy, onAct }: { module: PsModuleId; status: PsSessionStatus | null; blocked: string | null; busy: boolean; onAct: (connect: boolean) => void }) {
   const connected = connectionOf(status, module) !== null;
+  const install = installCommandOf(status, module);
   return (
     <li className="settings-apps__row">
       <div className="settings-apps__text">
         <span className="settings-apps__name">{PS_MODULE_TITLE[module]}</span>
         <span className="kit-muted">{moduleText(status, module)}</span>
+        {install && <code className="kit-code">{install}</code>}
         <span className="kit-muted">{PS_MODULE_READS[module]}</span>
       </div>
       <ModuleButton blocked={blocked} busy={busy} label={connected ? "Disconnect" : "Connect"} onClick={() => onAct(!connected)} />
@@ -81,7 +86,7 @@ export function PowerShell({ status: server }: { status: ServerStatus | null }) 
         <p className="settings-section__text" role="status">{ps.status ? stateText(ps.status) : "Reading the PowerShell state."}</p>
         <ul className="settings-apps">
           {PS_MODULE_IDS.map((m) => (
-            <ModuleRow blocked={ps.pending === m ? null : blocked} busy={ps.pending === m} key={m} module={m} onAct={(connect) => void ps.act(m, connect)} status={ps.status} />
+            <ModuleRow blocked={ps.pending === m ? null : moduleBlocked(blocked, ps.status, m)}busy={ps.pending === m} key={m} module={m} onAct={(connect) => void ps.act(m, connect)} status={ps.status} />
           ))}
         </ul>
         <p className="kit-muted settings__hint">Connect opens Microsoft's sign-in in the PowerShell window. Pick the administrator account there; the sign-in can take some minutes.</p>

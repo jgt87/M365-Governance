@@ -173,6 +173,10 @@ describe("app routes", () => {
     const status = (await (await fetch(`${base}/api/powershell/status`)).json()) as { state: string; connected: { module: string }[] };
     expect(status.state).toBe("connected");
     expect(status.connected.map((c) => c.module)).toEqual(["sharepoint", "exchange", "teams"]);
+    const checked = await post("/api/powershell/check", {});
+    expect(checked.status).toBe(200);
+    expect(((await checked.json()) as { modules: { installed: boolean }[] }).modules.map((m) => m.installed)).toEqual([true, true, true]);
+    expect((await fetch(`${base}/api/powershell/check`, { method: "POST" })).status).toBe(403);
     expect((await post("/api/powershell/connect", { module: "exchange" })).status).toBe(200);
     expect((await post("/api/powershell/disconnect", { module: "sharepoint" })).status).toBe(200);
     for (const route of ["connect", "disconnect"]) {

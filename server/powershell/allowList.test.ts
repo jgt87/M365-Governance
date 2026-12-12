@@ -97,7 +97,7 @@ describe("the host script psHost.ps1", () => {
     // The one call operator runs a command object from Get-Command, with splatted values.
     expect(hits(/&\s*\$/)).toEqual([expect.stringMatching(/return & \$command @Splat$/)]);
     const own = new Set([...SCRIPT.matchAll(/^function ([A-Za-z]+-[A-Za-z]+)/gm)].map((m) => m[1]!));
-    const builtins = new Set(["Set-StrictMode", "ConvertFrom-Json", "ConvertTo-Json", "Import-Module", "Get-Command", "Select-Object", "Write-Output"]);
+    const builtins = new Set(["Set-StrictMode", "ConvertFrom-Json", "ConvertTo-Json", "Import-Module", "Get-Command", "Select-Object", "Write-Output", "Get-Module", "Sort-Object"]);
     const named = new Set(code.flatMap((l) => [...l.matchAll(/\b([A-Z][a-z]+-[A-Z][A-Za-z]+)\b/g)].map((m) => m[1]!)));
     expect([...named].filter((n) => !own.has(n) && !builtins.has(n))).toEqual([]);
     expect([...own].filter((n) => /^(Set|New|Remove|Invoke|Add|Update|Enable|Disable|Grant|Revoke|Start|Stop|Clear)-/.test(n))).toEqual([]);

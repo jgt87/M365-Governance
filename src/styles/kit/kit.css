@@ -235,17 +235,35 @@ html:has(> body.kit-page) { scrollbar-width: thin; scrollbar-color: var(--kit-sc
 .kit-nav__links { display: flex; flex-direction: column; gap: 2px; }
 .kit-nav__links[hidden] { display: none; }
 .kit-nav__part { display: flex; flex-direction: column; gap: 2px; }
-/* Group label: 11px muted, sentence case, on the links' icon edge; 8px above, 2px below. */
-.kit-nav__subheading {
-  margin: var(--kit-space-2) 0 0; padding: 2px var(--kit-space-3) 2px var(--kit-nav-indent);
-  color: var(--kit-text-muted); font-size: var(--kit-text-xs); font-weight: 600; white-space: nowrap;
-}
 .kit-nav__links .kit-nav__item { padding-left: var(--kit-nav-indent); }
+/* Subsections: a 1px rail under the section icon's centre (the icon column starts at --kit-space-3
+   and is 16px wide) holds each subsection: a fold button (chevron, name, a count while folded), then
+   its links, whose icons line up under the name. The current link marks the rail with a 2px bar.
+   design: the rail and the bar join the rows to their section without a second heading level. */
+.kit-nav__part--rail { margin: var(--kit-space-1) 0 0 calc(var(--kit-space-3) + 8px - 1px); border-left: 1px solid var(--kit-border); }
+.kit-nav__subtoggle {
+  display: flex; align-items: center; gap: var(--kit-space-1); width: calc(100% + 1px); min-height: 28px; margin-left: -1px;
+  padding: 0 var(--kit-space-3) 0 var(--kit-space-2); border: 0; border-radius: 0 var(--kit-radius) var(--kit-radius) 0;
+  background: transparent; color: var(--kit-text-muted); font: inherit; font-size: var(--kit-text-sm); font-weight: 600; text-align: left; white-space: nowrap; cursor: pointer;
+}
+.kit-nav__subtoggle .kit-nav__chevron { margin-left: 0; }
+.kit-nav__subtoggle[aria-expanded="false"] .kit-nav__chevron { transform: rotate(-90deg); }
+@media (hover: hover) and (pointer: fine) { .kit-nav__subtoggle:hover { background: var(--kit-surface-2); color: var(--kit-text); } }
+.kit-nav__subtoggle:focus-visible { outline: none; box-shadow: inset var(--kit-focus); }
+.kit-nav__count {
+  margin-left: auto; min-width: 20px; padding: 0 var(--kit-space-1); box-sizing: border-box; border-radius: var(--kit-radius-full);
+  background: var(--kit-surface-2); color: var(--kit-text-muted); font-size: var(--kit-text-xs); line-height: 20px; text-align: center; font-variant-numeric: tabular-nums;
+}
+.kit-nav__part--rail .kit-nav__item { margin-left: -1px; padding-left: calc(var(--kit-space-2) + 16px + var(--kit-space-1)); border-radius: 0 var(--kit-radius) var(--kit-radius) 0; }
+.kit-nav__part--rail .kit-nav__item[aria-current="page"] { box-shadow: inset 2px 0 0 var(--kit-text); }
 
 /* Table */
 .kit-table-wrap { overflow-x: auto; border: 1px solid var(--kit-border); border-radius: var(--kit-radius-lg); background: var(--kit-surface); }
 /* A long table that scrolls in its own box with the header row kept in view (--kit-table-height). */
-.kit-table-wrap--scroll { max-height: var(--kit-table-height, 70vh); overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+/* design: no stable scrollbar gutter here (docs/17 asks one on panels): with a classic scroll bar the
+   gutter is empty space, so the header fill and row colours stopped short of the right edge; the
+   columns re-fit once when the table starts to scroll. */
+.kit-table-wrap--scroll { max-height: var(--kit-table-height, 70vh); overflow: auto; overscroll-behavior: contain; }
 .kit-table-wrap--scroll .kit-table thead th { position: sticky; top: 0; z-index: 1; }
 .kit-table { width: 100%; border-collapse: collapse; font-size: var(--kit-text-sm); }
 /* Header row: one fill, titles left (numeric columns right, like their cells), the sort arrow always

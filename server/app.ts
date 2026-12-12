@@ -229,6 +229,7 @@ const ROUTES: { method: string; re: RegExp; run: (c: Ctx) => Promise<void> | voi
   { method: "POST", re: /^\/api\/signin\/cancel$/, run: async ({ deps, res }) => send(res, 200, { cancelled: await deps.cancelSignIn() }) },
   { method: "POST", re: /^\/api\/signout$/, run: async ({ deps, res }) => { await deps.signOut(); send(res, 200, { user: null }); } },
   { method: "GET", re: /^\/api\/powershell\/status$/, run: ({ deps, res }) => send(res, 200, deps.powershell.status()) },
+  { method: "POST", re: /^\/api\/powershell\/check$/, run: async ({ deps, res }) => send(res, 200, await deps.powershell.check()) },
   { method: "POST", re: /^\/api\/powershell\/connect$/, run: async ({ deps, req, res }) => send(res, 200, await deps.powershell.connect(parsePsModule(await readJson(req)))) },
   { method: "POST", re: /^\/api\/powershell\/disconnect$/, run: async ({ deps, req, res }) => send(res, 200, await deps.powershell.disconnect(parsePsModule(await readJson(req)))) },
   { method: "POST", re: /^\/api\/collect$/, run: async ({ deps, req, res }) => send(res, 202, deps.startCollect(parseCollect(await readJson(req), deps.modules()))) },

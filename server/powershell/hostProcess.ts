@@ -20,6 +20,7 @@ export interface PsChild {
 export type PsRequest =
   | { op: "connect"; module: string; args: Record<string, unknown> }
   | { op: "disconnect"; module: string }
+  | { op: "modules" }
   | { op: "get"; command: string; args: Record<string, unknown> };
 
 const replySchema = z.object({
