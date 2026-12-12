@@ -598,8 +598,9 @@ function sharedBands(out, tokens) {
 
 const scrollsY = (d) => (d.prop === 'overflow-y' && /^(?:auto|scroll)$/.test(d.value)) || (d.prop === 'overflow' && /^(?:\S+\s+)?(?:auto|scroll)$/.test(d.value));
 // Floating lists, pickers and text boxes size to their content, a code sample scrolls sideways, a
-// narrow tool strip has no room for a gutter, and the page itself is not a panel.
-const NOT_PANEL = /menu|listbox|pop(?:over|up)?(?![a-z])|flyout|picker|dropdown|option|combobox|palette|tooltip|select|textarea|suggest|autocomplete|toolbar|(?<![a-z])(?:rail|tools)(?![a-z])|sample|snippet|rich-editor|(?<![a-z])(?:pre|code|text|input)(?![a-z])|^(?:html|body|:root)$/i;
+// narrow tool strip has no room for a gutter, and the page itself is not a panel. A table's header
+// and row fills would stop at an unpainted gutter, so a table re-fits instead (docs/17 §4).
+const NOT_PANEL = /(?<![a-z])table(?![a-z])|menu|listbox|pop(?:over|up)?(?![a-z])|flyout|picker|dropdown|option|combobox|palette|tooltip|select|textarea|suggest|autocomplete|toolbar|(?<![a-z])(?:rail|tools)(?![a-z])|sample|snippet|rich-editor|(?<![a-z])(?:pre|code|text|input)(?![a-z])|^(?:html|body|:root)$/i;
 const gutterKey = (s) => classesOf(lastCompound(s)).at(-1) ?? s;
 
 export function scrollGutters(P) {
