@@ -60,6 +60,7 @@ const ADMIN_URL = "^https://[a-z0-9-]+-admin\\.sharepoint\\.com$";
 const SITE_URL = "^https://[A-Za-z0-9-]+\\.sharepoint\\.(com|example)(/\\S*)?$";
 /** The Identity of the tenant-wide Teams configuration and of the org-wide default policies. */
 const GLOBAL = "Global";
+const TENANT_GUID = "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$";
 
 export const ALLOW_LIST: PsAllowList = {
   modules: {
@@ -79,7 +80,8 @@ export const ALLOW_LIST: PsAllowList = {
     // account that signed in.
     teams: {
       import: "MicrosoftTeams",
-      connect: { name: "Connect-MicrosoftTeams", fixed: { LogLevel: "None" } },
+      // TenantId: the tenant ID of Settings, Tenant (D-027), so the sign-in goes to that tenant.
+      connect: { name: "Connect-MicrosoftTeams", fixed: { LogLevel: "None" }, params: { TenantId: { type: "string", pattern: TENANT_GUID } } },
       disconnect: { name: "Disconnect-MicrosoftTeams" },
       account: null,
     },

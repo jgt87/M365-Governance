@@ -1,6 +1,6 @@
 // Geometry of the Settings window: where it sits and how large it is, kept inside the browser
-// window. The window is dragged by its title bar and resized by its corner grip or the arrow keys
-// on that grip; this browser keeps the last place and size. Pure functions, tested in
+// window. The window is dragged by its title bar and made taller or shorter by its bottom grip or the
+// Up and Down keys on that grip; this browser keeps the last place and size. Pure functions, tested in
 // settingsWindow.test.ts.
 
 export interface Rect {
@@ -23,7 +23,7 @@ const DEFAULT_W = 760;
 const DEFAULT_H = 540;
 /** Below this width the window fills the screen: no drag, no resize. */
 export const NARROW = 640;
-/** Arrow keys on the grip change the size by this much; with Shift by four times this. */
+/** Up and Down on the grip change the height by this much; with Shift by four times this. */
 export const KEY_STEP = 16;
 
 export const isNarrow = (v: Viewport): boolean => v.w < NARROW;
@@ -56,12 +56,13 @@ export function resized(start: Rect, dw: number, dh: number, v: Viewport): Rect 
   return fit({ ...start, w, h }, v);
 }
 
-/** The size change for an arrow key on the grip, or null for another key. */
+/** The rect made taller or shorter by a drag of the bottom grip; the width and the top stay. */
+export const resizedHeight = (start: Rect, _dx: number, dy: number, v: Viewport): Rect => resized(start, 0, dy, v);
+
+/** The size change for Up or Down on the bottom grip, or null for another key. */
 export function keyResize(key: string, shift: boolean): { dw: number; dh: number } | null {
   const step = shift ? KEY_STEP * 4 : KEY_STEP;
   const table: Record<string, { dw: number; dh: number }> = {
-    ArrowRight: { dw: step, dh: 0 },
-    ArrowLeft: { dw: -step, dh: 0 },
     ArrowDown: { dw: 0, dh: step },
     ArrowUp: { dw: 0, dh: -step },
   };

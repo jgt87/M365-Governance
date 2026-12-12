@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs"
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { withIds, withModules, withStoragePrice, writeIds } from "./settingsFile";
+import { withIds, withModules, withStoragePrice, withTenant, writeIds } from "./settingsFile";
 
 const ID = "11111111-2222-3333-4444-555555555555";
 const TENANT = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
@@ -46,5 +46,20 @@ describe("settings file (D-023)", () => {
     await writeIds(file, { clientId: ID, tenantId: null });
     expect(readFileSync(file, "utf8")).toContain(`M365GOV_CLIENT_ID=${ID}`);
     expect(readFileSync(`${file}.bak`, "utf8")).toBe("M365GOV_CLIENT_ID=\n");
+  });
+});
+
+describe("withTenant", () => {
+  const id = "1A2B3C4D-0000-4000-8000-123456789ABC";
+  it("sets the name and the ID lines in lower case, keeping the other lines", () => {
+    expect(withTenant("M365GOV_MODULES=sharepoint\n", { name: "Contoso", id })).toBe(
+      `M365GOV_MODULES=sharepoint\nM365GOV_TENANT_NAME=contoso\nM365GOV_TENANT_ID=${id.toLowerCase()}\n`,
+    );
+  });
+
+  it("empties both lines for null, and refuses a value with a space before or after", () => {
+    expect(withTenant("M365GOV_TENANT_NAME=contoso\n", { name: null, id: null })).toBe("M365GOV_TENANT_NAME=\nM365GOV_TENANT_ID=\n");
+    expect(() => withTenant("", { name: " contoso", id: null })).toThrow();
+    expect(() => withTenant("", { name: null, id: `${id} ` })).toThrow();
   });
 });

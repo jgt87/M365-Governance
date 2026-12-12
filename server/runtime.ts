@@ -1,6 +1,7 @@
 // Wires the parts for a live or demo server: sign-in, job state, runs.
 import { MODULE_IDS, type ModuleId } from "../shared/model";
 import type { CollectRequest } from "../shared/registry";
+import { normalTenant, tenantSwitched, type Tenant } from "../shared/tenant";
 import { HttpStatusError, type AppDeps, type JobState, type StaticLookup } from "./app";
 import { APPS_URL, registrationsFrom, type AppRegistration, type AppState, type GraphApplication } from "./auth/appRegistrations";
 import { APP_LIST_SCOPE, SignIn, type AppIds } from "./auth/signin";
@@ -16,11 +17,12 @@ import { PsSession } from "./powershell/session";
 import { RequestLog } from "./store/requestLog";
 import { Throttle } from "./graph/throttle";
 import { scopesFor } from "./modules/registry";
-import { writeIds, writeModules, writeStoragePrice } from "./settingsFile";
+import { writeIds, writeModules, writeStoragePrice, writeTenant } from "./settingsFile";
 import { storagePriceDeps } from "./storagePriceSetting";
 import { protectFolder } from "./store/dataProtection";
 import { demoRuns } from "./store/demoRun";
 import { MemoryRunSource, RunStore } from "./store/runStore";
+import { tenantRuns } from "./store/tenantRuns";
 
 const IDLE: JobState = { status: "idle", phase: "", done: 0, total: 0, startedAt: null, runId: null, error: null };
 
@@ -46,6 +48,7 @@ function demoDeps(cfg: Config, ports: number[], files: StaticLookup): AppDeps {
     // Demo mode never runs a collection, so there is none to stop.
     stopCollect: () => false,
     app: () => ({ mode: cfg.clientId ? "own" : "public", clientId: cfg.clientId, tenantId: cfg.tenantId }), findApps: off, setApp: off, probe: off,
+    tenant: () => ({ name: cfg.tenantName, id: cfg.tenantId }), setTenant: off,
     ...storagePriceDeps(cfg.storagePrice),
     powershell: demoPsSession(),
   };
@@ -78,7 +81,7 @@ export interface LiveOptions {
  * SharePoint host it connects with: kept from the last run, else read from Graph's root site with the
  * dashboard's sign-in. forgetHost: the sign-in changed, so the tenant may have changed.
  */
-function livePowerShell(signin: () => SignIn, o: LiveOptions) {
+function livePowerShell(signin: () => SignIn, o: LiveOptions, tenant: () => Tenant) {
   let spHost: string | null = null;
   const rememberHost = (h: string): string => {
     signin().setSharePointHost(h);
@@ -91,9 +94,36 @@ function livePowerShell(signin: () => SignIn, o: LiveOptions) {
     if (!s.user) throw new HttpStatusError(401, "Sign in to the dashboard first: the SharePoint admin address comes from the tenant.");
     return rememberHost(await sharePointHost(new ReadOnlyClient({ fetch, token: s.token, userAgent: o.userAgent, log })));
   };
-  const powershell = new PsSession({ connectArgs: connectArgsFrom(knownHost) });
+  const powershell = new PsSession({ connectArgs: connectArgsFrom(knownHost, tenant) });
   process.once("exit", () => powershell.stop());
   return { powershell, rememberHost, forgetHost: () => void (spHost = null) };
+}
+
+/**
+ * Settings, Tenant (D-027): the tenant name and ID, written to the settings file. A different tenant
+ * ID switches tenant (the caller signs out and ends PowerShell) and, like a new name, makes the
+ * SharePoint host be found again, so nothing of the tenant left behind stays in use; its run files
+ * stay on disk and show again after a switch back.
+ */
+class TenantSetting {
+  current: Tenant;
+
+  constructor(private readonly cfg: Config) {
+    this.current = { name: cfg.tenantName, id: cfg.tenantId };
+  }
+
+  async set(next: Tenant, on: { running: boolean; switchTo: (id: string | null) => Promise<void>; forgetHost: () => void }): Promise<{ tenant: Tenant; switched: boolean }> {
+    if (on.running) throw new HttpStatusError(409, "Wait until the collection run ends.");
+    const t = normalTenant(next);
+    await writeTenant(this.cfg.settingsFile, t);
+    const switched = tenantSwitched(this.current, t);
+    const renamed = t.name !== this.current.name;
+    this.current = t;
+    if (switched) await on.switchTo(t.id);
+    if (switched || renamed) on.forgetHost();
+    log(`tenant: written to the settings file${switched ? "; signed out, sign in to the new tenant" : ""}`);
+    return { tenant: t, switched };
+  }
 }
 
 /** The collection job: its state for the status poll, and the stop of the run that is running. */
@@ -157,7 +187,10 @@ export async function createDeps(cfg: Config, ports: number[], files: StaticLook
   if (signin.mode === "public") log("no app registration set: signing in with Microsoft's public app (Settings, App registration)");
   const job = new CollectJob();
 
-  const ps = livePowerShell(() => signin, o);
+  const tenant = new TenantSetting(cfg);
+  const ps = livePowerShell(() => signin, o, () => tenant.current);
+  /** The tenant whose runs show: the one set in Settings, Tenant, else the signed-in one (D-027). */
+  const currentTenant = (): string | null => tenant.current.id ?? signin.tenantId;
 
   /** The stopped run to continue: only one of the signed-in tenant, so a run never mixes tenants. */
   const unfinished = () => {
@@ -199,6 +232,14 @@ export async function createDeps(cfg: Config, ports: number[], files: StaticLook
     return appState();
   };
 
+  /** A switch of tenant: sign out, a new sign-in to that tenant, every PowerShell session ended. */
+  const switchTo = async (id: string | null) => {
+    await signin.signOut();
+    signin = await makeSignIn({ clientId: signin.ids.clientId, tenantId: id });
+    ps.powershell.stop();
+  };
+  const setTenant = (next: Tenant) => tenant.set(next, { running: job.running, switchTo, forgetHost: ps.forgetHost });
+
   /**
    * Writes the modules to the settings file. A module turned on needs its read permissions, so the
    * sign-in starts again with the new scopes and the operator signs in again; turning one off does not.
@@ -217,10 +258,11 @@ export async function createDeps(cfg: Config, ports: number[], files: StaticLook
   };
 
   return {
-    ports, demo: false, modules: () => modules, setModules, runs: store, files, user: () => signin.user, job: () => job.state,
+    ports, demo: false, modules: () => modules, setModules, runs: tenantRuns(store, currentTenant), files, user: () => signin.user, job: () => job.state,
     resumable: () => !job.running && unfinished() !== null,
     signIn: () => signin.interactive(), cancelSignIn: () => signin.cancel(), signOut: () => signin.signOut(), startCollect, stopCollect: () => job.stop(),
     app: appState, findApps: () => findApps(signin, o), setApp, probe: () => probeSources(signin, modules, o),
+    tenant: () => tenant.current, setTenant,
     ...storagePriceDeps(cfg.storagePrice, (p) => writeStoragePrice(cfg.settingsFile, p)),
     powershell: ps.powershell,
   };

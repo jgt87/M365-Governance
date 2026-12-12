@@ -1,10 +1,11 @@
 // The Settings window: a modal window with a title bar to drag, an X to close, a tab rail on the
-// left, one scroll area on the right and a corner grip to resize (arrow keys on the grip too).
+// left, one scroll area on the right and a grip along the bottom edge to change the height (Up and
+// Down on the grip too).
 // design: a native <dialog> (showModal: Esc, trapped Tab, focus back to the opener, inert page)
 // placed by fixed coordinates, because the kit Dialog is a fixed centred box and this window is
 // moved and resized (docs/21 §5 names this case). On a phone width it fills the screen.
 import { type PointerEvent as ReactPointerEvent, type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { fit, initialRect, isNarrow, keyResize, moved, persistRect, resized, storedRect, type Rect, type Viewport } from "../../lib/settingsWindow";
+import { fit, initialRect, isNarrow, keyResize, moved, persistRect, resized, resizedHeight, storedRect, type Rect, type Viewport } from "../../lib/settingsWindow";
 import { Icon } from "../../styles/kit/react/Icon";
 
 const viewport = (): Viewport => ({ w: window.innerWidth, h: window.innerHeight });
@@ -137,7 +138,7 @@ export function SettingsWindow({ open, onClose, title, tabs, foot }: { open: boo
   const base = useId();
   const idOf = (i: number) => ({ tab: `${base}-tab-${i}`, panel: `${base}-panel-${i}` });
   const drag = useRectDrag(rect, setRect, moved);
-  const grip = useRectDrag(rect, setRect, resized);
+  const grip = useRectDrag(rect, setRect, resizedHeight);
   const onGripKey = (e: React.KeyboardEvent) => {
     const d = keyResize(e.key, e.shiftKey);
     if (!d) return;
@@ -171,7 +172,9 @@ export function SettingsWindow({ open, onClose, title, tabs, foot }: { open: boo
         ))}
       </div>
       {narrow ? null : (
-        <div aria-label="Resize the settings window" aria-orientation="horizontal" aria-valuemax={window.innerHeight} aria-valuemin={0} aria-valuenow={rect.h} aria-valuetext={`${rect.w} by ${rect.h} pixels`} className="settings-window__grip" onKeyDown={onGripKey} role="separator" tabIndex={0} title="Drag to resize; arrow keys change the size" {...grip} />
+        <div aria-label="Resize settings height" aria-orientation="horizontal" aria-valuemax={window.innerHeight} aria-valuemin={0} aria-valuenow={rect.h} aria-valuetext={`${rect.h} pixels high`} className="settings-window__grip" onKeyDown={onGripKey} role="separator" tabIndex={0} title="Drag to change the height; Up and Down change it too" {...grip}>
+          <span aria-hidden="true" className="settings-window__grip-bar" />
+        </div>
       )}
     </dialog>
   );

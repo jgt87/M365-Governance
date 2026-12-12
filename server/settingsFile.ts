@@ -6,10 +6,12 @@
 import { promises as fs } from "node:fs";
 import type { ModuleId } from "../shared/model";
 import { storagePriceSchema, type StoragePrice } from "../shared/storagePrice";
+import { normalTenant, tenantSchema, type Tenant } from "../shared/tenant";
 import type { AppIds } from "./auth/signin";
 
 const KEYS = { clientId: "M365GOV_CLIENT_ID", tenantId: "M365GOV_TENANT_ID" } as const;
 const MODULES_KEY = "M365GOV_MODULES";
+const TENANT_NAME_KEY = "M365GOV_TENANT_NAME";
 const PRICE_KEYS = { perGb: "M365GOV_STORAGE_PRICE", currency: "M365GOV_STORAGE_CURRENCY" } as const;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -44,6 +46,13 @@ export function withStoragePrice(text: string, price: StoragePrice | null): stri
   return withSettings(text, { [PRICE_KEYS.perGb]: p ? String(p.perGb) : "", [PRICE_KEYS.currency]: p?.currency ?? "" });
 }
 
+/** The settings text with the tenant name and ID lines set (D-027); a value with a space before or
+ *  after, or in another form, is refused here too. An empty value means "not set". */
+export function withTenant(text: string, tenant: Tenant): string {
+  const t = normalTenant(tenantSchema.parse(tenant));
+  return withSettings(text, { [TENANT_NAME_KEY]: t.name ?? "", [KEYS.tenantId]: t.id ?? "" });
+}
+
 /** The settings text with the modules line set. */
 export const withModules = (text: string, modules: readonly ModuleId[]): string => withSettings(text, { [MODULES_KEY]: modules.join(",") });
 
@@ -62,6 +71,9 @@ async function rewrite(file: string, change: (text: string) => string): Promise<
 
 /** Sets both IDs in the file. */
 export const writeIds = (file: string, ids: AppIds): Promise<void> => rewrite(file, (t) => withIds(t, ids));
+
+/** Sets the tenant name and ID in the file. */
+export const writeTenant = (file: string, tenant: Tenant): Promise<void> => rewrite(file, (t) => withTenant(t, tenant));
 
 /** Sets the modules that are on in the file. */
 export const writeModules = (file: string, modules: readonly ModuleId[]): Promise<void> => rewrite(file, (t) => withModules(t, modules));

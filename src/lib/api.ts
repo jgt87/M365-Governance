@@ -22,7 +22,12 @@ export type AppState = z.infer<typeof appSchema>;
 const registrationsSchema = z.object({ items: z.array(z.object({ clientId: z.string(), name: z.string(), fits: z.boolean() })) });
 export type AppRegistration = z.infer<typeof registrationsSchema>["items"][number];
 
-const statusSchema = z.object({ demo: z.boolean(), modules: z.array(z.enum(MODULE_IDS)), user: z.string().nullable(), job: jobSchema, resumable: z.boolean(), app: appSchema });
+/** The tenant name and ID of Settings, Tenant (D-027); null where not set. */
+const tenantStateSchema = z.object({ name: z.string().nullable(), id: z.string().nullable() });
+export type TenantState = z.infer<typeof tenantStateSchema>;
+const setTenantSchema = z.object({ tenant: tenantStateSchema, switched: z.boolean() });
+
+const statusSchema = z.object({ demo: z.boolean(), modules: z.array(z.enum(MODULE_IDS)), user: z.string().nullable(), job: jobSchema, resumable: z.boolean(), app: appSchema, tenant: tenantStateSchema });
 export type ServerStatus = z.infer<typeof statusSchema>;
 
 /** The PowerShell modules and session states, as server/powershell/types.ts names them (D-026). */
@@ -117,6 +122,7 @@ export const api = {
   findApps: () => call(registrationsSchema, "/api/app/registrations", post()),
   /** Signs in with this app registration from now on; null: Microsoft's public app. */
   setApp: (clientId: string | null) => call(appSchema, "/api/app", post({ clientId })),
+  setTenant: (tenant: TenantState) => call(setTenantSchema, "/api/tenant", post(tenant)),
   /** Turns on these modules and off the others; the server writes them to the settings file. */
   setModules: (modules: ModuleId[]) => call(z.object({ modules: z.array(z.enum(MODULE_IDS)) }), "/api/modules", post({ modules })),
   /** The PowerShell session: its state, the modules connected with their accounts, and why not (D-026). */

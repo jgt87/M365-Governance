@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EDGE, fit, initialRect, isNarrow, keyResize, KEY_STEP, MIN_H, MIN_W, moved, parseStored, resized } from "./settingsWindow";
+import { EDGE, fit, initialRect, isNarrow, keyResize, KEY_STEP, MIN_H, MIN_W, moved, parseStored, resized, resizedHeight } from "./settingsWindow";
 
 const DESK = { w: 1440, h: 900 };
 
@@ -36,9 +36,13 @@ describe("settings window geometry", () => {
   });
 
   it("maps the arrow keys on the grip to a size change", () => {
-    expect(keyResize("ArrowRight", false)).toEqual({ dw: KEY_STEP, dh: 0 });
+    // The bottom grip changes the height only: Left and Right do nothing.
+    expect(keyResize("ArrowRight", false)).toBeNull();
+    expect(keyResize("ArrowDown", false)).toEqual({ dw: 0, dh: KEY_STEP });
     expect(keyResize("ArrowUp", true)).toEqual({ dw: 0, dh: -4 * KEY_STEP });
     expect(keyResize("Enter", false)).toBeNull();
+    const r = initialRect(DESK);
+    expect(resizedHeight(r, 300, 40, DESK)).toEqual({ ...r, h: r.h + 40 });
   });
 
   it("fills the screen on a phone width", () => {

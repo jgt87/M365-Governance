@@ -1,5 +1,6 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import type { Tenant } from "../shared/tenant";
 import { mkdtempSync, realpathSync, writeFileSync, mkdirSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -25,6 +26,7 @@ let modulesOn: ModuleId[] = ["sharepoint"];
 /** Whether the fake has a run to stop, and how often the route asked it to. */
 let running = false;
 let stops = 0;
+let tenantNow: Tenant = { name: null, id: null };
 
 beforeAll(async () => {
   const dist = realpathSync(mkdtempSync(path.join(os.tmpdir(), "m365gov-dist-")));
@@ -40,6 +42,7 @@ beforeAll(async () => {
   const handler = createHandler({
     ports: [port], demo: true, modules: () => modulesOn, setModules: async (m) => (modulesOn = m), runs: new MemoryRunSource(run), files, user: () => null, job: () => IDLE, resumable: () => false,
     signIn: refuse, cancelSignIn: async () => false, signOut: refuse, startCollect: (r) => { asked.push(r); return IDLE; },
+    tenant: () => tenantNow, setTenant: async (t) => { const switched = t.id !== tenantNow.id; tenantNow = t; return { tenant: t, switched }; },
     stopCollect: () => { stops++; return running; },
     app: () => ({ mode: "public", clientId: null, tenantId: null }),
     findApps: async () => [{ clientId: APP_ID, name: "M365 Governance", fits: true }],
@@ -127,6 +130,16 @@ describe("app routes", () => {
     expect(parseSetModules({ modules: ["licenses"] })).toEqual(["licenses"]);
     expect((await post("/api/modules", { modules: ["sharepoint"] })).status).toBe(200);
     expect(modulesOn).toEqual(["sharepoint"]);
+  });
+
+  it("sets the tenant: a space before or after is refused, not trimmed; the status reads it back", async () => {
+    const id = "1a2b3c4d-0000-4000-8000-123456789abc";
+    for (const bad of [{ name: " contoso", id: null }, { name: "contoso ", id: null }, { name: null, id: ` ${id}` }, { name: null, id: `${id} ` }, { name: "a.b", id: null }, {}]) {
+      expect((await post("/api/tenant", bad)).status, JSON.stringify(bad)).toBe(400);
+    }
+    expect(tenantNow).toEqual({ name: null, id: null });
+    expect(await (await post("/api/tenant", { name: "contoso", id })).json()).toEqual({ tenant: { name: "contoso", id }, switched: true });
+    expect(((await (await fetch(`${base}/api/status`)).json()) as { tenant: Tenant }).tenant).toEqual({ name: "contoso", id });
   });
 
   it("sets and clears the storage price: checked with the schema, guarded, read back", async () => {

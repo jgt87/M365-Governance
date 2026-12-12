@@ -14,6 +14,7 @@ import type { AppRegistration, AppState } from "./auth/appRegistrations";
 import { APP_HEADER, refuseReason } from "./http/guard";
 import type { StaticFile } from "./http/static";
 import type { ProbeResult } from "./probe";
+import { TENANT_ID_HELP, TENANT_NAME_HELP, tenantSchema, type Tenant } from "../shared/tenant";
 import type { PsControl } from "./powershell/session";
 import { PS_MODULES, PsError, type PsModule } from "./powershell/types";
 import { reportFor } from "./report";
@@ -70,6 +71,10 @@ export interface AppDeps {
   setStoragePrice: (price: StoragePrice | null) => Promise<StoragePrice | null>;
   /** The PowerShell session (D-026): its status, and Connect and Disconnect per module. */
   powershell: PsControl;
+  /** The tenant name and ID of Settings, Tenant (D-027); null where not set. */
+  tenant: () => Tenant;
+  /** Writes them to the settings file; a different ID signs out and shows only that tenant's runs. */
+  setTenant: (tenant: Tenant) => Promise<{ tenant: Tenant; switched: boolean }>;
 }
 
 const psModuleSchema = z.object({ module: z.enum(PS_MODULES) });
@@ -86,6 +91,13 @@ export function parseStoragePrice(body: unknown): StoragePrice | null {
   const p = storagePriceSettingSchema.safeParse(body);
   if (!p.success) throw new HttpStatusError(400, "Enter a price per GB of 0 or more and a currency in letters or a sign, such as EUR or €.");
   return p.data.price;
+}
+
+/** The tenant to set: each value valid or null; a space before or after is refused, not trimmed. */
+export function parseTenant(body: unknown): Tenant {
+  const p = tenantSchema.safeParse(body);
+  if (!p.success) throw new HttpStatusError(400, `${TENANT_NAME_HELP} ${TENANT_ID_HELP}`);
+  return p.data;
 }
 
 const setAppSchema = z.object({ clientId: z.string().uuid().nullable() });
@@ -197,7 +209,8 @@ const RUN = "([0-9TZ-]{15,32})";
 const MODULE = `(${MODULE_IDS.join("|")})`;
 
 const ROUTES: { method: string; re: RegExp; run: (c: Ctx) => Promise<void> | void }[] = [
-  { method: "GET", re: /^\/api\/status$/, run: ({ deps, res }) => send(res, 200, { demo: deps.demo, modules: deps.modules(), user: deps.user(), job: deps.job(), resumable: deps.resumable(), app: deps.app() }) },
+  { method: "GET", re: /^\/api\/status$/, run: ({ deps, res }) => send(res, 200, { demo: deps.demo, modules: deps.modules(), user: deps.user(), job: deps.job(), resumable: deps.resumable(), app: deps.app(), tenant: deps.tenant() }) },
+  { method: "POST", re: /^\/api\/tenant$/, run: async ({ deps, req, res }) => send(res, 200, await deps.setTenant(parseTenant(await readJson(req)))) },
   { method: "POST", re: /^\/api\/app\/registrations$/, run: async ({ deps, res }) => send(res, 200, { items: await deps.findApps() }) },
   { method: "POST", re: /^\/api\/app$/, run: async ({ deps, req, res }) => send(res, 200, await deps.setApp(parseSetApp(await readJson(req)))) },
   { method: "POST", re: /^\/api\/modules$/, run: async ({ deps, req, res }) => send(res, 200, { modules: await deps.setModules(parseSetModules(await readJson(req))) }) },

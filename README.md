@@ -170,7 +170,8 @@ Refresh the product names when Microsoft updates its list (the page says when, u
 New runs show the new names; a run already stored keeps the names it was read with.
 
 Before an install on a managed machine, run `validation/Check-TargetMachine.ps1` there; see
-`docs/runbooks/target-machine-check.md`.
+`docs/runbooks/target-machine-check.md`. When "Connect" in Settings, PowerShell does not sign in,
+run `validation/Probe-PowerShell.ps1` there (same runbook, "Probe the PowerShell reads").
 
 ## Configuration
 Copy `.env.example` to `.env` (an installed tool reads `settings.env` in its settings folder).
@@ -272,7 +273,8 @@ Limits for large tenants (D-007), all optional:
 | `M365GOV_OTHER_FILES_PER_SITE` | 200 | Files of a type that cannot take a label, listed per site, newest first (0 lists none); the counts per type are always complete |
 | `M365GOV_PARALLEL_SITES` | 8 | Sites scanned at once; requests slow down together when Microsoft asks |
 | `M365GOV_DEMO_SITES` | 20 | Sites in the demo tenant |
-| `M365GOV_MODULES` | `sharepoint` | Modules a run reads, comma-separated (`sharepoint`, `licenses`, `guests`, `groups`, `tenant`); sign-in asks only for their permissions; Settings, Modules writes this line. The demo starts with every module on |
+| `M365GOV_TENANT_NAME` · `M365GOV_TENANT_ID` | empty | The tenant name (the `<name>` of `<name>.onmicrosoft.com`) and the tenant ID; Settings, Tenant writes these lines (D-027). The ID sends the sign-in and Microsoft Teams PowerShell to that tenant; the name gives the SharePoint admin address for PowerShell. A different ID signs out and shows only that tenant's runs; the other runs stay on disk. Empty: the tenant comes from the sign-in |
+| `M365GOV_MODULES` | `sharepoint` | Modules a run reads, comma-separated (`sharepoint`, `licenses`, `guests`, `groups`, `onedrive`, `teams`, `tenant`); sign-in asks only for their permissions; Settings, Modules writes this line. The demo starts with every module on |
 | `M365GOV_STORAGE_PRICE` · `M365GOV_STORAGE_CURRENCY` | empty | The price of 1 GB of storage per month and its currency (for example `0.2` and `EUR`); Settings, Storage price writes these lines. Empty: no cost is shown |
 
 ## Privacy

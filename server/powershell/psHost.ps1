@@ -38,7 +38,11 @@ $AllowJson = @'
     },
     "teams": {
       "import": "MicrosoftTeams",
-      "connect": { "name": "Connect-MicrosoftTeams", "fixed": { "LogLevel": "None" } },
+      "connect": {
+        "name": "Connect-MicrosoftTeams",
+        "fixed": { "LogLevel": "None" },
+        "params": { "TenantId": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" } }
+      },
       "disconnect": { "name": "Disconnect-MicrosoftTeams" },
       "account": null
     }

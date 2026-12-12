@@ -1,5 +1,5 @@
 // Settings: a button at the bottom of the side menu that opens the Settings window, with a tab per
-// part: Appearance (this browser), Modules (what a run reads), App registration (the sign-in,
+// part: Appearance (this browser), Tenant (name and ID, D-027), Modules (what a run reads), App registration (the sign-in,
 // D-023), PowerShell (its session, D-026) and Storage price (the cost estimate of the Storage view). The window and its
 // tabs live in settings/.
 import { useState } from "react";
@@ -12,6 +12,7 @@ import { Modules } from "./settings/Modules";
 import { PowerShell } from "./settings/PowerShell";
 import { SettingsWindow, type WindowTab } from "./settings/SettingsWindow";
 import { StoragePrice } from "./settings/StoragePrice";
+import { Tenant, TENANT_TAB } from "./settings/Tenant";
 
 // design: "package" stands in for a storage or price icon until one is added to src/lib/icons.ts.
 const STORAGE_PRICE_ICON: IconName = "hard-drive";
@@ -22,6 +23,7 @@ export function Settings({ status, onChanged }: { status: ServerStatus | null; o
   const [open, setOpen] = useState(false);
   const tabs: WindowTab[] = [
     { id: "appearance", label: "Appearance", icon: "palette", body: <Appearance /> },
+    { id: "tenant-setting", label: TENANT_TAB, icon: "building-2", body: <Tenant onChanged={onChanged} status={status} /> },
     { id: "modules", label: "Modules", icon: "blocks", body: <Modules onChanged={onChanged} status={status} /> },
     { id: "app", label: "App registration", icon: "key-round", body: <AppRegistration onChanged={onChanged} status={status} /> },
     { id: "powershell", label: "PowerShell", icon: POWERSHELL_ICON, body: <PowerShell status={status} /> },

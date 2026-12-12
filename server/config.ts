@@ -3,6 +3,7 @@ import path from "node:path";
 import { z } from "zod";
 import { MODULE_IDS, type ModuleId } from "../shared/model";
 import { MAX_PRICE_PER_GB, storagePriceSchema, type StoragePrice } from "../shared/storagePrice";
+import { TENANT_NAME_PATTERN } from "../shared/tenant";
 import type { RunLimits } from "./modules/collector";
 
 const flag = z.enum(["0", "1"]).default("0").transform((v) => v === "1");
@@ -18,6 +19,8 @@ const envSchema = z.object({
   // Without a client ID the tool signs in with Microsoft's public app (D-023).
   M365GOV_CLIENT_ID: optionalId,
   M365GOV_TENANT_ID: optionalId,
+  // The tenant name, the <name> of <name>.onmicrosoft.com (Settings, Tenant; D-027).
+  M365GOV_TENANT_NAME: z.preprocess((v) => (typeof v === "string" ? blankToUndefined(v.trim()) : v), z.string().regex(TENANT_NAME_PATTERN).optional()),
   M365GOV_DATA_DIR: z.string().min(1).default("data"),
   // Large tenants (D-007): sites scanned in detail per run, shared items per site whose links
   // are read, sites scanned at once.
@@ -53,6 +56,8 @@ export interface Config {
   clientId: string | null;
   /** The tenant to sign in to; null takes it from the sign-in. */
   tenantId: string | null;
+  /** The tenant name (<name>.onmicrosoft.com); null: the SharePoint address comes from Graph. */
+  tenantName: string | null;
   /** The price per GB of storage (Settings, Storage); null: none set, so no cost is shown. */
   storagePrice: StoragePrice | null;
   /** The file the IDs are kept in: settings.env in the home folder when installed, else .env. */
@@ -88,7 +93,8 @@ export function loadConfig(env: NodeJS.ProcessEnv, root: string): Config {
       otherFilesPerSite: e.M365GOV_OTHER_FILES_PER_SITE, parallelSites: e.M365GOV_PARALLEL_SITES,
     },
     clientId: e.M365GOV_CLIENT_ID ?? null,
-    tenantId: e.M365GOV_TENANT_ID ?? null,
+    tenantId: e.M365GOV_TENANT_ID?.toLowerCase() ?? null,
+    tenantName: e.M365GOV_TENANT_NAME?.toLowerCase() ?? null,
     storagePrice: storagePriceOf(e.M365GOV_STORAGE_PRICE, e.M365GOV_STORAGE_CURRENCY),
     settingsFile,
     dataDir: path.resolve(root, e.M365GOV_DATA_DIR),

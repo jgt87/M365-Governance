@@ -27,6 +27,35 @@ installs nothing. It writes a log with private values masked, which is safe to s
 
 5. Send the log.
 
+## Probe the PowerShell reads
+
+Use this when "Connect" in Settings, PowerShell does not sign in, or to check what the PowerShell
+reads return. The probe starts the app's own PowerShell host (`psHost.ps1`) the way the app does,
+sends the same connect request and the same Get- reads, then disconnects. The host runs only
+Connect-, Disconnect- and Get- commands, so the tenant does not change.
+
+1. Close the app (the probe and the app must not sign in at the same time).
+2. Copy `validation/Probe-PowerShell.ps1` to the target machine. The probe finds the installed
+   app's `tools\psHost.ps1`; else pass `-HostScript <path to psHost.ps1>`. For SharePoint it takes
+   the admin address from the tenant name in Settings, Tenant; else pass `-AdminUrl`.
+3. In **Windows PowerShell**, in that folder, run one module at a time:
+   ```
+   powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Probe-PowerShell.ps1 -Modules exchange
+   powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Probe-PowerShell.ps1 -Modules teams
+   powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Probe-PowerShell.ps1 -Modules sharepoint -AdminUrl https://<tenant>-admin.sharepoint.com
+   ```
+   - You should see: "host ready", then "connect sent". Sign in where Microsoft's sign-in opens.
+   - If no sign-in opens: wait; after `-ConnectMinutes` (default 5) the probe logs "no reply".
+4. Open `powershell-probe.log` next to the script, check it holds no private value, and send it.
+
+| Line | Meaning |
+|---|---|
+| `HOST error output: ...` | What PowerShell wrote to its error output; the app does not show it. |
+| `connect failed: ...` | The sign-in's own error, for example a window handle the sign-in broker needs. |
+| `no reply after 300 s` | The sign-in never opened or never ended: the same "nothing happens" as in the app. |
+| `file written during the sign-in` | The module keeps a sign-in file on disk; the app must refuse it (D-009). |
+| `VALUE Get-...` | The form of each value the app reads (type and masked text). |
+
 ## How to read the result
 
 | Line | Meaning for the tool |
