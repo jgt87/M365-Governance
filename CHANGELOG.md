@@ -5,6 +5,8 @@ versions follow [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.12] - 2026-12-12
+
 ### Added
 - A run can be stopped: Stop in the run area ends it after the calls in progress; the next collection continues it.
 - The run banner counts the requests to Microsoft that failed or worked only after a retry. "Show the requests" lists them per status and place, with the likely cause and the fix. You no longer need the console window to see them.
